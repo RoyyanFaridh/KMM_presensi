@@ -28,7 +28,6 @@ export function ResultTimer({
 
   useEffect(() => {
     setRunning(false);
-
     const id = window.setTimeout(() => {
       setRunning(true);
     }, 30);

@@ -4,15 +4,15 @@ export const QR_REGION_ID = "sikema-mudamudi-qr-reader";
 
 // Optimasi kecepatan scan
 export const SCAN_COOLDOWN = 1500;
-export const RESULT_DISPLAY_DURATION = 1500;
-export const FAILURE_DISPLAY_DURATION = 4000;
+export const RESULT_DISPLAY_DURATION = 1000;
+export const FAILURE_DISPLAY_DURATION = 1000;
 
 // Ukuran area scan
 export const MOBILE_QRBOX_SIZE = 200;
 export const DESKTOP_QRBOX_SIZE = 240;
 
 // Frekuensi pemeriksaan QR per detik
-export const FPS = 15;
+export const FPS = 30;
 
 export const MUDA_MUDI_QR_PREFIX = "SIKEMA:MUDA_MUDI:";
 
