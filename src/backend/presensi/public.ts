@@ -10,7 +10,7 @@ import {
 } from "./target";
 import type { PresensiStatus, PresensiMetode } from "./types";
 
-const HADIR_TOLERANCE_MINUTES = 10;
+const HADIR_TOLERANCE_MINUTES = 40;
 const MUDA_MUDI_QR_PREFIX = "SIKEMA:MUDA_MUDI:";
 
 type Kegiatan = {
