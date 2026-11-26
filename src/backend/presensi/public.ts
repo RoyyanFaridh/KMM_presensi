@@ -1,9 +1,13 @@
+
 "use server";
 
 import { createAdminClient } from "../supabase/admin";
 import { requireAdmin } from "../auth/admin";
 import { isKegiatanAktif, buildDateTime } from "./helpers";
-import { getTargetMismatchReasons, type TargetFailureReason } from "./target";
+import {
+  getTargetMismatchReasons,
+  type TargetFailureReason,
+} from "./target";
 import type { PresensiStatus, PresensiMetode } from "./types";
 
 const HADIR_TOLERANCE_MINUTES = 10;
@@ -94,7 +98,9 @@ function determinePresensiStatus(
     waktuMulai.getTime() + HADIR_TOLERANCE_MINUTES * 60 * 1000,
   );
 
-  return waktuCheckin.getTime() <= batasHadir.getTime() ? "hadir" : "terlambat";
+  return waktuCheckin.getTime() <= batasHadir.getTime()
+    ? "hadir"
+    : "terlambat";
 }
 
 function canAccessKegiatan(
@@ -216,26 +222,49 @@ export async function scanMudamudiQR(
 
   const supabase = createAdminClient();
 
-  const { data: kegiatanData, error: kegiatanError } = await supabase
-    .from("kegiatan")
-    .select(
-      `
-        id,
-        nama,
-        tanggal_mulai,
-        tanggal_selesai,
-        jam_mulai,
-        jam_selesai,
-        lokasi,
-        desa,
-        kelompok,
-        kelas,
-        jenjang,
-        jenis_kelamin
-      `,
-    )
-    .eq("id", kegiatanId)
-    .maybeSingle();
+  const [
+    { data: kegiatanData, error: kegiatanError },
+    { data: mudamudiData, error: mudamudiError },
+  ] = await Promise.all([
+    supabase
+      .from("kegiatan")
+      .select(
+        `
+          id,
+          nama,
+          tanggal_mulai,
+          tanggal_selesai,
+          jam_mulai,
+          jam_selesai,
+          lokasi,
+          desa,
+          kelompok,
+          kelas,
+          jenjang,
+          jenis_kelamin
+        `,
+      )
+      .eq("id", kegiatanId)
+      .maybeSingle(),
+
+    supabase
+      .from("mudamudi")
+      .select(
+        `
+          id,
+          nama,
+          desa,
+          kelompok,
+          kelas,
+          jenjang,
+          jenis_kelamin,
+          tahun_lahir
+        `,
+      )
+      .eq("qr_id", qrId)
+      .is("deleted_at", null)
+      .maybeSingle(),
+  ]);
 
   if (kegiatanError) {
     console.error("[scanMudamudiQR] Kegiatan lookup error:", kegiatanError);
@@ -264,24 +293,6 @@ export async function scanMudamudiQR(
       message: "Kamu tidak memiliki akses untuk presensi kegiatan ini.",
     };
   }
-
-  const { data: mudamudiData, error: mudamudiError } = await supabase
-    .from("mudamudi")
-    .select(
-      `
-      id,
-      nama,
-      desa,
-      kelompok,
-      kelas,
-      jenjang,
-      jenis_kelamin,
-      tahun_lahir
-    `,
-    )
-    .eq("qr_id", qrId)
-    .is("deleted_at", null)
-    .maybeSingle();
 
   if (mudamudiError) {
     console.error("[scanMudamudiQR] Mudamudi lookup error:", mudamudiError);
@@ -329,6 +340,7 @@ export async function scanMudamudiQR(
   }
 
   const failureReasons = getTargetMismatchReasons(kegiatan, mudamudi);
+
   if (failureReasons.length > 0) {
     return {
       success: false,
