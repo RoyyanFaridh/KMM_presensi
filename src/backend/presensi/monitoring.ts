@@ -3,6 +3,8 @@
 
 import { requireAdmin } from "../auth/admin";
 import { createClient } from "../supabase/server";
+import { freezeKegiatanSnapshotIfNeeded } from "./snapshot";
+import { isMudamudiTargeted } from "./target";
 import type {
   MonitoringPeserta,
   MonitoringPresensi,
@@ -110,6 +112,35 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     return emptyResult("Kamu tidak memiliki akses ke kegiatan ini.");
   }
 
+  // Jika kegiatan telah berakhir dan snapshot belum dibekukan, bekukan snapshot sekarang
+  if (
+    kegiatanMonitoring.target_frozen_at === null &&
+    kegiatanMonitoring.tanggal_selesai
+  ) {
+    const didFreeze = await freezeKegiatanSnapshotIfNeeded({
+      id: kegiatanMonitoring.id,
+      tanggal_selesai: kegiatanMonitoring.tanggal_selesai,
+      jam_selesai: kegiatanMonitoring.jam_selesai,
+      desa: kegiatanMonitoring.desa,
+      kelompok: kegiatanMonitoring.kelompok,
+      kelas: kegiatanMonitoring.kelas,
+      jenjang: kegiatanMonitoring.jenjang,
+      jenis_kelamin: kegiatanMonitoring.jenis_kelamin,
+      target_frozen_at: kegiatanMonitoring.target_frozen_at,
+    });
+
+    if (didFreeze) {
+      const { data: refreshed } = await supabase
+        .from("kegiatan")
+        .select("target_frozen_at")
+        .eq("id", kegiatanId)
+        .single();
+      if (refreshed?.target_frozen_at) {
+        kegiatanMonitoring.target_frozen_at = refreshed.target_frozen_at;
+      }
+    }
+  }
+
   let mudamudiSasaran: MudamudiMonitoring[] = [];
 
   if (kegiatanMonitoring.target_frozen_at !== null) {
@@ -138,15 +169,12 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       }),
     );
   } else {
+    // Sinkronisasi dinamis: Selama kegiatan berlangsung, ambil data aktif dari tabel mudamudi
     let mudamudiQuery = supabase
       .from("mudamudi")
       .select("id, nama, desa, kelompok, kelas, jenjang, jenis_kelamin")
       .is("deleted_at", null)
       .order("nama", { ascending: true });
-
-    if (!admin.isSuperAdmin && admin.desa !== null) {
-      mudamudiQuery = mudamudiQuery.eq("desa", admin.desa);
-    }
 
     if (kegiatanMonitoring.desa?.length) {
       mudamudiQuery = mudamudiQuery.in(
@@ -172,13 +200,6 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       mudamudiQuery = mudamudiQuery.in("kelas", [...new Set(kelasList)]);
     }
 
-    if (kegiatanMonitoring.jenjang?.length) {
-      mudamudiQuery = mudamudiQuery.in(
-        "jenjang",
-        kegiatanMonitoring.jenjang,
-      );
-    }
-
     if (kegiatanMonitoring.jenis_kelamin) {
       mudamudiQuery = mudamudiQuery.eq(
         "jenis_kelamin",
@@ -194,7 +215,45 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       return emptyResult("Gagal mengambil data Muda-Mudi.");
     }
 
-    mudamudiSasaran = (mudamudiData ?? []) as MudamudiMonitoring[];
+    // Filter jenjang secara akurat dengan isMudamudiTargeted
+    mudamudiSasaran = ((mudamudiData ?? []) as MudamudiMonitoring[]).filter((m) =>
+      isMudamudiTargeted(
+        {
+          desa: kegiatanMonitoring.desa,
+          kelompok: kegiatanMonitoring.kelompok,
+          kelas: kegiatanMonitoring.kelas,
+          jenjang: kegiatanMonitoring.jenjang,
+          jenis_kelamin: kegiatanMonitoring.jenis_kelamin,
+        },
+        m,
+      ),
+    );
+
+    // Pastikan generus yang sudah melakukan presensi tetap masuk ke daftar pemantauan
+    const sasaranIds = new Set(mudamudiSasaran.map((m) => m.id));
+    const { data: existingPresensiRows } = await supabase
+      .from("presensi")
+      .select("mudamudi_id")
+      .eq("kegiatan_id", kegiatanId);
+
+    const attendedExtraIds = [
+      ...new Set(
+        (existingPresensiRows ?? [])
+          .map((r) => r.mudamudi_id)
+          .filter((id) => !sasaranIds.has(id)),
+      ),
+    ];
+
+    if (attendedExtraIds.length > 0) {
+      const { data: attendedExtraData } = await supabase
+        .from("mudamudi")
+        .select("id, nama, desa, kelompok, kelas, jenjang, jenis_kelamin")
+        .in("id", attendedExtraIds);
+
+      if (attendedExtraData && attendedExtraData.length > 0) {
+        mudamudiSasaran = [...mudamudiSasaran, ...(attendedExtraData as MudamudiMonitoring[])];
+      }
+    }
   }
 
   const { data: presensiData, error: presensiError } = await supabase

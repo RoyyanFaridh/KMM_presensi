@@ -85,7 +85,9 @@ const JENJANG_BY_KELAS: Record<string, string[]> = {
 };
 
 function getInitialGroupMode(initialData: Kegiatan | undefined): GroupMode {
-  return initialData?.kelompok == null ? "all" : "specific";
+  return !initialData?.kelompok || initialData.kelompok.length === 0
+    ? "all"
+    : "specific";
 }
 
 function formatDate(value: string): string {
@@ -540,6 +542,21 @@ export default function KegiatanFormModal({
         return false;
       }
 
+      // Validasi jenjang jika mode jenjang adalah specific
+      if (jenjangMode === "specific") {
+        if (effectiveJenjang.length === 0) {
+          setStepError("Pilih minimal satu jenjang atau pilih semua jenjang.");
+          return false;
+        }
+        for (const k of selectedKelasEffective) {
+          const jenjangKelas = JENJANG_BY_KELAS[k] ?? [];
+          if (jenjangKelas.length > 0 && !jenjangKelas.some((j) => effectiveJenjang.includes(j))) {
+            setStepError(`Pilih minimal satu jenjang untuk kelas ${k}.`);
+            return false;
+          }
+        }
+      }
+
       return true;
     }
 
@@ -617,6 +634,16 @@ export default function KegiatanFormModal({
       return;
     }
 
+    if (jenjangMode === "specific") {
+      for (const k of selectedKelasEffective) {
+        const jenjangKelas = JENJANG_BY_KELAS[k] ?? [];
+        if (jenjangKelas.length > 0 && !jenjangKelas.some((j) => effectiveJenjang.includes(j))) {
+          setStepError(`Pilih minimal satu jenjang untuk kelas ${k}.`);
+          return;
+        }
+      }
+    }
+
     setStepError("");
     submitLockRef.current = true;
 
@@ -639,6 +666,22 @@ export default function KegiatanFormModal({
         noValidate
         className="flex max-h-[90dvh] min-h-0 w-full flex-col overflow-hidden bg-white"
       >
+        {/* Hidden inputs untuk memastikan seluruh data sasaran tersimpan secara akurat */}
+        {selectedDesa.map((desa) => (
+          <input key={`hidden-desa-${desa}`} type="hidden" name="desa" value={desa} />
+        ))}
+        {groupMode === "specific" &&
+          effectiveKelompok.map((kelompok) => (
+            <input key={`hidden-kelompok-${kelompok}`} type="hidden" name="kelompok" value={kelompok} />
+          ))}
+        {selectedKelasEffective.map((kelas) => (
+          <input key={`hidden-kelas-${kelas}`} type="hidden" name="kelas" value={kelas} />
+        ))}
+        {/* Jika jenjangMode === 'all', kirim seluruh availableJenjang dari kelas terpilih */}
+        {(jenjangMode === "all" ? availableJenjang : effectiveJenjang).map((jenjang) => (
+          <input key={`hidden-jenjang-${jenjang}`} type="hidden" name="jenjang" value={jenjang} />
+        ))}
+        <input type="hidden" name="jenis_kelamin" value={jenisKelamin} />
         {/* Header */}
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5EAE6] px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -732,8 +775,6 @@ export default function KegiatanFormModal({
                   }}
                   disabled={
                     loading ||
-                    submitLockRef.current ||
-                    navigationLockRef.current ||
                     !canVisit
                   }
                   aria-current={active ? "step" : undefined}
@@ -1058,7 +1099,6 @@ export default function KegiatanFormModal({
                           <label key={desa} className={optionClass(checked)}>
                             <input
                               type="checkbox"
-                              name="desa"
                               value={desa}
                               checked={checked}
                               onChange={() => toggleDesa(desa)}
@@ -1236,7 +1276,6 @@ export default function KegiatanFormModal({
                                         >
                                           <input
                                             type="checkbox"
-                                            name="kelompok"
                                             value={kelompok}
                                             checked={checked}
                                             onChange={() =>
@@ -1313,7 +1352,6 @@ export default function KegiatanFormModal({
                           <label key={kelas} className={optionClass(checked)}>
                             <input
                               type="checkbox"
-                              name="kelas"
                               value={kelas}
                               checked={checked}
                               onChange={() => toggleKelas(kelas)}
@@ -1461,7 +1499,9 @@ export default function KegiatanFormModal({
                                     </h5>
                                     <div className="flex items-center gap-2">
                                       <span className="text-[9px] tabular-nums text-[#78827C]">
-                                        {jumlahTerpilih}/{jenjangKelas.length}
+                                        {semuaJenjangKelasDipilih
+                                          ? "Semua jenjang"
+                                          : `${jumlahTerpilih}/${jenjangKelas.length}`}
                                       </span>
                                       <button
                                         type="button"
@@ -1470,10 +1510,25 @@ export default function KegiatanFormModal({
                                         className={styles.action}
                                       >
                                         {semuaJenjangKelasDipilih
-                                          ? "Hapus semua"
-                                          : "Pilih semua"}
+                                          ? "Batal Semua"
+                                          : "Semua Jenjang"}
                                       </button>
                                     </div>
+                                  </div>
+
+                                  <div className="mb-2 flex items-center gap-2">
+                                    <label className={optionClass(semuaJenjangKelasDipilih)}>
+                                      <input
+                                        type="checkbox"
+                                        checked={semuaJenjangKelasDipilih}
+                                        onChange={() => toggleAllJenjangForKelas(kelas)}
+                                        disabled={loading}
+                                        className="h-3.5 w-3.5 shrink-0 accent-[#287A50]"
+                                      />
+                                      <span className="text-[9px] font-semibold text-[#202824]">
+                                        Semua Jenjang ({kelas})
+                                      </span>
+                                    </label>
                                   </div>
 
                                   <div className="grid grid-cols-2 gap-2">
@@ -1487,7 +1542,6 @@ export default function KegiatanFormModal({
                                         >
                                           <input
                                             type="checkbox"
-                                            name="jenjang"
                                             value={jenjang}
                                             checked={checked}
                                             onChange={() => toggleJenjang(jenjang)}
@@ -1548,7 +1602,6 @@ export default function KegiatanFormModal({
                           >
                             <input
                               type="radio"
-                              name="jenis_kelamin"
                               value={option}
                               checked={checked}
                               onChange={() => {
@@ -1856,7 +1909,7 @@ export default function KegiatanFormModal({
               <button
                 type="button"
                 onClick={() => goToStep(currentStep - 1)}
-                disabled={loading || navigationLockRef.current}
+                disabled={loading}
                 className={`${styles.button} w-full border border-[#E5EAE6] bg-white text-[#202824] hover:bg-[#F0F4F1] sm:w-auto`}
               >
                 <svg
@@ -1881,7 +1934,7 @@ export default function KegiatanFormModal({
               <button
                 type="button"
                 onClick={handleNext}
-                disabled={loading || navigationLockRef.current}
+                disabled={loading}
                 className={`${styles.button} w-full bg-[#287A50] text-white hover:bg-[#206440] sm:w-auto`}
               >
                 Lanjut

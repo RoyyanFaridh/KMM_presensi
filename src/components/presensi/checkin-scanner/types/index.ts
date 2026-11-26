@@ -21,6 +21,13 @@ export type Mudamudi = {
   tahun_lahir: number | null;
 };
 
+export type TargetFailureReason =
+  | "desa"
+  | "kelompok"
+  | "kelas"
+  | "jenjang"
+  | "jenis_kelamin";
+
 export type ScanResult =
   | {
       success: true;
@@ -44,6 +51,7 @@ export type ScanResult =
         | "not_target"
         | "database_error";
       message: string;
+      failureReasons?: TargetFailureReason[];
       mudamudi?: Mudamudi;
       kegiatan?: Kegiatan;
     };

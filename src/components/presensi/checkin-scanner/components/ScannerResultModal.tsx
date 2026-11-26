@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from "react";
-import type { FailureMeta, ScanResult, Tone } from "../types";
+import type { FailureMeta, ScanResult, TargetFailureReason, Tone } from "../types";
 import { getDisplayDuration, formatWaktu } from "../utils";
 import { TONES, FAILURE_FALLBACK } from "../constants";
+
+const TARGET_REASON_LABELS: Record<TargetFailureReason, string> = {
+  desa: "Bukan sasaran desa",
+  kelompok: "Bukan sasaran kelompok",
+  kelas: "Bukan sasaran kelas",
+  jenjang: "Bukan sasaran jenjang",
+  jenis_kelamin: "Bukan sasaran jenis kelamin",
+};
 
 export function ResultTimer({
   barClass,
@@ -148,15 +156,41 @@ export function ScannerResultModal({
             </>
           ) : (
             <>
-              {result.message && (
-                <p className="mt-2 text-[11px] font-medium leading-5 text-gray-700">
-                  {result.message}
-                </p>
-              )}
+              {failureType === "not_target" &&
+              result.failureReasons &&
+              result.failureReasons.length > 0 ? (
+                <div className="mt-2 space-y-1.5">
+                  {result.mudamudi?.nama && (
+                    <p className="text-xs font-semibold text-gray-900">
+                      {result.mudamudi.nama}
+                    </p>
+                  )}
+                  <p className="text-[11px] font-medium leading-4 text-gray-700">
+                    {result.failureReasons.length === 1
+                      ? TARGET_REASON_LABELS[result.failureReasons[0]]
+                      : "Peserta tidak memenuhi kriteria sasaran berikut:"}
+                  </p>
+                  {result.failureReasons.length > 1 && (
+                    <ul className="mx-auto inline-block list-disc space-y-0.5 pl-4 text-left text-[11px] font-medium text-amber-700">
+                      {result.failureReasons.map((reason) => (
+                        <li key={reason}>{TARGET_REASON_LABELS[reason]}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {result.message && (
+                    <p className="mt-2 text-[11px] font-medium leading-5 text-gray-700">
+                      {result.message}
+                    </p>
+                  )}
 
-              <p className="mt-1.5 text-[11px] leading-5 text-gray-500">
-                {failureMeta?.hint ?? FAILURE_FALLBACK.hint}
-              </p>
+                  <p className="mt-1.5 text-[11px] leading-5 text-gray-500">
+                    {failureMeta?.hint ?? FAILURE_FALLBACK.hint}
+                  </p>
+                </>
+              )}
 
               {(result.mudamudi || showJadwal || showSasaran) && (
                 <dl className="mt-3 space-y-1.5 rounded-lg bg-gray-50 px-3 py-2.5 text-left">

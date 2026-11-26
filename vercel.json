@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/freeze-snapshots",
+      "schedule": "*/15 * * * *"
+    }
+  ]
+}

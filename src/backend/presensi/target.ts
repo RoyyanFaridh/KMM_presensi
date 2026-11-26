@@ -14,19 +14,30 @@ export type MudamudiTarget = {
   jenis_kelamin: string | null;
 };
 
-export function isMudamudiTargeted(
+export type TargetFailureReason =
+  | "desa"
+  | "kelompok"
+  | "kelas"
+  | "jenjang"
+  | "jenis_kelamin";
+
+export function getTargetMismatchReasons(
   kegiatan: KegiatanTarget,
   mudamudi: MudamudiTarget,
-): boolean {
+): TargetFailureReason[] {
+  const reasons: TargetFailureReason[] = [];
+
   const matchesDesa =
     !kegiatan.desa ||
     kegiatan.desa.length === 0 ||
     kegiatan.desa.includes(mudamudi.desa);
+  if (!matchesDesa) reasons.push("desa");
 
   const matchesKelompok =
     !kegiatan.kelompok ||
     kegiatan.kelompok.length === 0 ||
     kegiatan.kelompok.includes(mudamudi.kelompok);
+  if (!matchesKelompok) reasons.push("kelompok");
 
   const matchesKelas =
     !kegiatan.kelas ||
@@ -34,21 +45,25 @@ export function isMudamudiTargeted(
     kegiatan.kelas.includes(mudamudi.kelas) ||
     (kegiatan.kelas.includes("Caberawit") &&
       (mudamudi.kelas === "Caberawit A" || mudamudi.kelas === "Caberawit B"));
+  if (!matchesKelas) reasons.push("kelas");
 
   const matchesJenjang =
     !kegiatan.jenjang ||
     kegiatan.jenjang.length === 0 ||
     (Boolean(mudamudi.jenjang) && kegiatan.jenjang.includes(mudamudi.jenjang!));
+  if (!matchesJenjang) reasons.push("jenjang");
 
   const matchesJenisKelamin =
     !kegiatan.jenis_kelamin ||
     kegiatan.jenis_kelamin === mudamudi.jenis_kelamin;
+  if (!matchesJenisKelamin) reasons.push("jenis_kelamin");
 
-  return (
-    matchesDesa &&
-    matchesKelompok &&
-    matchesKelas &&
-    matchesJenjang &&
-    matchesJenisKelamin
-  );
+  return reasons;
+}
+
+export function isMudamudiTargeted(
+  kegiatan: KegiatanTarget,
+  mudamudi: MudamudiTarget,
+): boolean {
+  return getTargetMismatchReasons(kegiatan, mudamudi).length === 0;
 }

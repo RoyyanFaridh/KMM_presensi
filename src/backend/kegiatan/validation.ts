@@ -84,7 +84,8 @@ export function validateClient(
   } else if (kelas.length > 0) {
     for (const k of kelas) {
       const list = JENJANG_BY_KELAS[k as keyof typeof JENJANG_BY_KELAS] ?? [];
-      if (!list.some((j) => jenjang.includes(j))) {
+      // Jika kelas memiliki daftar jenjang, periksa apakah ada jenjang untuk kelas tersebut
+      if (list.length > 0 && !list.some((j) => jenjang.includes(j))) {
         errors.jenjang = `Pilih minimal satu jenjang untuk kelas ${k}.`;
         break;
       }

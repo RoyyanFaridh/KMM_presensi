@@ -21,6 +21,15 @@ export function isKegiatanAktif(
   return now >= bukaMulai && now <= selesai;
 }
 
+export function isKegiatanBerakhir(
+  tanggalSelesai: string,
+  jamSelesai: string,
+) {
+  const now = new Date();
+  const selesai = buildDateTime(tanggalSelesai, jamSelesai);
+  return now > selesai;
+}
+
 export function getToday() {
   const now = new Date();
 

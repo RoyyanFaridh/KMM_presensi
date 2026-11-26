@@ -196,14 +196,14 @@ function validateServer(
         []) as readonly string[],
   );
 
-  if (!isValidValues(jenjang, allowedJenjang)) {
+  if (jenjang.length > 0 && !isValidValues(jenjang, allowedJenjang)) {
     return "Pilihan jenjang tidak valid atau tidak sesuai dengan kelas yang dipilih";
   }
 
   for (const k of kelas) {
     const classJenjang =
       JENJANG_BY_KELAS[k as keyof typeof JENJANG_BY_KELAS] ?? [];
-    if (!classJenjang.some((j) => jenjang.includes(j))) {
+    if (classJenjang.length > 0 && !classJenjang.some((j) => jenjang.includes(j))) {
       return `Pilih minimal satu jenjang untuk kelas ${k}`;
     }
   }

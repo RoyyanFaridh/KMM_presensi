@@ -4,6 +4,7 @@
 import { requireAdmin } from "../auth/admin";
 import { createClient } from "../supabase/server";
 import { isMudamudiTargeted } from "./target";
+import { freezeKegiatanSnapshotIfNeeded } from "./snapshot";
 
 import type {
   PresensiMetode,
@@ -317,6 +318,27 @@ export async function getRekapitulasiPresensi({
   const kegiatanData = semuaKegiatan.filter((kegiatan) =>
     canAccessKegiatan(kegiatan, admin.desa, admin.isSuperAdmin),
   );
+
+  // Freeze kegiatan yang sudah selesai tetapi belum dibekukan snapshot-nya
+  for (const item of kegiatanData) {
+    if (item.target_frozen_at === null && item.tanggal_selesai) {
+      const didFreeze = await freezeKegiatanSnapshotIfNeeded({
+        id: item.id,
+        tanggal_selesai: item.tanggal_selesai,
+        jam_selesai: item.jam_selesai,
+        desa: item.desa,
+        kelompok: item.kelompok,
+        kelas: item.kelas,
+        jenjang: item.jenjang,
+        jenis_kelamin: item.jenis_kelamin,
+        target_frozen_at: item.target_frozen_at,
+      });
+
+      if (didFreeze) {
+        item.target_frozen_at = new Date().toISOString();
+      }
+    }
+  }
 
   const kegiatanFrozenIds = kegiatanData
     .filter((item) => item.target_frozen_at !== null)

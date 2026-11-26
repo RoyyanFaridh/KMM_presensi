@@ -153,7 +153,7 @@ export async function createManualPresensi(input: ManualPresensiInput) {
   } else {
     const { data: currentMudamudi, error: mudamudiError } = await supabase
       .from("mudamudi")
-      .select("id, nama, desa, kelompok, kelas, jenis_kelamin")
+      .select("id, nama, desa, kelompok, kelas, jenjang, jenis_kelamin")
       .eq("id", input.mudamudiId)
       .is("deleted_at", null)
       .maybeSingle();
@@ -174,10 +174,7 @@ export async function createManualPresensi(input: ManualPresensiInput) {
       };
     }
 
-    if (
-      !admin.isSuperAdmin &&
-      currentMudamudi.desa !== admin.desa
-    ) {
+    if (!admin.isSuperAdmin && currentMudamudi.desa !== admin.desa) {
       return {
         success: false,
         error: "Kamu tidak memiliki akses ke data Muda-Mudi ini.",

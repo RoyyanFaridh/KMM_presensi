@@ -3,7 +3,7 @@
 import { createAdminClient } from "../supabase/admin";
 import { requireAdmin } from "../auth/admin";
 import { isKegiatanAktif, buildDateTime } from "./helpers";
-import { isMudamudiTargeted } from "./target";
+import { getTargetMismatchReasons, type TargetFailureReason } from "./target";
 import type { PresensiStatus, PresensiMetode } from "./types";
 
 const HADIR_TOLERANCE_MINUTES = 10;
@@ -59,6 +59,7 @@ export type ScanMudamudiQRResult =
     | "not_authorized"
     | "database_error";
     message: string;
+    failureReasons?: TargetFailureReason[];
     mudamudi?: Mudamudi;
     kegiatan?: Kegiatan;
   };
@@ -122,7 +123,7 @@ function canAccessMudamudi(
   desaAdmin: string | null,
   isSuperAdmin: boolean,
 ): boolean {
-  return isSuperAdmin || (!!desaAdmin && mudamudi.desa === desaAdmin);
+  return isSuperAdmin || (Boolean(desaAdmin) && mudamudi.desa === desaAdmin);
 }
 
 async function getKegiatanByIdInternal(
@@ -327,11 +328,13 @@ export async function scanMudamudiQR(
     };
   }
 
-  if (!isMudamudiTargeted(kegiatan, mudamudi)) {
+  const failureReasons = getTargetMismatchReasons(kegiatan, mudamudi);
+  if (failureReasons.length > 0) {
     return {
       success: false,
       type: "not_target",
       message: "Muda-Mudi tidak termasuk sasaran kegiatan.",
+      failureReasons,
       kegiatan,
       mudamudi,
     };
