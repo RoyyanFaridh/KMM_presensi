@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useMemo, useState } from "react";
@@ -127,9 +128,35 @@ export default function ExportModal({
         selectedKelompok.length === 0 ||
         selectedKelompok.includes(item.kelompok);
 
-      return matchDesa && matchKelompok;
+      const matchJenisKelamin =
+        selectedJenisKelamin.length === 0 ||
+        (item.jenis_kelamin != null &&
+          selectedJenisKelamin.includes(item.jenis_kelamin));
+
+      const matchJenjang =
+        selectedJenjang.length === 0 ||
+        (item.jenjang != null && selectedJenjang.includes(item.jenjang));
+
+      const matchKelas =
+        selectedKelas.length === 0 ||
+        (item.kelas != null && selectedKelas.includes(item.kelas));
+
+      return (
+        matchDesa &&
+        matchKelompok &&
+        matchJenisKelamin &&
+        matchJenjang &&
+        matchKelas
+      );
     });
-  }, [scopedData, selectedDesa, selectedKelompok]);
+  }, [
+    scopedData,
+    selectedDesa,
+    selectedKelompok,
+    selectedJenisKelamin,
+    selectedJenjang,
+    selectedKelas,
+  ]);
 
   const filteredExcelData = useMemo(() => {
     return scopedData.filter((item) => {
@@ -176,11 +203,9 @@ export default function ExportModal({
   const activeFilterCount =
     selectedDesa.length +
     selectedKelompok.length +
-    (exportMode === "excel"
-      ? selectedJenisKelamin.length +
-      selectedJenjang.length +
-      selectedKelas.length
-      : 0);
+    selectedJenisKelamin.length +
+    selectedJenjang.length +
+    selectedKelas.length;
 
   function toggleArrayValue(
     value: string,
@@ -297,7 +322,7 @@ export default function ExportModal({
               <p className="mt-0.5 text-[10px] leading-4 text-[#78827C]">
                 {exportMode === "excel"
                   ? "Pilih kriteria data Generus yang ingin diekspor ke Excel."
-                  : "Pilih desa dan kelompok untuk membuat kartu QR Generus."}
+                  : "Pilih kriteria data Generus yang ingin dibuat menjadi kartu QR."}
               </p>
             </div>
           </div>
@@ -377,57 +402,55 @@ export default function ExportModal({
               </section>
             </div>
 
-            {exportMode === "excel" && (
-              <div className="min-w-0 space-y-4 border-t border-gray-100 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                <section className={sectionClass}>
-                  <p className={sectionTitleClass}>Jenis Kelamin</p>
+            <div className="min-w-0 space-y-4 border-t border-gray-100 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+              <section className={sectionClass}>
+                <p className={sectionTitleClass}>Jenis Kelamin</p>
 
-                  <MultiSelectChips
-                    options={JENIS_KELAMIN_OPTIONS}
-                    selected={selectedJenisKelamin}
-                    onToggle={(value) =>
-                      toggleArrayValue(
-                        value,
-                        selectedJenisKelamin,
-                        setSelectedJenisKelamin,
-                      )
-                    }
-                  />
-                </section>
+                <MultiSelectChips
+                  options={JENIS_KELAMIN_OPTIONS}
+                  selected={selectedJenisKelamin}
+                  onToggle={(value) =>
+                    toggleArrayValue(
+                      value,
+                      selectedJenisKelamin,
+                      setSelectedJenisKelamin,
+                    )
+                  }
+                />
+              </section>
 
-                <section className={sectionClass}>
-                  <p className={sectionTitleClass}>Jenjang</p>
+              <section className={sectionClass}>
+                <p className={sectionTitleClass}>Jenjang</p>
 
-                  <MultiSelectChips
-                    options={JENJANG_OPTIONS}
-                    selected={selectedJenjang}
-                    onToggle={(value) =>
-                      toggleArrayValue(
-                        value,
-                        selectedJenjang,
-                        setSelectedJenjang,
-                      )
-                    }
-                  />
-                </section>
+                <MultiSelectChips
+                  options={JENJANG_OPTIONS}
+                  selected={selectedJenjang}
+                  onToggle={(value) =>
+                    toggleArrayValue(
+                      value,
+                      selectedJenjang,
+                      setSelectedJenjang,
+                    )
+                  }
+                />
+              </section>
 
-                <section className={sectionClass}>
-                  <p className={sectionTitleClass}>Kelas</p>
+              <section className={sectionClass}>
+                <p className={sectionTitleClass}>Kelas</p>
 
-                  <MultiSelectChips
-                    options={KELAS_OPTIONS}
-                    selected={selectedKelas}
-                    onToggle={(value) =>
-                      toggleArrayValue(
-                        value,
-                        selectedKelas,
-                        setSelectedKelas,
-                      )
-                    }
-                  />
-                </section>
-              </div>
-            )}
+                <MultiSelectChips
+                  options={KELAS_OPTIONS}
+                  selected={selectedKelas}
+                  onToggle={(value) =>
+                    toggleArrayValue(
+                      value,
+                      selectedKelas,
+                      setSelectedKelas,
+                    )
+                  }
+                />
+              </section>
+            </div>
           </div>
         </div>
 

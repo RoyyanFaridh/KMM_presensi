@@ -2,22 +2,23 @@
 "use client";
 
 import { createElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { QRCodeSVG } from "qrcode.react";
 import { toPng } from "html-to-image";
 import JSZip from "jszip";
 
 import type { Mudamudi } from "./types";
 import { toTitleCase } from "./format";
+import MudamudiQRCard from "../../components/mudamudi/MudamudiQRCard";
 
 type ExportQROptions = {
   data: Mudamudi[];
   adminDesa: string | null;
 };
 
-const CARD_WIDTH = 280;
-const CARD_HEIGHT = 400;
+const CARD_WIDTH = 220;
+const CARD_HEIGHT = 340;
+const EXPORT_SCALE = 4;
 
 function sanitizeFileName(value: string): string {
   return value
@@ -34,165 +35,6 @@ function getTimestamp(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
     now.getDate(),
   )}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
-}
-
-function createCard(data: Mudamudi): {
-  card: HTMLDivElement;
-  root: Root;
-} {
-  const card = document.createElement("div");
-
-  card.style.width = `${CARD_WIDTH}px`;
-  card.style.height = `${CARD_HEIGHT}px`;
-  card.style.boxSizing = "border-box";
-  card.style.padding = "11px";
-  card.style.backgroundColor = "#F5F7F5";
-  card.style.fontFamily = "Arial, sans-serif";
-
-  const content = createElement(
-    "div",
-    {
-      style: {
-        display: "flex",
-        flexDirection: "column",
-        width: "100%",
-        height: "100%",
-        overflow: "hidden",
-        border: "1px solid #E5EAE6",
-        borderRadius: "16px",
-        backgroundColor: "#FFFFFF",
-        boxSizing: "border-box",
-        padding: "20px 18px",
-      },
-    },
-    createElement(
-      "div",
-      { style: { textAlign: "center" } },
-      createElement(
-        "p",
-        {
-          style: {
-            margin: 0,
-            color: "#287A50",
-            fontSize: "10px",
-            fontWeight: 700,
-            letterSpacing: "2px",
-          },
-        },
-        "GENARA",
-      ),
-      createElement(
-        "h3",
-        {
-          style: {
-            margin: "5px 0 0",
-            color: "#202824",
-            fontSize: "20px",
-            fontWeight: 600,
-          },
-        },
-        "Kartu QR Presensi",
-      ),
-      createElement("div", {
-        style: {
-          width: "28px",
-          height: "2px",
-          margin: "10px auto 0",
-          borderRadius: "999px",
-          backgroundColor: "#287A50",
-        },
-      }),
-    ),
-    createElement(
-      "div",
-      {
-        style: {
-          display: "flex",
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-        },
-      },
-      createElement(
-        "div",
-        {
-          style: {
-            padding: "12px",
-            border: "1px solid #E5EAE6",
-            borderRadius: "14px",
-            backgroundColor: "#FFFFFF",
-          },
-        },
-        createElement(QRCodeSVG, {
-          value: `SIKEMA:MUDA_MUDI:${data.qr_id}`,
-          level: "M",
-          includeMargin: true,
-          size: 190,
-        }),
-      ),
-    ),
-    createElement(
-      "div",
-      { style: { textAlign: "center" } },
-      createElement(
-        "p",
-        {
-          style: {
-            margin: 0,
-            color: "#202824",
-            fontSize: "17px",
-            fontWeight: 600,
-            lineHeight: 1.3,
-            overflowWrap: "anywhere",
-          },
-        },
-        toTitleCase(data.nama),
-      ),
-      createElement(
-        "p",
-        {
-          style: {
-            margin: "7px 0 0",
-            color: "#78827C",
-            fontSize: "11px",
-            lineHeight: 1.4,
-          },
-        },
-        `${data.desa} · ${data.kelompok}`,
-      ),
-    ),
-    createElement(
-      "div",
-      {
-        style: {
-          marginTop: "17px",
-          paddingTop: "10px",
-          borderTop: "1px solid #E5EAE6",
-          textAlign: "center",
-        },
-      },
-      createElement(
-        "p",
-        {
-          style: {
-            margin: 0,
-            color: "#9AA39D",
-            fontFamily: "monospace",
-            fontSize: "9px",
-          },
-        },
-        String(data.qr_id),
-      ),
-    ),
-  );
-
-  const root = createRoot(card);
-
-  flushSync(() => {
-    root.render(content);
-  });
-
-  return { card, root };
 }
 
 function uniqueFileName(
@@ -222,6 +64,38 @@ function uniqueFileName(
   return candidate;
 }
 
+async function waitForImages(element: HTMLElement): Promise<void> {
+  const images = Array.from(element.querySelectorAll("img"));
+
+  await Promise.all(
+    images.map(async (image) => {
+      if (image.complete) {
+        if (image.naturalWidth > 0) {
+          try {
+            await image.decode();
+          } catch {
+            return;
+          }
+        }
+        return;
+      }
+
+      await new Promise<void>((resolve) => {
+        image.onload = () => resolve();
+        image.onerror = () => resolve();
+      });
+    }),
+  );
+}
+
+async function waitForRender(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => resolve());
+    });
+  });
+}
+
 export async function exportMudamudiQR({
   data,
   adminDesa,
@@ -249,19 +123,21 @@ export async function exportMudamudiQR({
   const usedNamesByFolder = new Map<string, Set<string>>();
 
   try {
-    await document.fonts?.ready;
+    await document.fonts.ready;
 
     for (const item of scopedData) {
-      if (!item.qr_id) {
+      if (item.qr_id == null || item.qr_id === "") {
         throw new Error(
           `QR ID tidak tersedia untuk anggota ${item.nama}.`,
         );
       }
 
-      const desaFolder = sanitizeFileName(item.desa || "Tanpa Desa");
-      const kelompokFolder = sanitizeFileName(
-        item.kelompok || "Tanpa Kelompok",
-      );
+      const desaFolder =
+        sanitizeFileName(item.desa || "Tanpa Desa") || "Tanpa Desa";
+
+      const kelompokFolder =
+        sanitizeFileName(item.kelompok || "Tanpa Kelompok") ||
+        "Tanpa Kelompok";
 
       const folderPath = `${desaFolder}/${kelompokFolder}`;
       const folder = zip.folder(folderPath);
@@ -279,24 +155,48 @@ export async function exportMudamudiQR({
 
       const safeName =
         sanitizeFileName(toTitleCase(item.nama)) || "Generus";
+
       const baseName = `QR_${safeName}_${kelompokFolder}.png`;
       const fileName = uniqueFileName(baseName, usedNames);
 
-      const { card, root } = createCard(item);
-
-      container.appendChild(card);
+      const root = createRoot(container);
 
       try {
-        await new Promise<void>((resolve) => {
-          requestAnimationFrame(() => resolve());
+        flushSync(() => {
+          root.render(
+            createElement(MudamudiQRCard, {
+              data: item,
+              className: "h-[340px] w-[220px] max-w-none shrink-0",
+            }),
+          );
         });
 
+        await waitForRender();
+        await waitForImages(container);
+
+        const card = container.firstElementChild;
+
+        if (!(card instanceof HTMLElement)) {
+          throw new Error(
+            `Gagal menyiapkan kartu QR untuk ${item.nama}.`,
+          );
+        }
+
+        const rect = card.getBoundingClientRect();
+
+        if (
+          Math.round(rect.width) !== CARD_WIDTH ||
+          Math.round(rect.height) !== CARD_HEIGHT
+        ) {
+          throw new Error(
+            `Ukuran kartu QR ${item.nama} tidak sesuai. Ukuran aktual: ${Math.round(rect.width)} × ${Math.round(rect.height)} px.`,
+          );
+        }
+
         const dataUrl = await toPng(card, {
-          pixelRatio: 4,
-          backgroundColor: "#F5F7F5",
+          pixelRatio: EXPORT_SCALE,
+          backgroundColor: "#FFFFFF",
           cacheBust: true,
-          width: CARD_WIDTH,
-          height: CARD_HEIGHT,
         });
 
         const response = await fetch(dataUrl);
@@ -305,7 +205,7 @@ export async function exportMudamudiQR({
         folder.file(fileName, blob);
       } finally {
         root.unmount();
-        card.remove();
+        container.replaceChildren();
       }
     }
 
