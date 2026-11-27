@@ -3,18 +3,23 @@ import type { FailureMeta, FailureType, SuccessStatus, Tone } from "../types";
 export const QR_REGION_ID = "sikema-mudamudi-qr-reader";
 
 // Optimasi kecepatan scan
-export const SCAN_COOLDOWN = 1500;
-export const RESULT_DISPLAY_DURATION = 1000;
-export const FAILURE_DISPLAY_DURATION = 1000;
+export const SCAN_COOLDOWN = 2500;
+export const RESULT_DISPLAY_DURATION = 2000;
+export const FAILURE_DISPLAY_DURATION = 2000;
 
 // Ukuran area scan
 export const MOBILE_QRBOX_SIZE = 200;
 export const DESKTOP_QRBOX_SIZE = 240;
 
 // Frekuensi pemeriksaan QR per detik
-export const FPS = 30;
+export const FPS = 15;
 
-export const MUDA_MUDI_QR_PREFIX = "SIKEMA:MUDA_MUDI:";
+export const MUDA_MUDI_QR_PREFIX = [
+  "SIKEMA:MUDA_MUDI:",
+  "KMM_PANDAK:MUDA_MUDI:",
+  "SIKEMA:JAMAAH:",
+  "KMM_PANDAK:JAMAAH:",
+] as const;
 
 export const CARD_CLASS =
   "rounded-xl border border-gray-200 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)]";

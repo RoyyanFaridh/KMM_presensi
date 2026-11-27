@@ -11,7 +11,12 @@ import {
 import type { PresensiStatus, PresensiMetode } from "./types";
 
 const HADIR_TOLERANCE_MINUTES = 40;
-const MUDA_MUDI_QR_PREFIX = "SIKEMA:MUDA_MUDI:";
+const MUDA_MUDI_QR_PREFIXES = [
+  "SIKEMA:MUDA_MUDI:",
+  "KMM_PANDAK:MUDA_MUDI:",
+  "SIKEMA:JAMAAH:",
+  "KMM_PANDAK:JAMAAH:",
+] as const;
 
 type Kegiatan = {
   id: number;
@@ -69,22 +74,22 @@ export type ScanMudamudiQRResult =
   };
 
 function parseMudamudiQR(qrText: string): string | null {
-  const value = qrText.trim();
+  const normalizedText = qrText.trim();
 
-  if (!value.startsWith(MUDA_MUDI_QR_PREFIX)) {
+  const matchedPrefix = MUDA_MUDI_QR_PREFIXES.find((prefix) =>
+    normalizedText.startsWith(prefix),
+  );
+
+  if (!matchedPrefix) {
     return null;
   }
 
-  const qrId = value.slice(MUDA_MUDI_QR_PREFIX.length).trim();
+  const qrId = normalizedText.slice(matchedPrefix.length);
 
   const uuidRegex =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-  if (!uuidRegex.test(qrId)) {
-    return null;
-  }
-
-  return qrId;
+  return uuidRegex.test(qrId) ? qrId : null;
 }
 
 function determinePresensiStatus(
