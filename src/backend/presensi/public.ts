@@ -11,12 +11,16 @@ import {
 import type { PresensiStatus, PresensiMetode } from "./types";
 
 const HADIR_TOLERANCE_MINUTES = 40;
+
 const MUDA_MUDI_QR_PREFIXES = [
   "SIKEMA:MUDA_MUDI:",
   "KMM_PANDAK:MUDA_MUDI:",
   "SIKEMA:JAMAAH:",
   "KMM_PANDAK:JAMAAH:",
 ] as const;
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Kegiatan = {
   id: number;
@@ -42,6 +46,11 @@ type Mudamudi = {
   jenjang: string | null;
   jenis_kelamin: string | null;
   tahun_lahir: number | null;
+};
+
+type ParsedQR = {
+  qrId: string;
+  prefix: string;
 };
 
 export type ScanMudamudiQRResult =
@@ -73,7 +82,7 @@ export type ScanMudamudiQRResult =
     kegiatan?: Kegiatan;
   };
 
-function parseMudamudiQR(qrText: string): string | null {
+function parseMudamudiQR(qrText: string): ParsedQR | null {
   const normalizedText = qrText.trim();
 
   const matchedPrefix = MUDA_MUDI_QR_PREFIXES.find((prefix) =>
@@ -81,15 +90,30 @@ function parseMudamudiQR(qrText: string): string | null {
   );
 
   if (!matchedPrefix) {
+    console.warn("[SIKEMA QR] Prefix tidak dikenali", {
+      textLength: normalizedText.length,
+      availablePrefixes: MUDA_MUDI_QR_PREFIXES,
+    });
+
     return null;
   }
 
   const qrId = normalizedText.slice(matchedPrefix.length);
 
-  const uuidRegex =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!UUID_REGEX.test(qrId)) {
+    console.warn("[SIKEMA QR] Format UUID tidak valid", {
+      prefix: matchedPrefix,
+      qrIdLength: qrId.length,
+      uuidValid: false,
+    });
 
-  return uuidRegex.test(qrId) ? qrId : null;
+    return null;
+  }
+
+  return {
+    qrId,
+    prefix: matchedPrefix,
+  };
 }
 
 function determinePresensiStatus(
@@ -215,15 +239,32 @@ export async function scanMudamudiQR(
     };
   }
 
-  const qrId = parseMudamudiQR(qrText);
+  const normalizedQR = qrText.trim();
 
-  if (!qrId) {
+  console.log("[SIKEMA QR BACKEND] Scan diterima", {
+    textLength: normalizedQR.length,
+    prefixes: MUDA_MUDI_QR_PREFIXES.map((prefix) => ({
+      prefix,
+      matched: normalizedQR.startsWith(prefix),
+    })),
+  });
+
+  const parsedQR = parseMudamudiQR(normalizedQR);
+
+  if (!parsedQR) {
     return {
       success: false,
       type: "invalid_qr",
-      message: "QR Code bukan QR Muda-Mudi SIKEMA.",
+      message: "Format QR tidak sesuai. Periksa format QR kartu anggota.",
     };
   }
+
+  const { qrId, prefix } = parsedQR;
+
+  console.log("[SIKEMA QR BACKEND] QR berhasil divalidasi", {
+    prefix,
+    uuidValid: true,
+  });
 
   const supabase = createAdminClient();
 
@@ -310,6 +351,10 @@ export async function scanMudamudiQR(
   }
 
   if (!mudamudiData) {
+    console.warn("[SIKEMA QR] QR ID tidak ditemukan di database", {
+      qrId,
+    });
+
     return {
       success: false,
       type: "mudamudi_not_found",

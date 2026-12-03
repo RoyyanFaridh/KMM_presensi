@@ -5,7 +5,6 @@ import { forwardRef } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
 import type { Mudamudi } from "../../backend/mudamudi/types";
-import { MUDA_MUDI_QR_PREFIX } from "../presensi/checkin-scanner/constants/index";
 import { toTitleCase } from "../../backend/mudamudi/format";
 
 type Props = {
@@ -13,9 +12,11 @@ type Props = {
     className?: string;
 };
 
+const MUDA_MUDI_QR_CARD_PREFIX = "SIKEMA:MUDA_MUDI:";
+
 const MudamudiQRCard = forwardRef<HTMLDivElement, Props>(
     function MudamudiQRCard({ data, className }, ref) {
-        const qrValue = `${MUDA_MUDI_QR_PREFIX}${data.qr_id}`;
+        const qrValue = `${MUDA_MUDI_QR_CARD_PREFIX}${data.qr_id}`;
         const gender = data.jenis_kelamin?.trim().toLowerCase();
         const displayName = toTitleCase(data.nama) || "-";
 

@@ -1,7 +1,24 @@
+
 import { MonitoringPeserta } from "./types";
 
 export type RekapKelompok = {
   kelompok: string;
+  hadirPutra: number;
+  hadirPutri: number;
+  totalHadir: number;
+  izinPutra: number;
+  izinPutri: number;
+  totalIzin: number;
+  wajibPutra: number;
+  wajibPutri: number;
+  totalWajib: number;
+  persentase: number;
+  persentaseText: string;
+};
+
+export type RekapDesa = {
+  desa: string;
+  perKelompok: RekapKelompok[];
   hadirPutra: number;
   hadirPutri: number;
   totalHadir: number;
@@ -30,7 +47,7 @@ export type RekapTotal = {
 };
 
 export type RekapitulasiBeritaAcara = {
-  perKelompok: RekapKelompok[];
+  perDesa: RekapDesa[];
   total: RekapTotal;
 };
 
@@ -51,137 +68,194 @@ export function formatPersentaseIndonesia(nilai: number): string {
     return "0%";
   }
 
-  // Jika bilangan bulat, tampilkan tanpa desimal (contoh: 100%)
   if (Math.abs(nilai - Math.round(nilai)) < 0.001) {
     return `${Math.round(nilai)}%`;
   }
 
-  // Jika ada desimal, gunakan maksimal 2 angka desimal dengan koma khas Indonesia (contoh: 93,55%)
   return `${nilai.toFixed(2).replace(".", ",")}%`;
+}
+
+function hitungPersentase(
+  totalHadir: number,
+  totalIzin: number,
+  totalWajib: number,
+): number {
+  if (totalWajib <= 0) return 0;
+
+  return ((totalHadir + totalIzin) / totalWajib) * 100;
+}
+
+function buatRekapKelompok(
+  kelompok: string,
+  anggota: MonitoringPeserta[],
+): RekapKelompok {
+  let hadirPutra = 0;
+  let hadirPutri = 0;
+  let izinPutra = 0;
+  let izinPutri = 0;
+  let wajibPutra = 0;
+  let wajibPutri = 0;
+
+  for (const p of anggota) {
+    const putra = isPutra(p.jenis_kelamin);
+    const putri = isPutri(p.jenis_kelamin);
+
+    if (putra) wajibPutra++;
+    if (putri) wajibPutri++;
+
+    const st = String(p.status ?? "").trim().toLowerCase();
+
+    if (st === "hadir" || st === "terlambat") {
+      if (putra) hadirPutra++;
+      if (putri) hadirPutri++;
+    } else if (st === "izin") {
+      if (putra) izinPutra++;
+      if (putri) izinPutri++;
+    }
+  }
+
+  const totalHadir = hadirPutra + hadirPutri;
+  const totalIzin = izinPutra + izinPutri;
+  const totalWajib = wajibPutra + wajibPutri;
+
+  const persentase = hitungPersentase(
+    totalHadir,
+    totalIzin,
+    totalWajib,
+  );
+
+  return {
+    kelompok,
+    hadirPutra,
+    hadirPutri,
+    totalHadir,
+    izinPutra,
+    izinPutri,
+    totalIzin,
+    wajibPutra,
+    wajibPutri,
+    totalWajib,
+    persentase,
+    persentaseText: formatPersentaseIndonesia(persentase),
+  };
+}
+
+function jumlahkanRekap(
+  daftar: {
+    hadirPutra: number;
+    hadirPutri: number;
+    totalHadir: number;
+    izinPutra: number;
+    izinPutri: number;
+    totalIzin: number;
+    wajibPutra: number;
+    wajibPutri: number;
+    totalWajib: number;
+  }[],
+): RekapTotal {
+  const hasil = daftar.reduce(
+    (acc, item) => ({
+      hadirPutra: acc.hadirPutra + item.hadirPutra,
+      hadirPutri: acc.hadirPutri + item.hadirPutri,
+      totalHadir: acc.totalHadir + item.totalHadir,
+      izinPutra: acc.izinPutra + item.izinPutra,
+      izinPutri: acc.izinPutri + item.izinPutri,
+      totalIzin: acc.totalIzin + item.totalIzin,
+      wajibPutra: acc.wajibPutra + item.wajibPutra,
+      wajibPutri: acc.wajibPutri + item.wajibPutri,
+      totalWajib: acc.totalWajib + item.totalWajib,
+    }),
+    {
+      hadirPutra: 0,
+      hadirPutri: 0,
+      totalHadir: 0,
+      izinPutra: 0,
+      izinPutri: 0,
+      totalIzin: 0,
+      wajibPutra: 0,
+      wajibPutri: 0,
+      totalWajib: 0,
+    },
+  );
+
+  const persentase = hitungPersentase(
+    hasil.totalHadir,
+    hasil.totalIzin,
+    hasil.totalWajib,
+  );
+
+  return {
+    ...hasil,
+    persentase,
+    persentaseText: formatPersentaseIndonesia(persentase),
+  };
 }
 
 export function hitungRekapitulasiBeritaAcara(
   pesertaList: MonitoringPeserta[],
 ): RekapitulasiBeritaAcara {
-  // Saring peserta: keluarkan jika statusnya 'tidak_berlaku'
   const validPeserta = pesertaList.filter((p) => {
     const st = String(p.status ?? "").trim().toLowerCase();
     return st !== "tidak_berlaku";
   });
 
-  // Kelompokkan peserta berdasarkan nama kelompok
   const groups = new Map<string, MonitoringPeserta[]>();
 
   for (const peserta of validPeserta) {
-    const kelompokNama = peserta.kelompok?.trim() || "-";
-    const existing = groups.get(kelompokNama) ?? [];
+    const desaNama = peserta.desa?.trim() || "-";
+    const existing = groups.get(desaNama) ?? [];
     existing.push(peserta);
-    groups.set(kelompokNama, existing);
+    groups.set(desaNama, existing);
   }
 
-  // Urutkan kelompok berdasarkan abjad
-  const sortedKelompokNames = Array.from(groups.keys()).sort((a, b) =>
-    a.localeCompare(b, "id", { numeric: true, sensitivity: "base" }),
+  const sortedDesaNames = Array.from(groups.keys()).sort((a, b) =>
+    a.localeCompare(b, "id", {
+      numeric: true,
+      sensitivity: "base",
+    }),
   );
 
-  let grandHadirPutra = 0;
-  let grandHadirPutri = 0;
-  let grandTotalHadir = 0;
-  let grandIzinPutra = 0;
-  let grandIzinPutri = 0;
-  let grandTotalIzin = 0;
-  let grandWajibPutra = 0;
-  let grandWajibPutri = 0;
-  let grandTotalWajib = 0;
+  const perDesa: RekapDesa[] = [];
 
-  const perKelompok: RekapKelompok[] = [];
+  for (const namaDesa of sortedDesaNames) {
+    const anggotaDesa = groups.get(namaDesa) ?? [];
+    const kelompokGroups = new Map<string, MonitoringPeserta[]>();
 
-  for (const namaKelompok of sortedKelompokNames) {
-    const anggota = groups.get(namaKelompok) ?? [];
-
-    let hadirPutra = 0;
-    let hadirPutri = 0;
-    let izinPutra = 0;
-    let izinPutri = 0;
-    let wajibPutra = 0;
-    let wajibPutri = 0;
-
-    for (const p of anggota) {
-      const putra = isPutra(p.jenis_kelamin);
-      const putri = isPutri(p.jenis_kelamin);
-
-      if (putra) wajibPutra++;
-      if (putri) wajibPutri++;
-
-      const st = String(p.status ?? "").trim().toLowerCase();
-
-      if (st === "hadir" || st === "terlambat") {
-        if (putra) hadirPutra++;
-        if (putri) hadirPutri++;
-      } else if (st === "izin") {
-        if (putra) izinPutra++;
-        if (putri) izinPutri++;
-      }
+    for (const peserta of anggotaDesa) {
+      const namaKelompok = peserta.kelompok?.trim() || "-";
+      const existing = kelompokGroups.get(namaKelompok) ?? [];
+      existing.push(peserta);
+      kelompokGroups.set(namaKelompok, existing);
     }
 
-    const totalHadir = hadirPutra + hadirPutri;
-    const totalIzin = izinPutra + izinPutri;
-    const totalWajib = wajibPutra + wajibPutri;
+    const sortedKelompokNames = Array.from(kelompokGroups.keys()).sort(
+      (a, b) =>
+        a.localeCompare(b, "id", {
+          numeric: true,
+          sensitivity: "base",
+        }),
+    );
 
-    let persentase = 0;
-    if (totalWajib > 0) {
-      persentase = ((totalHadir + totalIzin) / totalWajib) * 100;
-    }
+    const perKelompok = sortedKelompokNames.map((namaKelompok) =>
+      buatRekapKelompok(
+        namaKelompok,
+        kelompokGroups.get(namaKelompok) ?? [],
+      ),
+    );
 
-    perKelompok.push({
-      kelompok: namaKelompok,
-      hadirPutra,
-      hadirPutri,
-      totalHadir,
-      izinPutra,
-      izinPutri,
-      totalIzin,
-      wajibPutra,
-      wajibPutri,
-      totalWajib,
-      persentase,
-      persentaseText: formatPersentaseIndonesia(persentase),
+    const rekapDesa = jumlahkanRekap(perKelompok);
+
+    perDesa.push({
+      desa: namaDesa,
+      perKelompok,
+      ...rekapDesa,
     });
-
-    grandHadirPutra += hadirPutra;
-    grandHadirPutri += hadirPutri;
-    grandTotalHadir += totalHadir;
-    grandIzinPutra += izinPutra;
-    grandIzinPutri += izinPutri;
-    grandTotalIzin += totalIzin;
-    grandWajibPutra += wajibPutra;
-    grandWajibPutri += wajibPutri;
-    grandTotalWajib += totalWajib;
   }
 
-  let grandPersentase = 0;
-  if (grandTotalWajib > 0) {
-    grandPersentase =
-      ((grandTotalHadir + grandTotalIzin) / grandTotalWajib) * 100;
-  }
-
-  const total: RekapTotal = {
-    hadirPutra: grandHadirPutra,
-    hadirPutri: grandHadirPutri,
-    totalHadir: grandTotalHadir,
-    izinPutra: grandIzinPutra,
-    izinPutri: grandIzinPutri,
-    totalIzin: grandTotalIzin,
-    wajibPutra: grandWajibPutra,
-    wajibPutri: grandWajibPutri,
-    totalWajib: grandTotalWajib,
-    persentase: grandPersentase,
-    persentaseText: formatPersentaseIndonesia(grandPersentase),
-  };
+  const total = jumlahkanRekap(perDesa);
 
   return {
-    perKelompok,
+    perDesa,
     total,
   };
 }
-

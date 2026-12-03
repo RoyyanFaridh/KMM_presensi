@@ -66,9 +66,21 @@ export function useCheckinProcessor({
 
     const shouldValidatePrefix = options?.validatePrefix ?? true;
 
-    const isValidPrefix = MUDA_MUDI_QR_PREFIX.some((prefix) =>
+    const matchedPrefix = MUDA_MUDI_QR_PREFIX.find((prefix) =>
       qrText.startsWith(prefix),
     );
+
+    console.group("[SIKEMA QR DEBUG]");
+    console.log("Raw QR:", JSON.stringify(rawText));
+    console.log("Normalized QR:", JSON.stringify(qrText));
+    console.log("QR Length:", qrText.length);
+    console.log("Allowed Prefixes:", MUDA_MUDI_QR_PREFIX);
+    console.log("Matched Prefix:", matchedPrefix ?? null);
+    console.log("Validate Prefix:", shouldValidatePrefix);
+    console.log("Prefix Valid:", Boolean(matchedPrefix));
+    console.groupEnd();
+
+    const isValidPrefix = Boolean(matchedPrefix);
 
     if (shouldValidatePrefix && !isValidPrefix) {
       processingRef.current = true;
@@ -103,6 +115,8 @@ export function useCheckinProcessor({
     setError(null);
 
     try {
+      console.log("[SIKEMA QR] Mengirim QR ke backend...");
+
       const scanResult = (await scanMudamudiQR(
         qrText,
         kegiatanId,
@@ -112,6 +126,8 @@ export function useCheckinProcessor({
         return false;
       }
 
+      console.log("[SIKEMA QR BACKEND RESULT]", scanResult);
+
       if (onPlaySound) {
         onPlaySound(scanResult.success);
       }
@@ -120,7 +136,7 @@ export function useCheckinProcessor({
 
       return scanResult.success;
     } catch (err) {
-      console.error("[CheckinScanner] Scan error:", err);
+      console.error("[SIKEMA QR ERROR]", err);
 
       if (!mountedRef.current) {
         return false;

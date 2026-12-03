@@ -1,3 +1,4 @@
+
 import {
   AlignmentType,
   BorderStyle,
@@ -60,10 +61,642 @@ const FONT_SIZE_TABLE_HEADER = 19;
 const FONT_SIZE_TABLE_DATA = 19;
 const FONT_SIZE_PEMATERI = 20;
 
-export function formatTanggalBeritaAcara(tanggalRaw: string): string {
+const tableBorder = {
+  top: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
+  bottom: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
+  left: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
+  right: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
+  insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
+  insideVertical: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
+};
+
+const noBorder = {
+  top: { style: BorderStyle.NONE, size: 0, color: "auto" },
+  bottom: { style: BorderStyle.NONE, size: 0, color: "auto" },
+  left: { style: BorderStyle.NONE, size: 0, color: "auto" },
+  right: { style: BorderStyle.NONE, size: 0, color: "auto" },
+  insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" },
+  insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" },
+};
+
+const underlineBorder = {
+  top: { style: BorderStyle.NONE, size: 0, color: "auto" },
+  bottom: { style: BorderStyle.SINGLE, size: 6, color: "000000" },
+  left: { style: BorderStyle.NONE, size: 0, color: "auto" },
+  right: { style: BorderStyle.NONE, size: 0, color: "auto" },
+  insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" },
+  insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" },
+};
+
+const cellMarginsRekap = {
+  top: 60,
+  bottom: 60,
+  left: 60,
+  right: 60,
+};
+
+const cellMarginsPemateri = {
+  top: 60,
+  bottom: 60,
+  left: 80,
+  right: 80,
+};
+
+type CellOptions = {
+  text: string;
+  width?: number;
+  alignment?: (typeof AlignmentType)[keyof typeof AlignmentType];
+  bold?: boolean;
+  fontSize?: number;
+  borders?: typeof tableBorder | typeof noBorder | typeof underlineBorder;
+  margins?: {
+    top: number;
+    bottom: number;
+    left: number;
+    right: number;
+  };
+  shading?: string;
+  verticalAlign?: "top" | "center" | "bottom";
+  columnSpan?: number;
+  rowSpan?: number;
+};
+
+function createCell({
+  text,
+  width,
+  alignment = AlignmentType.CENTER,
+  bold = false,
+  fontSize = FONT_SIZE_TABLE_DATA,
+  borders = tableBorder,
+  margins = cellMarginsRekap,
+  shading,
+  verticalAlign = VerticalAlign.CENTER,
+  columnSpan,
+  rowSpan,
+}: CellOptions): TableCell {
+  return new TableCell({
+    ...(width !== undefined && {
+      width: { size: width, type: WidthType.PERCENTAGE },
+    }),
+    ...(columnSpan !== undefined && { columnSpan }),
+    ...(rowSpan !== undefined && { rowSpan }),
+    borders,
+    margins,
+    verticalAlign,
+    ...(shading && { shading: { fill: shading } }),
+    children: [
+      new Paragraph({
+        alignment,
+        children: [
+          new TextRun({
+            text,
+            bold,
+            font: FONT_FAMILY,
+            size: fontSize,
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function createInfoRow(label: string, value: string): TableRow {
+  return new TableRow({
+    cantSplit: true,
+    children: [
+      new TableCell({
+        width: { size: 20, type: WidthType.PERCENTAGE },
+        borders: noBorder,
+        margins: { top: 25, bottom: 25, left: 0, right: 40 },
+        verticalAlign: VerticalAlign.CENTER,
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.LEFT,
+            children: [
+              new TextRun({
+                text: label,
+                bold: true,
+                font: FONT_FAMILY,
+                size: FONT_SIZE_BODY,
+              }),
+            ],
+          }),
+        ],
+      }),
+      new TableCell({
+        width: { size: 3, type: WidthType.PERCENTAGE },
+        borders: noBorder,
+        margins: { top: 25, bottom: 25, left: 0, right: 40 },
+        verticalAlign: VerticalAlign.CENTER,
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [
+              new TextRun({
+                text: ":",
+                bold: true,
+                font: FONT_FAMILY,
+                size: FONT_SIZE_BODY,
+              }),
+            ],
+          }),
+        ],
+      }),
+      new TableCell({
+        width: { size: 77, type: WidthType.PERCENTAGE },
+        borders: noBorder,
+        margins: { top: 25, bottom: 25, left: 0, right: 0 },
+        verticalAlign: VerticalAlign.CENTER,
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.LEFT,
+            children: [
+              new TextRun({
+                text: value || "-",
+                font: FONT_FAMILY,
+                size: FONT_SIZE_BODY,
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function createRekapHeaderCell(
+  text: string,
+  width: number,
+  options: {
+    columnSpan?: number;
+    rowSpan?: number;
+  } = {},
+): TableCell {
+  return createCell({
+    text,
+    width,
+    bold: true,
+    fontSize: FONT_SIZE_TABLE_HEADER,
+    shading: "F3F4F6",
+    ...options,
+  });
+}
+
+function createRekapDataRow(
+  nomor: string,
+  nama: string,
+  data: {
+    hadirPutra: number;
+    hadirPutri: number;
+    totalHadir: number;
+    izinPutra: number;
+    izinPutri: number;
+    wajibPutra: number;
+    wajibPutri: number;
+    persentaseText: string;
+  },
+  jenis: "desa" | "kelompok",
+): TableRow {
+  const isDesa = jenis === "desa";
+  const shading = isDesa ? "E8EEF7" : undefined;
+
+  const values = [
+    nomor,
+    nama,
+    String(data.hadirPutra),
+    String(data.hadirPutri),
+    String(data.totalHadir),
+    String(data.izinPutra),
+    String(data.izinPutri),
+    String(data.wajibPutra),
+    String(data.wajibPutri),
+    data.persentaseText,
+  ];
+
+  const widths = [5, 19, 8, 8, 8, 8, 8, 8, 8, 20];
+
+  return new TableRow({
+    cantSplit: true,
+    children: values.map((value, index) =>
+      createCell({
+        text:
+          jenis === "kelompok" && index === 1
+            ? `   ${value}`
+            : value,
+        width: widths[index],
+        alignment:
+          index === 1 ? AlignmentType.LEFT : AlignmentType.CENTER,
+        bold: isDesa,
+        fontSize: FONT_SIZE_TABLE_DATA,
+        shading,
+      }),
+    ),
+  });
+}
+
+function createRekapTotalRow(
+  rekap: RekapitulasiBeritaAcara,
+): TableRow {
+  const total = rekap.total;
+
+  return new TableRow({
+    cantSplit: true,
+    children: [
+      createCell({
+        text: "Total",
+        width: 24,
+        columnSpan: 2,
+        bold: true,
+        fontSize: FONT_SIZE_TABLE_HEADER,
+        shading: "F9FAFB",
+      }),
+      ...[
+        total.hadirPutra,
+        total.hadirPutri,
+        total.totalHadir,
+        total.izinPutra,
+        total.izinPutri,
+        total.wajibPutra,
+        total.wajibPutri,
+      ].map((value) =>
+        createCell({
+          text: String(value),
+          width: 8,
+          bold: true,
+          fontSize: FONT_SIZE_TABLE_HEADER,
+          shading: "F9FAFB",
+        }),
+      ),
+      createCell({
+        text: total.persentaseText,
+        width: 20,
+        bold: true,
+        fontSize: FONT_SIZE_TABLE_HEADER,
+        shading: "F9FAFB",
+      }),
+    ],
+  });
+}
+
+function createRekapTable(rekap: RekapitulasiBeritaAcara): Table {
+  const headerRow1 = new TableRow({
+    cantSplit: true,
+    tableHeader: true,
+    children: [
+      createRekapHeaderCell("No.", 5, { rowSpan: 2 }),
+      createRekapHeaderCell("Desa / Kelompok", 19, { rowSpan: 2 }),
+      createRekapHeaderCell("Kehadiran", 24, { columnSpan: 3 }),
+      createRekapHeaderCell("Izin", 16, { columnSpan: 2 }),
+      createRekapHeaderCell("Wajib Hadir", 16, { columnSpan: 2 }),
+      createRekapHeaderCell("Persentase Kehadiran", 20, {
+        rowSpan: 2,
+      }),
+    ],
+  });
+
+  const headerRow2 = new TableRow({
+    cantSplit: true,
+    tableHeader: true,
+    children: [
+      createRekapHeaderCell("Putra", 8),
+      createRekapHeaderCell("Putri", 8),
+      createRekapHeaderCell("Total", 8),
+      createRekapHeaderCell("Putra", 8),
+      createRekapHeaderCell("Putri", 8),
+      createRekapHeaderCell("Putra", 8),
+      createRekapHeaderCell("Putri", 8),
+    ],
+  });
+
+  const dataRows: TableRow[] = [];
+
+  rekap.perDesa.forEach((desa, index) => {
+    dataRows.push(
+      createRekapDataRow(
+        String(index + 1),
+        desa.desa,
+        desa,
+        "desa",
+      ),
+    );
+
+    desa.perKelompok.forEach((kelompok) => {
+      dataRows.push(
+        createRekapDataRow(
+          "",
+          kelompok.kelompok,
+          kelompok,
+          "kelompok",
+        ),
+      );
+    });
+  });
+
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: tableBorder,
+    rows: [
+      headerRow1,
+      headerRow2,
+      ...dataRows,
+      createRekapTotalRow(rekap),
+    ],
+  });
+}
+
+function createPemateriTable(
+  pemateriList: PemateriRow[],
+): Table {
+  const validPemateri = pemateriList.filter(
+    (row) =>
+      row.waktu.trim() ||
+      row.materi.trim() ||
+      row.petugas.trim() ||
+      row.keterangan.trim(),
+  );
+
+  const rowsToRender =
+    validPemateri.length > 0
+      ? validPemateri
+      : [
+        { waktu: "", materi: "", petugas: "", keterangan: "" },
+        { waktu: "", materi: "", petugas: "", keterangan: "" },
+      ];
+
+  const header = new TableRow({
+    cantSplit: true,
+    tableHeader: true,
+    children: [
+      createCell({
+        text: "No.",
+        width: 6,
+        bold: true,
+        fontSize: FONT_SIZE_PEMATERI,
+        shading: "F3F4F6",
+        margins: cellMarginsPemateri,
+      }),
+      createCell({
+        text: "Waktu",
+        width: 16,
+        bold: true,
+        fontSize: FONT_SIZE_PEMATERI,
+        shading: "F3F4F6",
+        margins: cellMarginsPemateri,
+      }),
+      createCell({
+        text: "Materi",
+        width: 34,
+        bold: true,
+        fontSize: FONT_SIZE_PEMATERI,
+        shading: "F3F4F6",
+        margins: cellMarginsPemateri,
+      }),
+      createCell({
+        text: "Petugas",
+        width: 24,
+        bold: true,
+        fontSize: FONT_SIZE_PEMATERI,
+        shading: "F3F4F6",
+        margins: cellMarginsPemateri,
+      }),
+      createCell({
+        text: "Keterangan",
+        width: 20,
+        bold: true,
+        fontSize: FONT_SIZE_PEMATERI,
+        shading: "F3F4F6",
+        margins: cellMarginsPemateri,
+      }),
+    ],
+  });
+
+  const dataRows = rowsToRender.map(
+    (item, index) =>
+      new TableRow({
+        cantSplit: true,
+        children: [
+          createCell({
+            text: String(index + 1),
+            width: 6,
+            fontSize: FONT_SIZE_PEMATERI,
+            margins: cellMarginsPemateri,
+          }),
+          createCell({
+            text: item.waktu.trim() || "-",
+            width: 16,
+            fontSize: FONT_SIZE_PEMATERI,
+            margins: cellMarginsPemateri,
+          }),
+          createCell({
+            text: item.materi.trim() || "-",
+            width: 34,
+            alignment: AlignmentType.LEFT,
+            fontSize: FONT_SIZE_PEMATERI,
+            margins: cellMarginsPemateri,
+          }),
+          createCell({
+            text: item.petugas.trim() || "-",
+            width: 24,
+            alignment: AlignmentType.LEFT,
+            fontSize: FONT_SIZE_PEMATERI,
+            margins: cellMarginsPemateri,
+          }),
+          createCell({
+            text: item.keterangan.trim() || "-",
+            width: 20,
+            alignment: AlignmentType.LEFT,
+            fontSize: FONT_SIZE_PEMATERI,
+            margins: cellMarginsPemateri,
+          }),
+        ],
+      }),
+  );
+
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: tableBorder,
+    rows: [header, ...dataRows],
+  });
+}
+
+function createInfaqTable(formData: BeritaAcaraFormData): Table {
+  const totalInfaq =
+    (formData.infaqAmplop || 0) +
+    (formData.infaqPpg || 0) +
+    (formData.infaqPresensi || 0);
+
+  const createInfaqRow = (
+    label: string,
+    nominal: number,
+    bold = false,
+  ) =>
+    new TableRow({
+      cantSplit: true,
+      children: [
+        new TableCell({
+          width: { size: 38, type: WidthType.PERCENTAGE },
+          borders: noBorder,
+          margins: { top: 20, bottom: 20, left: 0, right: 30 },
+          verticalAlign: VerticalAlign.CENTER,
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.LEFT,
+              children: [
+                new TextRun({
+                  text: label,
+                  bold,
+                  font: FONT_FAMILY,
+                  size: FONT_SIZE_BODY,
+                }),
+              ],
+            }),
+          ],
+        }),
+        new TableCell({
+          width: { size: 4, type: WidthType.PERCENTAGE },
+          borders: noBorder,
+          margins: { top: 20, bottom: 20, left: 0, right: 30 },
+          verticalAlign: VerticalAlign.CENTER,
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [
+                new TextRun({
+                  text: ":",
+                  bold,
+                  font: FONT_FAMILY,
+                  size: FONT_SIZE_BODY,
+                }),
+              ],
+            }),
+          ],
+        }),
+        new TableCell({
+          width: { size: 58, type: WidthType.PERCENTAGE },
+          borders: underlineBorder,
+          margins: { top: 20, bottom: 20, left: 30, right: 30 },
+          verticalAlign: VerticalAlign.CENTER,
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.LEFT,
+              children: [
+                new TextRun({
+                  text: formatRupiahIndonesia(nominal),
+                  bold,
+                  font: FONT_FAMILY,
+                  size: FONT_SIZE_BODY,
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+
+  return new Table({
+    width: { size: 55, type: WidthType.PERCENTAGE },
+    borders: noBorder,
+    rows: [
+      createInfaqRow("Infaq Amplop", formData.infaqAmplop),
+      createInfaqRow("Infaq PPG", formData.infaqPpg),
+      createInfaqRow("Infaq Presensi", formData.infaqPresensi),
+      createInfaqRow("Jumlah", totalInfaq, true),
+    ],
+  });
+}
+
+function createTandaTanganTable(
+  formData: BeritaAcaraFormData,
+): Table {
+  const jabatanKyaiDisplay = formData.jabatanKyai || "KYAI DESA";
+
+  const createEmptyCell = (width: number) =>
+    new TableCell({
+      width: { size: width, type: WidthType.PERCENTAGE },
+      borders: noBorder,
+      children: [new Paragraph("")],
+    });
+
+  const createSignatureCell = (
+    width: number,
+    text: string,
+    bold = false,
+  ) =>
+    new TableCell({
+      width: { size: width, type: WidthType.PERCENTAGE },
+      borders: noBorder,
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            new TextRun({
+              text,
+              bold,
+              font: FONT_FAMILY,
+              size: FONT_SIZE_BODY,
+            }),
+          ],
+        }),
+      ],
+    });
+
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: noBorder,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          createEmptyCell(33),
+          createSignatureCell(34, "Mengetahui,"),
+          createEmptyCell(33),
+        ],
+      }),
+      new TableRow({
+        cantSplit: true,
+        children: [
+          createSignatureCell(33, "Petugas,"),
+          createEmptyCell(34),
+          createSignatureCell(33, jabatanKyaiDisplay, true),
+        ],
+      }),
+      new TableRow({
+        cantSplit: true,
+        height: { value: 1200, rule: HeightRule.ATLEAST },
+        children: [
+          createEmptyCell(33),
+          createEmptyCell(34),
+          createEmptyCell(33),
+        ],
+      }),
+      new TableRow({
+        cantSplit: true,
+        children: [
+          createSignatureCell(
+            33,
+            formData.petugas.trim() || "",
+            true,
+          ),
+          createEmptyCell(34),
+          createSignatureCell(
+            33,
+            formData.kyaiDesa.trim() || "",
+            true,
+          ),
+        ],
+      }),
+    ],
+  });
+}
+
+export function formatTanggalBeritaAcara(
+  tanggalRaw: string,
+): string {
   if (!tanggalRaw) return "-";
 
-  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(tanggalRaw.trim());
+  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(
+    tanggalRaw.trim(),
+  );
 
   if (!match) return tanggalRaw;
 
@@ -91,18 +724,23 @@ export function formatRentangTanggalBeritaAcara(
     return mulaiFormatted;
   }
 
-  const selesaiFormatted = formatTanggalBeritaAcara(tanggalSelesai);
+  const selesaiFormatted =
+    formatTanggalBeritaAcara(tanggalSelesai);
 
   return `${mulaiFormatted} sampai ${selesaiFormatted}`;
 }
 
 export function formatRupiahIndonesia(nominal: number): string {
-  const safeNumber = Number.isFinite(nominal) && nominal >= 0 ? nominal : 0;
+  const safeNumber =
+    Number.isFinite(nominal) && nominal >= 0 ? nominal : 0;
+
   return `Rp${safeNumber.toLocaleString("id-ID")}`;
 }
 
 export function sanitizeFileName(name: string): string {
-  return name.replace(/[/\\?%*:|"<>]/g, "_").replace(/\s+/g, "_");
+  return name
+    .replace(/[/\\?%*:|"<>]/g, "_")
+    .replace(/\s+/g, "_");
 }
 
 export async function generateBeritaAcaraDocx(
@@ -110,48 +748,6 @@ export async function generateBeritaAcaraDocx(
   rekap: RekapitulasiBeritaAcara,
   formData: BeritaAcaraFormData,
 ): Promise<Blob> {
-  const tableBorder = {
-    top: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
-    bottom: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
-    left: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
-    right: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
-    insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
-    insideVertical: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
-  };
-
-  const noBorder = {
-    top: { style: BorderStyle.NONE, size: 0, color: "auto" },
-    bottom: { style: BorderStyle.NONE, size: 0, color: "auto" },
-    left: { style: BorderStyle.NONE, size: 0, color: "auto" },
-    right: { style: BorderStyle.NONE, size: 0, color: "auto" },
-    insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" },
-    insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  };
-
-  const underlineBorder = {
-    top: { style: BorderStyle.NONE, size: 0, color: "auto" },
-    bottom: { style: BorderStyle.SINGLE, size: 6, color: "000000" },
-    left: { style: BorderStyle.NONE, size: 0, color: "auto" },
-    right: { style: BorderStyle.NONE, size: 0, color: "auto" },
-    insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" },
-    insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  };
-
-  const cellMarginsRekap = {
-    top: 60,
-    bottom: 60,
-    left: 60,
-    right: 60,
-  };
-
-  const cellMarginsPemateri = {
-    top: 60,
-    bottom: 60,
-    left: 80,
-    right: 80,
-  };
-
-  // 1. Judul Dokumen BERITA ACARA (uppercase, bold, rata tengah)
   const titleParagraph = new Paragraph({
     alignment: AlignmentType.CENTER,
     spacing: { after: 180 },
@@ -165,7 +761,6 @@ export async function generateBeritaAcaraDocx(
     ],
   });
 
-  // 2. Identitas Kegiatan (Titik dua sejajar vertikal, TANPA underline)
   const tanggalText = formatRentangTanggalBeritaAcara(
     kegiatan.tanggal_mulai,
     kegiatan.tanggal_selesai,
@@ -175,1572 +770,20 @@ export async function generateBeritaAcaraDocx(
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: noBorder,
     rows: [
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 20, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 40 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: "Acara",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 3, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 40 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: ":",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 77, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 0 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: kegiatan.nama || "-",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 20, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 40 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: "Hari/Tanggal",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 3, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 40 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: ":",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 77, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 0 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: tanggalText,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 20, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 40 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: "Tempat",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 3, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 40 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: ":",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 77, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 0 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: kegiatan.lokasi || "-",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 20, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 40 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: "Pembawa Acara",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 3, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 40 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: ":",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 77, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 25, bottom: 25, left: 0, right: 0 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: formData.pembawaAcara || "-",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
+      createInfoRow("Acara", kegiatan.nama || "-"),
+      createInfoRow("Hari/Tanggal", tanggalText),
+      createInfoRow("Tempat", kegiatan.lokasi || "-"),
+      createInfoRow(
+        "Pembawa Acara",
+        formData.pembawaAcara || "-",
+      ),
     ],
   });
 
-  // 3. Tabel Rekapitulasi Kehadiran Bertingkat (Proporsional Portrait, Seluruh Header Rata Tengah Horizontal & Vertikal)
-  // Header Baris 1: No. (rowSpan 2), Kelompok (rowSpan 2), Kehadiran (colSpan 3), Izin (colSpan 2), Wajib Hadir (colSpan 2), Persentase Kehadiran (rowSpan 2)
-  const rekapHeaderRow1 = new TableRow({
-    cantSplit: true,
-    tableHeader: true,
-    children: [
-      new TableCell({
-        rowSpan: 2,
-        width: { size: 5, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "No.",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        rowSpan: 2,
-        width: { size: 19, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Kelompok",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        columnSpan: 3,
-        width: { size: 24, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Kehadiran",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        columnSpan: 2,
-        width: { size: 16, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Izin",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        columnSpan: 2,
-        width: { size: 16, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Wajib Hadir",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        rowSpan: 2,
-        width: { size: 20, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Persentase Kehadiran",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
-
-  // Header Baris 2: Sub-kolom Kehadiran (Putra, Putri, Total), Izin (Putra, Putri), Wajib Hadir (Putra, Putri)
-  const rekapHeaderRow2 = new TableRow({
-    cantSplit: true,
-    tableHeader: true,
-    children: [
-      // Subkolom Kehadiran
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Putra",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Putri",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Total",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Subkolom Izin
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Putra",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Putri",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Subkolom Wajib Hadir
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Putra",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Putri",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
-
-  // Baris Data: 10 kolom mandiri per kelompok, angka & persentase rata tengah horizontal dan vertikal
-  const rekapDataRows = rekap.perKelompok.map((item, index) => {
-    return new TableRow({
-      cantSplit: true,
-      children: [
-        // 1. No.
-        new TableCell({
-          width: { size: 5, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsRekap,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: String(index + 1),
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_TABLE_DATA,
-                }),
-              ],
-            }),
-          ],
-        }),
-        // 2. Kelompok
-        new TableCell({
-          width: { size: 19, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsRekap,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.LEFT,
-              children: [
-                new TextRun({
-                  text: item.kelompok,
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_TABLE_DATA,
-                }),
-              ],
-            }),
-          ],
-        }),
-        // 3. Kehadiran Putra
-        new TableCell({
-          width: { size: 8, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsRekap,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: String(item.hadirPutra),
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_TABLE_DATA,
-                }),
-              ],
-            }),
-          ],
-        }),
-        // 4. Kehadiran Putri
-        new TableCell({
-          width: { size: 8, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsRekap,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: String(item.hadirPutri),
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_TABLE_DATA,
-                }),
-              ],
-            }),
-          ],
-        }),
-        // 5. Kehadiran Total
-        new TableCell({
-          width: { size: 8, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsRekap,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: String(item.totalHadir),
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_TABLE_DATA,
-                }),
-              ],
-            }),
-          ],
-        }),
-        // 6. Izin Putra
-        new TableCell({
-          width: { size: 8, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsRekap,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: String(item.izinPutra),
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_TABLE_DATA,
-                }),
-              ],
-            }),
-          ],
-        }),
-        // 7. Izin Putri
-        new TableCell({
-          width: { size: 8, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsRekap,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: String(item.izinPutri),
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_TABLE_DATA,
-                }),
-              ],
-            }),
-          ],
-        }),
-        // 8. Wajib Hadir Putra
-        new TableCell({
-          width: { size: 8, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsRekap,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: String(item.wajibPutra),
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_TABLE_DATA,
-                }),
-              ],
-            }),
-          ],
-        }),
-        // 9. Wajib Hadir Putri
-        new TableCell({
-          width: { size: 8, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsRekap,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: String(item.wajibPutri),
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_TABLE_DATA,
-                }),
-              ],
-            }),
-          ],
-        }),
-        // 10. Persentase Kehadiran
-        new TableCell({
-          width: { size: 20, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsRekap,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: item.persentaseText,
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_TABLE_DATA,
-                }),
-              ],
-            }),
-          ],
-        }),
-      ],
-    });
-  });
-
-  // Baris Total Keseluruhan (colSpan 2 untuk Total + 8 kolom angka rata tengah horizontal dan vertikal)
-  const rekapTotalRow = new TableRow({
-    cantSplit: true,
-    children: [
-      new TableCell({
-        columnSpan: 2,
-        width: { size: 24, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F9FAFB" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Total",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Hadir Putra Total
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F9FAFB" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: String(rekap.total.hadirPutra),
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Hadir Putri Total
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F9FAFB" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: String(rekap.total.hadirPutri),
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Hadir Total Total
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F9FAFB" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: String(rekap.total.totalHadir),
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Izin Putra Total
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F9FAFB" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: String(rekap.total.izinPutra),
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Izin Putri Total
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F9FAFB" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: String(rekap.total.izinPutri),
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Wajib Hadir Putra Total
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F9FAFB" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: String(rekap.total.wajibPutra),
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Wajib Hadir Putri Total
-      new TableCell({
-        width: { size: 8, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F9FAFB" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: String(rekap.total.wajibPutri),
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Persentase Kehadiran Total
-      new TableCell({
-        width: { size: 20, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsRekap,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F9FAFB" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: rekap.total.persentaseText,
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_TABLE_HEADER,
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
-
-  const rekapTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: tableBorder,
-    rows: [rekapHeaderRow1, rekapHeaderRow2, ...rekapDataRows, rekapTotalRow],
-  });
-
-  const validPemateri = formData.pemateriList.filter(
-    (row) =>
-      row.waktu.trim() ||
-      row.materi.trim() ||
-      row.petugas.trim() ||
-      row.keterangan.trim(),
-  );
-
-  const pemateriRowsToRender =
-    validPemateri.length > 0
-      ? validPemateri
-      : [
-        { waktu: "", materi: "", petugas: "", keterangan: "" },
-        { waktu: "", materi: "", petugas: "", keterangan: "" },
-      ];
-
-  const pemateriHeaderRow = new TableRow({
-    cantSplit: true,
-    tableHeader: true,
-    children: [
-      new TableCell({
-        width: { size: 6, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsPemateri,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "No.",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_PEMATERI,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: 16, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsPemateri,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Waktu",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_PEMATERI,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: 34, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsPemateri,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Materi",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_PEMATERI,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: 24, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsPemateri,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Petugas",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_PEMATERI,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: 20, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        margins: cellMarginsPemateri,
-        verticalAlign: VerticalAlign.CENTER,
-        shading: { fill: "F3F4F6" },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: "Keterangan",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_PEMATERI,
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
-
-  const pemateriDataRows = pemateriRowsToRender.map((item, index) => {
-    return new TableRow({
-      cantSplit: true,
-      children: [
-        new TableCell({
-          width: { size: 6, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsPemateri,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: String(index + 1),
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_PEMATERI,
-                }),
-              ],
-            }),
-          ],
-        }),
-        new TableCell({
-          width: { size: 16, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsPemateri,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: item.waktu.trim() || "-",
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_PEMATERI,
-                }),
-              ],
-            }),
-          ],
-        }),
-        new TableCell({
-          width: { size: 34, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsPemateri,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.LEFT,
-              children: [
-                new TextRun({
-                  text: item.materi.trim() || "-",
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_PEMATERI,
-                }),
-              ],
-            }),
-          ],
-        }),
-        new TableCell({
-          width: { size: 24, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsPemateri,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.LEFT,
-              children: [
-                new TextRun({
-                  text: item.petugas.trim() || "-",
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_PEMATERI,
-                }),
-              ],
-            }),
-          ],
-        }),
-        new TableCell({
-          width: { size: 20, type: WidthType.PERCENTAGE },
-          borders: tableBorder,
-          margins: cellMarginsPemateri,
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.LEFT,
-              children: [
-                new TextRun({
-                  text: item.keterangan.trim() || "-",
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_PEMATERI,
-                }),
-              ],
-            }),
-          ],
-        }),
-      ],
-    });
-  });
-
-  const pemateriTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: tableBorder,
-    rows: [pemateriHeaderRow, ...pemateriDataRows],
-  });
-
-  // 5. Rekapitulasi Infak (Titik dua sejajar vertikal dan underline hanya pada area nominal)
-  const totalInfaq =
-    (formData.infaqAmplop || 0) +
-    (formData.infaqPpg || 0) +
-    (formData.infaqPresensi || 0);
-
-  const infaqTable = new Table({
-    width: { size: 55, type: WidthType.PERCENTAGE },
-    borders: noBorder,
-    rows: [
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 38, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 20, bottom: 20, left: 0, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: "Infaq Amplop",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 4, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 20, bottom: 20, left: 0, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: ":",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 58, type: WidthType.PERCENTAGE },
-            borders: underlineBorder,
-            margins: { top: 20, bottom: 20, left: 30, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: formatRupiahIndonesia(formData.infaqAmplop),
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 38, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 20, bottom: 20, left: 0, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: "Infaq PPG",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 4, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 20, bottom: 20, left: 0, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: ":",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 58, type: WidthType.PERCENTAGE },
-            borders: underlineBorder,
-            margins: { top: 20, bottom: 20, left: 30, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: formatRupiahIndonesia(formData.infaqPpg),
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 38, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 20, bottom: 20, left: 0, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: "Infaq Presensi",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 4, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 20, bottom: 20, left: 0, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: ":",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 58, type: WidthType.PERCENTAGE },
-            borders: underlineBorder,
-            margins: { top: 20, bottom: 20, left: 30, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: formatRupiahIndonesia(formData.infaqPresensi),
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 38, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 20, bottom: 20, left: 0, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: "Jumlah",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 4, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            margins: { top: 20, bottom: 20, left: 0, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: ":",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 58, type: WidthType.PERCENTAGE },
-            borders: underlineBorder,
-            margins: { top: 20, bottom: 20, left: 30, right: 30 },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.LEFT,
-                children: [
-                  new TextRun({
-                    text: formatRupiahIndonesia(totalInfaq),
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
-
-  // 6. Tabel Pengesahan dan Tanda Tangan (3 Kolom x 4 Baris TANPA BORDER, Rata Tengah Horizontal)
-  // Nama ditampilkan langsung tanpa tanda kurung atau pembungkus tambahan
-  const jabatanKyaiDisplay = formData.jabatanKyai || "KYAI DESA";
-
-  const tandaTanganTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: noBorder,
-    rows: [
-      // Baris 1: Mengetahui di kolom 2
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 33, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [new Paragraph("")],
-          }),
-          new TableCell({
-            width: { size: 34, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: "Mengetahui,",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 33, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [new Paragraph("")],
-          }),
-        ],
-      }),
-      // Baris 2: Petugas (kolom 1), Jabatan Kyai Terpilih (kolom 3)
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 33, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: "Petugas,",
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 34, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [new Paragraph("")],
-          }),
-          new TableCell({
-            width: { size: 33, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: jabatanKyaiDisplay,
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-      // Baris 3: Ruang tanda tangan basah (~2-3 cm, tidak membuat halaman terpisah sendiri)
-      new TableRow({
-        cantSplit: true,
-        height: { value: 1200, rule: HeightRule.ATLEAST },
-        children: [
-          new TableCell({
-            width: { size: 33, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [new Paragraph("")],
-          }),
-          new TableCell({
-            width: { size: 34, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [new Paragraph("")],
-          }),
-          new TableCell({
-            width: { size: 33, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [new Paragraph("")],
-          }),
-        ],
-      }),
-      // Baris 4: Nama Petugas (kolom 1), Nama Kyai (kolom 3) - TANPA TANDA KURUNG
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 33, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: formData.petugas.trim() || "",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 34, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [new Paragraph("")],
-          }),
-          new TableCell({
-            width: { size: 33, type: WidthType.PERCENTAGE },
-            borders: noBorder,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: formData.kyaiDesa.trim() || "",
-                    bold: true,
-                    font: FONT_FAMILY,
-                    size: FONT_SIZE_BODY,
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
+  const rekapTable = createRekapTable(rekap);
+  const pemateriTable = createPemateriTable(formData.pemateriList);
+  const infaqTable = createInfaqTable(formData);
+  const tandaTanganTable = createTandaTanganTable(formData);
 
   const doc = new Document({
     sections: [
@@ -1751,7 +794,7 @@ export async function generateBeritaAcaraDocx(
               orientation: PageOrientation.PORTRAIT,
             },
             margin: {
-              top: 1134, // ~2 cm
+              top: 1134,
               bottom: 1134,
               left: 1134,
               right: 1134,
@@ -1793,16 +836,28 @@ export async function downloadBeritaAcaraDocxFile(
   rekap: RekapitulasiBeritaAcara,
   formData: BeritaAcaraFormData,
 ): Promise<void> {
-  const blob = await generateBeritaAcaraDocx(kegiatan, rekap, formData);
+  const blob = await generateBeritaAcaraDocx(
+    kegiatan,
+    rekap,
+    formData,
+  );
 
-  const safeKegiatan = sanitizeFileName(kegiatan.nama || "Kegiatan");
-  const safeTanggal = (kegiatan.tanggal_mulai || "Tanggal").slice(0, 10);
+  const safeKegiatan = sanitizeFileName(
+    kegiatan.nama || "Kegiatan",
+  );
+
+  const safeTanggal = (
+    kegiatan.tanggal_mulai || "Tanggal"
+  ).slice(0, 10);
+
   const fileName = `Berita_Acara_${safeKegiatan}_${safeTanggal}.docx`;
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
+
   link.href = url;
   link.download = fileName;
+
   document.body.appendChild(link);
   link.click();
   link.remove();
