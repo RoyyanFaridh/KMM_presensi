@@ -1,7 +1,7 @@
-
 import ExcelJS from "exceljs";
 
 import {
+  ASAL_PESERTA_OPTIONS,
   DESA_OPTIONS,
   KELOMPOK_BY_DESA,
   JENIS_KELAMIN_OPTIONS,
@@ -13,6 +13,7 @@ export type ImportField =
   | "desa"
   | "kelompok"
   | "nama"
+  | "asal_peserta"
   | "jenis_kelamin"
   | "tempat_lahir"
   | "tahun_lahir"
@@ -25,6 +26,7 @@ export type ImportRow = {
   desa: string;
   kelompok: string;
   nama: string;
+  asal_peserta: string;
   jenis_kelamin: string;
   tempat_lahir: string | null;
   tahun_lahir: number | null;
@@ -57,6 +59,7 @@ const REQUIRED_HEADERS = [
   "DESA",
   "KELOMPOK",
   "NAMA LENGKAP",
+  "ASAL PESERTA",
   "JENIS KELAMIN",
   "TEMPAT",
   "TAHUN LAHIR",
@@ -73,6 +76,7 @@ const HEADER_TO_FIELD: Partial<Record<HeaderName, ImportField>> = {
   DESA: "desa",
   KELOMPOK: "kelompok",
   "NAMA LENGKAP": "nama",
+  "ASAL PESERTA": "asal_peserta",
   "JENIS KELAMIN": "jenis_kelamin",
   TEMPAT: "tempat_lahir",
   "TAHUN LAHIR": "tahun_lahir",
@@ -88,6 +92,7 @@ type ValidateValues = {
   desa: string;
   kelompok: string;
   nama: string;
+  asalPeserta: string;
   jenisKelamin: string;
   tempatLahir: string;
   tahunLahir: string;
@@ -225,15 +230,10 @@ function getPresentFields(headerMap: HeaderMap): ImportField[] {
     .map(([, field]) => field as ImportField);
 }
 
-function findOption(
-  value: string,
-  options: readonly string[],
-): string {
+function findOption(value: string, options: readonly string[]): string {
   const normalized = normalizeText(value);
 
-  return (
-    options.find((option) => normalizeText(option) === normalized) ?? ""
-  );
+  return options.find((option) => normalizeText(option) === normalized) ?? "";
 }
 
 function normalizeDesa(value: string): string {
@@ -241,8 +241,7 @@ function normalizeDesa(value: string): string {
 }
 
 function normalizeKelompok(desa: string, kelompok: string): string {
-  const options =
-    KELOMPOK_BY_DESA[desa as keyof typeof KELOMPOK_BY_DESA];
+  const options = KELOMPOK_BY_DESA[desa as keyof typeof KELOMPOK_BY_DESA];
 
   if (!options) return "";
 
@@ -251,6 +250,14 @@ function normalizeKelompok(desa: string, kelompok: string): string {
 
 function normalizeJenisKelamin(value: string): string {
   return findOption(value, JENIS_KELAMIN_OPTIONS);
+}
+
+function normalizeAsalPeserta(value: string): string {
+  if (!value.trim()) {
+    return "Umum";
+  }
+
+  return findOption(value, ASAL_PESERTA_OPTIONS);
 }
 
 function normalizeJenjang(value: string): string {
@@ -292,10 +299,10 @@ function validateRow(
 
   const desa = normalizeDesa(values.desa);
   const kelompok = normalizeKelompok(desa, values.kelompok);
+  const nama = values.nama.trim();
+  const asalPeserta = normalizeAsalPeserta(values.asalPeserta);
   const jenisKelamin = normalizeJenisKelamin(values.jenisKelamin);
   const jenjang = normalizeJenjang(values.jenjang);
-
-  const nama = values.nama.trim();
 
   if (!nama) {
     rowErrors.push("Nama Lengkap wajib diisi");
@@ -313,6 +320,12 @@ function validateRow(
     rowErrors.push("Kelompok wajib diisi");
   } else if (!desa || !kelompok) {
     rowErrors.push("Kelompok tidak sesuai dengan desa");
+  }
+
+  if (!values.asalPeserta.trim()) {
+    // Nilai kosong diperbolehkan dan otomatis menjadi Umum.
+  } else if (!asalPeserta) {
+    rowErrors.push("Asal Peserta tidak valid. Gunakan Umum atau Pondok");
   }
 
   if (!values.jenisKelamin.trim()) {
@@ -406,6 +419,7 @@ function validateRow(
       desa,
       kelompok,
       nama,
+      asal_peserta: asalPeserta,
       jenis_kelamin: jenisKelamin,
       tempat_lahir: emptyToNull(tempatLahir),
       tahun_lahir: tahunLahir,
@@ -456,10 +470,17 @@ function buildImportResult(
   for (let index = 1; index < rows.length; index++) {
     const row = rows[index];
 
+    // Periksa seluruh sel agar baris yang hanya memiliki nilai
+    // pada kolom NO atau kolom tambahan tetap terdeteksi.
+    const isEmptyRow = row.every((value) => !String(value ?? "").trim());
+
+    if (isEmptyRow) continue;
+
     const values: ValidateValues = {
       desa: getValue(row, "DESA"),
       kelompok: getValue(row, "KELOMPOK"),
       nama: getValue(row, "NAMA LENGKAP"),
+      asalPeserta: getValue(row, "ASAL PESERTA"),
       jenisKelamin: getValue(row, "JENIS KELAMIN"),
       tempatLahir: getValue(row, "TEMPAT"),
       tahunLahir: getValue(row, "TAHUN LAHIR"),
@@ -468,12 +489,6 @@ function buildImportResult(
       jenjang: getValue(row, "JENJANG"),
       alamat: getValue(row, "ALAMAT"),
     };
-
-    const isEmptyRow = Object.values(values).every(
-      (value) => !value.trim(),
-    );
-
-    if (isEmptyRow) continue;
 
     const result = validateRow(
       index + rowOffset,
@@ -502,7 +517,6 @@ function buildImportResult(
 
 async function parseXlsx(file: File): Promise<ImportParseResult> {
   const buffer = await file.arrayBuffer();
-
   const workbook = new ExcelJS.Workbook();
 
   await workbook.xlsx.load(buffer);
@@ -651,9 +665,7 @@ async function parseCsv(file: File): Promise<ImportParseResult> {
   return buildImportResult(rows, 1);
 }
 
-export async function parseImportExcel(
-  file: File,
-): Promise<ImportParseResult> {
+export async function parseImportExcel(file: File): Promise<ImportParseResult> {
   const fileName = file.name.toLowerCase();
 
   if (fileName.endsWith(".xlsx")) {

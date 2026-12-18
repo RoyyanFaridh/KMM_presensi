@@ -1,4 +1,3 @@
-
 import ExcelJS from "exceljs";
 
 import type {
@@ -39,6 +38,12 @@ const STATUS_COLORS: Record<PresensiStatus, { fill: string; font: string }> = {
   sakit: { fill: "FFDBEAFE", font: "FF1D4ED8" },
   alpa: { fill: "FFFEE2E2", font: "FF991B1B" },
 };
+
+const ASAL_PESERTA_LABEL: Record<RekapitulasiMudaMudi["asal_peserta"], string> =
+  {
+    Umum: "Umum",
+    Pondok: "Pondok",
+  };
 
 function formatTanggal(tanggal: string): string {
   if (!tanggal) return "-";
@@ -162,9 +167,7 @@ export async function exportRekapitulasiExcel({
   const attendanceMap = new Map<string, PresensiStatus>();
 
   for (const item of data.kehadiran) {
-    if (item.status === "tidak_berlaku") {
-      continue;
-    }
+    if (item.status === "tidak_berlaku") continue;
 
     attendanceMap.set(
       `${item.mudamudi_id}-${item.kegiatan_id}`,
@@ -176,9 +179,7 @@ export async function exportRekapitulasiExcel({
     mudamudi: RekapitulasiMudaMudi,
     itemKegiatan: RekapitulasiKegiatan,
   ): PresensiStatus | null {
-    return (
-      attendanceMap.get(`${mudamudi.id}-${itemKegiatan.id}`) ?? null
-    );
+    return attendanceMap.get(`${mudamudi.id}-${itemKegiatan.id}`) ?? null;
   }
 
   const totals: Record<PresensiStatus, number> = {
@@ -189,16 +190,22 @@ export async function exportRekapitulasiExcel({
     alpa: 0,
   };
 
+  const asalPesertaTotals = {
+    Umum: 0,
+    Pondok: 0,
+  };
+
   for (const mudamudi of peserta) {
+    asalPesertaTotals[mudamudi.asal_peserta]++;
+
     for (const itemKegiatan of kegiatan) {
       const status = getStatus(mudamudi, itemKegiatan);
 
-      if (status) {
-        totals[status] += 1;
-      }
+      if (status) totals[status]++;
     }
   }
 
+  // SHEET 1: RINGKASAN
   const ringkasan = workbook.addWorksheet("Ringkasan");
 
   ringkasan.columns = [
@@ -207,7 +214,6 @@ export async function exportRekapitulasiExcel({
   ];
 
   ringkasan.mergeCells("A1:B1");
-
   ringkasan.getCell("A1").value = "REKAPITULASI PRESENSI GENARA";
 
   ringkasan.getCell("A1").font = {
@@ -249,8 +255,7 @@ export async function exportRekapitulasiExcel({
   ];
 
   for (const item of filterRows) {
-    const row = ringkasan.addRow(item);
-    styleDataRow(row);
+    styleDataRow(ringkasan.addRow(item));
   }
 
   ringkasan.addRow([]);
@@ -260,6 +265,8 @@ export async function exportRekapitulasiExcel({
   const summaryRows: [string, string | number][] = [
     ["Tanggal ekspor", formatTanggal(new Date().toISOString().slice(0, 10))],
     ["Jumlah peserta", peserta.length],
+    ["Peserta Umum", asalPesertaTotals.Umum],
+    ["Peserta Pondok", asalPesertaTotals.Pondok],
     ["Jumlah kegiatan", kegiatan.length],
     ["Total catatan status", Object.values(totals).reduce((a, b) => a + b, 0)],
     ["Hadir", totals.hadir],
@@ -270,17 +277,18 @@ export async function exportRekapitulasiExcel({
   ];
 
   for (const item of summaryRows) {
-    const row = ringkasan.addRow(item);
-    styleDataRow(row);
+    styleDataRow(ringkasan.addRow(item));
   }
 
   ringkasan.views = [{ state: "frozen", ySplit: 3 }];
 
+  // SHEET 2: REKAPITULASI
   const rekap = workbook.addWorksheet("Rekapitulasi");
 
   const columns: Partial<ExcelJS.Column>[] = [
     { header: "No.", key: "no", width: 7 },
     { header: "Nama Generus", key: "nama", width: 30 },
+    { header: "Asal Peserta", key: "asal_peserta", width: 16 },
     { header: "Desa", key: "desa", width: 18 },
     { header: "Kelompok", key: "kelompok", width: 18 },
     { header: "Kelas", key: "kelas", width: 18 },
@@ -288,9 +296,7 @@ export async function exportRekapitulasiExcel({
 
   for (const itemKegiatan of kegiatan) {
     columns.push({
-      header: `${itemKegiatan.nama}\n${formatTanggal(
-        itemKegiatan.tanggal_mulai,
-      )}`,
+      header: `${itemKegiatan.nama}\n${formatTanggal(itemKegiatan.tanggal_mulai)}`,
       key: `kegiatan_${itemKegiatan.id}`,
       width: 24,
     });
@@ -312,6 +318,7 @@ export async function exportRekapitulasiExcel({
     const rowData: Record<string, string | number> = {
       no: index + 1,
       nama: mudamudi.nama,
+      asal_peserta: ASAL_PESERTA_LABEL[mudamudi.asal_peserta],
       desa: mudamudi.desa,
       kelompok: mudamudi.kelompok,
       kelas: mudamudi.kelas,
@@ -335,7 +342,7 @@ export async function exportRekapitulasiExcel({
       }
 
       rowData[key] = STATUS_LABEL[status];
-      participantTotals[status] += 1;
+      participantTotals[status]++;
     }
 
     rowData.hadir = participantTotals.hadir;
@@ -386,7 +393,7 @@ export async function exportRekapitulasiExcel({
   rekap.views = [
     {
       state: "frozen",
-      xSplit: 5,
+      xSplit: 6,
       ySplit: 1,
     },
   ];
@@ -398,6 +405,7 @@ export async function exportRekapitulasiExcel({
     };
   }
 
+  // GENERATE FILE
   const buffer = await workbook.xlsx.writeBuffer();
 
   const blob = new Blob([buffer], {

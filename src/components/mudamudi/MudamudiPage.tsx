@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -11,9 +10,9 @@ import {
 } from "../../backend/mudamudi/actions";
 
 import {
-  Mudamudi,
-  ModalState,
-  FieldErrors,
+  type Mudamudi,
+  type ModalState,
+  type FieldErrors,
 } from "../../backend/mudamudi/types";
 
 import { validateClient } from "../../backend/mudamudi/validation";
@@ -29,6 +28,18 @@ import ImportModal from "./ImportModal";
 import MudamudiQRModal from "./MudamudiQRModal";
 import ReminderModal from "./ReminderModal";
 
+import {
+  Button,
+  PageContainer,
+  PageHeader,
+  UploadIcon,
+  DownloadIcon,
+  ChevronDownIcon,
+  QRCodeIcon,
+  IconButton,
+  PlusIcon,
+} from "../common";
+
 type Props = {
   initialData: Mudamudi[];
   adminDesa: string | null;
@@ -36,68 +47,15 @@ type Props = {
 
 type ExportMode = "excel" | "qr";
 
-function UploadIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      className="h-4 w-4"
-    >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 16V4" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="m7 9 5-5 5 5" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M5 20h14" />
-    </svg>
-  );
-}
-
-function DownloadIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      className="h-4 w-4"
-    >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="m7 10 5 5 5-5" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M5 21h14" />
-    </svg>
-  );
-}
-
-function ChevronDownIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      className={`h-3.5 w-3.5 ${className}`}
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="m7 10 5 5 5-5"
-      />
-    </svg>
-  );
-}
-
 function ExcelIcon() {
   return (
     <svg
-      xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
       className="h-4 w-4"
+      aria-hidden="true"
     >
       <path
         strokeLinecap="round"
@@ -108,28 +66,6 @@ function ExcelIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M13 3v7h7M8 13l5 6m0-6-5 6"
-      />
-    </svg>
-  );
-}
-
-function QRIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      className="h-4 w-4"
-    >
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M14 14h3v3h-3zM20 14v2m-3 3h3v2m-6-3v3"
       />
     </svg>
   );
@@ -166,6 +102,7 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     setShowReminder(missingJenjangCount > 0);
   }, [missingJenjangCount]);
 
+  // Menutup dropdown export ketika pengguna mengklik area di luar dropdown.
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
       if (
@@ -182,6 +119,23 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
       document.removeEventListener("mousedown", handleOutsideClick);
     };
   }, []);
+
+  // Menutup dropdown dengan tombol Escape.
+  useEffect(() => {
+    if (!showExportDropdown) return;
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setShowExportDropdown(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showExportDropdown]);
 
   const filter = useMudamudiFilter(initialData, adminDesa);
 
@@ -241,12 +195,8 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     setShowExportModal(true);
   }
 
-  async function handleAddSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
-    if (submittingRef.current) return;
-
-    const formData = new FormData(e.currentTarget);
+  function getValidatedFormData(form: HTMLFormElement) {
+    const formData = new FormData(form);
 
     const nama = String(formData.get("nama") ?? "");
     const desa = String(formData.get("desa") ?? "");
@@ -254,6 +204,7 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     const kelompok = String(formData.get("kelompok") ?? "");
     const jenisKelamin = String(formData.get("jenis_kelamin") ?? "");
     const tahunLahir = String(formData.get("tahun_lahir") ?? "");
+    const asalPeserta = String(formData.get("asal_peserta") ?? "Umum");
 
     const errors = validateClient(
       nama,
@@ -262,11 +213,25 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
       kelompok,
       jenisKelamin,
       tahunLahir,
+      asalPeserta,
     );
 
     setFieldErrors(errors);
 
-    if (Object.keys(errors).length > 0) return;
+    return {
+      formData,
+      isValid: Object.keys(errors).length === 0,
+    };
+  }
+
+  async function handleAddSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (submittingRef.current) return;
+
+    const { formData, isValid } = getValidatedFormData(e.currentTarget);
+
+    if (!isValid) return;
 
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -292,35 +257,14 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     }
   }
 
-  async function handleEditSubmit(
-    e: React.FormEvent<HTMLFormElement>,
-    id: number,
-  ) {
+  async function handleEditSubmit(e: FormEvent<HTMLFormElement>, id: number) {
     e.preventDefault();
 
     if (submittingRef.current) return;
 
-    const formData = new FormData(e.currentTarget);
+    const { formData, isValid } = getValidatedFormData(e.currentTarget);
 
-    const nama = String(formData.get("nama") ?? "");
-    const desa = String(formData.get("desa") ?? "");
-    const kelas = String(formData.get("kelas") ?? "");
-    const kelompok = String(formData.get("kelompok") ?? "");
-    const jenisKelamin = String(formData.get("jenis_kelamin") ?? "");
-    const tahunLahir = String(formData.get("tahun_lahir") ?? "");
-
-    const errors = validateClient(
-      nama,
-      desa,
-      kelas,
-      kelompok,
-      jenisKelamin,
-      tahunLahir,
-    );
-
-    setFieldErrors(errors);
-
-    if (Object.keys(errors).length > 0) return;
+    if (!isValid) return;
 
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -378,160 +322,197 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
   }
 
   return (
-    <main className="min-h-screen bg-[#F5F7F5]">
-      <div className="mx-auto w-full px-4 py-6 sm:px-6 md:px-7 lg:px-8">
-        <header className="pb-5">
-          <div className="mb-5">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#287A50]">
-              Generus
-            </p>
+    <PageContainer className="gap-4 py-5">
+      {/* Header halaman */}
+      <PageHeader
+        eyebrow="GENERUS"
+        title="Data Generus"
+        description="Kelola data anggota Generus yang digunakan untuk presensi."
+        className="shrink-0"
+        actions={
+          <>
+            {/* Import */}
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              aria-label="Import data"
+              title="Import data"
+              className={[
+                "inline-flex h-9 w-9 shrink-0 items-center justify-center",
+                "rounded-xl border border-border-green bg-white",
+                "text-primary-text shadow-xs transition-colors",
+                "hover:border-accent-green/50 hover:bg-main-bg",
+                "active:bg-light-green",
+                "md:h-9 md:w-auto md:gap-1.5 md:px-3.5",
+                "md:text-ui-lg md:font-medium",
+              ].join(" ")}
+            >
+              <UploadIcon className="h-4 w-4" />
+              <span className="hidden md:inline">Import</span>
+            </button>
 
-            <div className="mt-1 flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight text-[#202824]">
-                  Data Generus
-                </h1>
+            {/* Export dropdown */}
+            <div ref={exportDropdownRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setShowExportDropdown((current) => !current)}
+                aria-label="Export data"
+                aria-expanded={showExportDropdown}
+                aria-haspopup="menu"
+                title="Export data"
+                className={[
+                  "inline-flex h-9 min-w-9 shrink-0 items-center justify-center",
+                  "gap-2 rounded-xl border border-border-green bg-white",
+                  "px-2.5 text-primary-text shadow-xs transition-colors",
+                  "hover:border-accent-green/50 hover:bg-main-bg",
+                  "active:bg-light-green",
+                  "md:min-w-26 md:px-3.5",
+                ].join(" ")}
+              >
+                <DownloadIcon className="h-4 w-4" />
 
-                <p className="mt-1 max-w-xs text-[12px] leading-4 text-[#78827C] sm:max-w-none sm:text-xs">
-                  Kelola data anggota Generus yang digunakan untuk presensi.
-                </p>
-              </div>
+                <span className="hidden text-ui-lg font-medium md:inline">
+                  Export
+                </span>
 
-              <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowImportModal(true)}
-                  aria-label="Import data"
-                  title="Import data"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5EAE6] bg-white text-[#202824] shadow-xs transition-colors hover:bg-[#F0F4F1] active:bg-[#E5EAE6] md:h-9 md:w-auto md:gap-1.5 md:px-3.5 md:text-[11px] md:font-medium"
+                <ChevronDownIcon
+                  className={`hidden h-3.5 w-3.5 transition-transform duration-200 md:block ${
+                    showExportDropdown ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {showExportDropdown && (
+                <div
+                  role="menu"
+                  aria-label="Pilihan ekspor"
+                  className={[
+                    "absolute right-0 z-50 mt-2 w-56 overflow-hidden",
+                    "rounded-xl border border-border-green bg-white p-1.5",
+                    "shadow-lg",
+                  ].join(" ")}
                 >
-                  <UploadIcon />
-                  <span className="hidden md:inline">Import</span>
-                </button>
-
-                <div ref={exportDropdownRef} className="relative">
                   <button
                     type="button"
-                    onClick={() => setShowExportDropdown((current) => !current)}
-                    aria-label="Export data"
-                    aria-expanded={showExportDropdown}
-                    aria-haspopup="menu"
-                    title="Export data"
-                    className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-xl border border-[#E5EAE6] bg-white px-2.5 text-[#202824] shadow-xs transition-colors hover:border-[#D5EBDD] hover:bg-[#F0F4F1] active:bg-[#E5EAE6] md:h-9 md:min-w-[104px] md:gap-2 md:px-3.5"
+                    role="menuitem"
+                    onClick={() => openExportModal("excel")}
+                    className={[
+                      "flex w-full items-center gap-3 rounded-lg px-3 py-2.5",
+                      "text-left transition-colors hover:bg-main-bg",
+                      "focus-visible:outline-none focus-visible:ring-2",
+                      "focus-visible:ring-accent-green/50",
+                    ].join(" ")}
                   >
-                    <DownloadIcon />
-
-                    <span className="hidden text-[11px] font-medium md:inline">
-                      Export
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-green bg-light-green text-primary-green">
+                      <ExcelIcon />
                     </span>
 
-                    <ChevronDownIcon
-                      className={`hidden transition-transform duration-200 md:block ${showExportDropdown ? "rotate-180" : ""
-                        }`}
-                    />
+                    <span className="min-w-0">
+                      <span className="block text-ui-lg font-semibold text-primary-text">
+                        Export Data Excel
+                      </span>
+
+                      <span className="mt-0.5 block text-ui-sm text-secondary-text">
+                        Unduh database dalam format XLSX
+                      </span>
+                    </span>
                   </button>
 
-                  {showExportDropdown && (
-                    <div
-                      role="menu"
-                      aria-label="Pilihan ekspor"
-                      className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-xl border border-[#E5EAE6] bg-white p-1.5 shadow-lg"
-                    >
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => openExportModal("excel")}
-                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-[#F5F9F6]"
-                      >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E6F2EA] text-[#287A50]">
-                          <ExcelIcon />
-                        </span>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => openExportModal("qr")}
+                    className={[
+                      "flex w-full items-center gap-3 rounded-lg px-3 py-2.5",
+                      "text-left transition-colors hover:bg-main-bg",
+                      "focus-visible:outline-none focus-visible:ring-2",
+                      "focus-visible:ring-accent-green/50",
+                    ].join(" ")}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-green bg-light-green text-primary-green">
+                      <QRCodeIcon className="h-4 w-4" />
+                    </span>
 
-                        <span className="min-w-0">
-                          <span className="block text-[11px] font-semibold text-[#202824]">
-                            Export Data Excel
-                          </span>
+                    <span className="min-w-0">
+                      <span className="block text-ui-lg font-semibold text-primary-text">
+                        Export/Download QR
+                      </span>
 
-                          <span className="mt-0.5 block text-[9px] text-[#78827C]">
-                            Unduh database dalam format XLSX
-                          </span>
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => openExportModal("qr")}
-                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-[#F5F9F6]"
-                      >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E6F2EA] text-[#287A50]">
-                          <QRIcon />
-                        </span>
-
-                        <span className="min-w-0">
-                          <span className="block text-[11px] font-semibold text-[#202824]">
-                            Export/Download QR
-                          </span>
-
-                          <span className="mt-0.5 block text-[9px] text-[#78827C]">
-                            Unduh kartu QR dalam satu file ZIP
-                          </span>
-                        </span>
-                      </button>
-                    </div>
-                  )}
+                      <span className="mt-0.5 block text-ui-sm text-secondary-text">
+                        Unduh kartu QR dalam satu file ZIP
+                      </span>
+                    </span>
+                  </button>
                 </div>
+              )}
+            </div>
 
-                <button
-                  type="button"
+            <div className="shrink-0">
+              {/* Mobile: icon only */}
+              <div className="md:hidden">
+                <IconButton
                   onClick={openAddModal}
-                  aria-label="Tambah Generus"
-                  title="Tambah Generus"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#287A50] text-lg font-medium leading-none text-white shadow-xs transition-colors hover:bg-[#206440] active:bg-[#181C1B] md:h-9 md:w-auto md:px-4 md:text-[11px] md:font-semibold"
+                  label="Tambah Generus"
+                  variant="primary"
+                  size="lg"
+                  className="border-primary-green! bg-primary-green! text-white! hover:bg-hover-green!"
                 >
-                  <span className="md:hidden">+</span>
-                  <span className="hidden md:inline">+ Tambah Generus</span>
-                </button>
+                  <PlusIcon className="h-4 w-4" />
+                </IconButton>
+              </div>
+
+              {/* Desktop: icon + text */}
+              <div className="hidden md:block">
+                <Button
+                  onClick={openAddModal}
+                  leftIcon={<PlusIcon className="h-4 w-4" />}
+                >
+                  Tambah Generus
+                </Button>
               </div>
             </div>
-          </div>
-        </header>
+          </>
+        }
+      />
 
-        <section className="pt-1">
-          <SearchFilterBar
-            search={filter.search}
-            setSearch={filter.setSearch}
-            filterDesa={filter.filterDesa}
-            setFilterDesa={filter.setFilterDesa}
-            filterJenjang={filter.filterJenjang}
-            setFilterJenjang={filter.setFilterJenjang}
-            filterKelas={filter.filterKelas}
-            setFilterKelas={filter.setFilterKelas}
-            filterKelompok={filter.filterKelompok}
-            setFilterKelompok={filter.setFilterKelompok}
-            filterJenisKelamin={filter.filterJenisKelamin}
-            setFilterJenisKelamin={filter.setFilterJenisKelamin}
-            sortConfig={filter.sortConfig}
-            setSortConfig={filter.setSortConfig}
-            hasActiveFilters={filter.hasActiveFilters}
-            onReset={filter.resetAll}
-            adminDesa={adminDesa}
-          />
+      {/* Filter dan tabel */}
+      <section className="min-w-0">
+        <SearchFilterBar
+          search={filter.search}
+          setSearch={filter.setSearch}
+          filterDesa={filter.filterDesa}
+          setFilterDesa={filter.setFilterDesa}
+          filterJenjang={filter.filterJenjang}
+          setFilterJenjang={filter.setFilterJenjang}
+          filterKelas={filter.filterKelas}
+          setFilterKelas={filter.setFilterKelas}
+          filterKelompok={filter.filterKelompok}
+          setFilterKelompok={filter.setFilterKelompok}
+          filterJenisKelamin={filter.filterJenisKelamin}
+          setFilterJenisKelamin={filter.setFilterJenisKelamin}
+          filterAsalPeserta={filter.filterAsalPeserta}
+          setFilterAsalPeserta={filter.setFilterAsalPeserta}
+          sortConfig={filter.sortConfig}
+          setSortConfig={filter.setSortConfig}
+          hasActiveFilters={filter.hasActiveFilters}
+          onReset={filter.resetAll}
+          adminDesa={adminDesa}
+        />
 
-          <MudamudiTableView
-            data={filter.displayedData}
-            totalCount={initialData.length}
-            sortIndicator={filter.sortIndicator}
-            toggleSort={filter.toggleSort}
-            filterKey={filter.filterKey}
-            onDetail={openDetailModal}
-            onEdit={openEditModal}
-            onDelete={openDeleteModal}
-            onShowQR={openQRModal}
-          />
-        </section>
-      </div>
+        <MudamudiTableView
+          data={filter.displayedData}
+          totalCount={initialData.length}
+          sortIndicator={filter.sortIndicator}
+          toggleSort={filter.toggleSort}
+          filterKey={filter.filterKey}
+          onDetail={openDetailModal}
+          onEdit={openEditModal}
+          onDelete={openDeleteModal}
+          onShowQR={openQRModal}
+        />
+      </section>
 
+      {/* Pengingat jenjang */}
       {showReminder && missingJenjangCount > 0 && (
         <ReminderModal
           title="Pembaruan Data Jenjang"
@@ -544,12 +525,15 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
         />
       )}
 
+      {/* Detail */}
       {detailData && (
         <DetailModal data={detailData} onClose={closeDetailModal} />
       )}
 
+      {/* QR */}
       {qrData && <MudamudiQRModal data={qrData} onClose={closeQRModal} />}
 
+      {/* Tambah */}
       {modal?.type === "add" && (
         <MudamudiFormModal
           mode="add"
@@ -562,6 +546,7 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
         />
       )}
 
+      {/* Edit */}
       {modal?.type === "edit" && (
         <MudamudiFormModal
           mode="edit"
@@ -570,13 +555,14 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
           fieldErrors={fieldErrors}
           error={error}
           isSubmitting={isSubmitting}
-          onSubmit={(e: React.FormEvent<HTMLFormElement>) =>
+          onSubmit={(e: FormEvent<HTMLFormElement>) =>
             handleEditSubmit(e, modal.data.id)
           }
           onClose={closeModal}
         />
       )}
 
+      {/* Hapus */}
       {modal?.type === "delete" && (
         <DeleteConfirmModal
           data={modal.data}
@@ -586,6 +572,7 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
         />
       )}
 
+      {/* Export */}
       {showExportModal && (
         <ExportModal
           allData={initialData}
@@ -595,12 +582,13 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
         />
       )}
 
+      {/* Import */}
       {showImportModal && (
         <ImportModal
           onClose={() => setShowImportModal(false)}
           onSuccess={handleImportSuccess}
         />
       )}
-    </main>
+    </PageContainer>
   );
 }

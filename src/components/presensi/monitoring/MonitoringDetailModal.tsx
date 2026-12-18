@@ -72,12 +72,12 @@ export default function MonitoringDetailModal({ peserta, onClose }: Props) {
             <div className="min-w-0">
               <h2
                 id="monitoring-detail-title"
-                className="text-xs font-semibold tracking-tight text-[#202824]"
+                className="text-ui-lg font-semibold tracking-tight text-[#202824]"
               >
                 Detail Presensi
               </h2>
 
-              <p className="text-[10px] text-[#78827C]">
+              <p className="text-ui-base text-[#78827C]">
                 Informasi presensi peserta kegiatan
               </p>
             </div>
@@ -112,49 +112,58 @@ export default function MonitoringDetailModal({ peserta, onClose }: Props) {
           {/* PESERTA */}
           <section>
             <div className="mb-2">
-              <h3 className="text-xs font-semibold tracking-wide text-[#202824]">
+              <h3 className="text-ui-lg font-semibold tracking-wide text-[#202824]">
                 Informasi Peserta
               </h3>
             </div>
 
             <div className="rounded-xl border border-[#E5EAE6] bg-[#F5F7F5] p-3.5">
               <div className="mb-2.5">
-                <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">Nama</p>
+                <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">Nama</p>
 
-                <p className="mt-0.5 wrap-break-word text-sm font-bold text-[#202824]">
+                <p className="mt-0.5 wrap-break-word text-ui-lg font-bold text-[#202824]">
                   {peserta.nama}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
                 <div className="min-w-0">
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">Desa</p>
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">Desa</p>
 
-                  <p className="mt-0.5 truncate text-xs font-medium text-[#202824]">
+                  <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
                     {peserta.desa}
                   </p>
                 </div>
 
                 <div className="min-w-0">
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
+                    Asal Peserta
+                  </p>
+                  <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
+                    {peserta.asal_peserta || "Umum"}
+                  </p>
+                </div>
+
+                <div className="min-w-0">
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                     Kelompok
                   </p>
 
-                  <p className="mt-0.5 truncate text-xs font-medium text-[#202824]">
+                  <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
                     {peserta.kelompok}
                   </p>
                 </div>
 
                 <div className="min-w-0">
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">Kelas</p>
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">Kelas</p>
 
-                  <p className="mt-0.5 truncate text-xs font-medium text-[#202824]">
+                  <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
                     {peserta.kelas}
                   </p>
                 </div>
 
                 <div className="min-w-0">
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                     Status
                   </p>
 
@@ -169,7 +178,7 @@ export default function MonitoringDetailModal({ peserta, onClose }: Props) {
           {/* DETAIL PRESENSI */}
           <section>
             <div className="mb-2">
-              <h3 className="text-xs font-semibold tracking-wide text-[#202824]">
+              <h3 className="text-ui-lg font-semibold tracking-wide text-[#202824]">
                 Detail Presensi
               </h3>
             </div>
@@ -177,9 +186,9 @@ export default function MonitoringDetailModal({ peserta, onClose }: Props) {
             <div className="rounded-xl border border-[#E5EAE6] bg-[#F5F7F5] p-3.5">
               <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">Metode</p>
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">Metode</p>
 
-                  <p className="mt-0.5 text-xs font-medium text-[#202824]">
+                  <p className="mt-0.5 text-ui-lg font-medium text-[#202824]">
                     {peserta.metode === "qr"
                       ? "QR"
                       : peserta.metode === "manual"
@@ -189,11 +198,11 @@ export default function MonitoringDetailModal({ peserta, onClose }: Props) {
                 </div>
 
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                     Waktu Check-in
                   </p>
 
-                  <p className="mt-0.5 text-xs font-medium text-[#202824]">
+                  <p className="mt-0.5 text-ui-lg font-medium text-[#202824]">
                     {formatWaktuCheckin(peserta.waktu_checkin)}
                   </p>
                 </div>
@@ -204,13 +213,13 @@ export default function MonitoringDetailModal({ peserta, onClose }: Props) {
           {/* KETERANGAN */}
           <section className="border-t border-[#E5EAE6] pt-3">
             <div className="mb-1.5">
-              <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+              <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                 Keterangan
               </p>
             </div>
 
             <div className="rounded-xl border border-[#E5EAE6] bg-[#F5F7F5] p-3.5">
-              <p className="wrap-break-word text-xs leading-relaxed text-[#202824]">
+              <p className="wrap-break-word text-ui-lg leading-relaxed text-[#202824]">
                 {peserta.keterangan || "Tidak ada keterangan."}
               </p>
             </div>
@@ -222,7 +231,7 @@ export default function MonitoringDetailModal({ peserta, onClose }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-xl border border-[#E5EAE6] bg-white px-4 text-xs font-medium text-[#78827C] transition hover:bg-[#F5F7F5] hover:text-[#202824] active:scale-[0.98]"
+            className="h-9 rounded-xl border border-[#E5EAE6] bg-white px-4 text-ui-lg font-medium text-[#78827C] transition hover:bg-[#F5F7F5] hover:text-[#202824] active:scale-[0.98]"
           >
             Tutup
           </button>

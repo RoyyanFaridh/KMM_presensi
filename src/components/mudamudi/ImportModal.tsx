@@ -1,14 +1,28 @@
-
 "use client";
 
 import { useRef, useState } from "react";
+import type { ChangeEvent } from "react";
+
 import {
   importMudamudi,
   previewImportMudamudi,
 } from "../../backend/mudamudi/actions";
 import type { ImportRow } from "../../backend/mudamudi/importExcel";
-import ModalWrapper from "./ModalWrapper";
-import { UploadIcon } from "./icons";
+
+import {
+  ModalWrapper,
+  Button,
+  IconButton,
+  Badge,
+  DataTable,
+  type DataTableColumn,
+  UploadIcon,
+  CloseIcon,
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  InfoIcon,
+  CheckIcon,
+} from "../common";
 
 type ImportAction = "insert" | "update";
 
@@ -67,7 +81,7 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
     }
   }
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     if (loading) return;
 
     const selectedFile = e.target.files?.[0] ?? null;
@@ -223,206 +237,223 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
   const canImport = previewReady && previewData.length > 0 && !loading;
   const totalReady = newCount + updateCount;
 
+  const previewColumns: DataTableColumn<PreviewRow>[] = [
+    {
+      key: "number",
+      header: "#",
+      className: "w-10 text-secondary-text",
+      headerClassName: "w-10",
+      cell: (_item, index) => index + 1,
+    },
+    {
+      key: "nama",
+      header: "Nama",
+      className: "min-w-40 font-semibold text-primary-text",
+      cell: (item) => item.nama,
+    },
+    {
+      key: "desa",
+      header: "Desa",
+      className: "whitespace-nowrap",
+      cell: (item) => item.desa,
+    },
+    {
+      key: "kelompok",
+      header: "Kelompok",
+      className: "whitespace-nowrap",
+      cell: (item) => item.kelompok,
+    },
+    {
+      key: "asal",
+      header: "Asal Peserta",
+      className: "whitespace-nowrap",
+      cell: (item) => item.asal_peserta || "Umum",
+    },
+    {
+      key: "gender",
+      header: "Jenis Kelamin",
+      className: "whitespace-nowrap",
+      cell: (item) => item.jenis_kelamin,
+    },
+    {
+      key: "tahun",
+      header: "Tahun Lahir",
+      className: "whitespace-nowrap",
+      cell: (item) =>
+        item.tahun_lahir ?? <span className="text-secondary-text">Kosong</span>,
+    },
+    {
+      key: "kelas",
+      header: "Kelas",
+      className: "whitespace-nowrap",
+      cell: (item) =>
+        item.kelas ?? <span className="text-status-warning">Kosong</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      className: "whitespace-nowrap",
+      cell: (item) =>
+        item.importAction === "update" ? (
+          <Badge variant="info" size="sm">
+            Perbarui Data
+          </Badge>
+        ) : (
+          <Badge variant="success" size="sm">
+            Data Baru
+          </Badge>
+        ),
+    },
+  ];
+
   return (
     <ModalWrapper
       size="xl"
-      onClose={loading ? () => { } : onClose}
+      onClose={loading ? () => {} : onClose}
+      ariaLabel="Impor data Generus"
     >
-      <div className="flex max-h-[85dvh] min-h-0 w-full flex-col overflow-hidden">
+      <div className="flex max-h-[85dvh] min-h-0 w-full flex-col overflow-hidden bg-card-bg">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-[#E5EAE6] px-4 py-3 sm:px-6 sm:py-4">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-green px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5EAE6] bg-[#E6F2EA] text-[#287A50] sm:h-9 sm:w-9">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-light-green text-primary-green">
               <UploadIcon className="h-4 w-4" />
             </div>
 
             <div className="min-w-0">
-              <h2 className="text-xs font-semibold tracking-tight text-[#202824]">
+              <h2 className="text-ui-lg font-semibold tracking-tight text-primary-text">
                 Import Data Generus
               </h2>
-              <p className="mt-0.5 text-[10px] leading-4 text-[#78827C]">
+
+              <p className="mt-0.5 text-ui-base leading-4 text-secondary-text">
                 Tambahkan data baru atau perbarui data yang sudah terdaftar
               </p>
             </div>
           </div>
 
-          <button
+          <IconButton
             type="button"
+            label="Tutup"
             onClick={onClose}
             disabled={loading}
-            aria-label="Tutup"
-            className="ml-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#78827C] transition hover:bg-[#F0F4F1] hover:text-[#202824] disabled:cursor-not-allowed disabled:opacity-50"
+            variant="neutral"
+            size="md"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="h-4 w-4"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M6 6l12 12M18 6L6 18"
-              />
-            </svg>
-          </button>
-        </div>
+            <CloseIcon className="h-4 w-4" />
+          </IconButton>
+        </header>
 
         {/* Content */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-6 sm:py-5">
           {error && (
             <div
               role="alert"
-              className="mb-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 sm:mb-4 sm:px-3.5 sm:py-3"
+              className="mb-3 flex items-start gap-2 rounded-xl border border-status-danger/20 bg-status-danger-bg px-3 py-2.5 sm:mb-4 sm:px-3.5 sm:py-3"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="mt-0.5 h-4 w-4 shrink-0 text-red-500"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 8v4M12 16h.01"
-                />
-              </svg>
-              <p className="text-[10px] leading-4 text-red-600">{error}</p>
+              <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-status-danger" />
+              <p className="text-ui-base leading-4 text-status-danger">
+                {error}
+              </p>
             </div>
           )}
 
           {/* Upload */}
           {step === "upload" && (
             <div className="space-y-3 sm:space-y-4">
-              {/* Mobile: Upload ringkas */}
+              {/* Mobile upload */}
               <div className="space-y-2 md:hidden">
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => inputRef.current?.click()}
-                  className="flex min-h-[76px] w-full items-center gap-3 rounded-xl border border-dashed border-[#C9D8CE] bg-[#F8FAF8] px-3 py-3 text-left transition hover:border-[#65B98A] hover:bg-[#E6F2EA]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex min-h-19 w-full items-center gap-3 rounded-xl border border-dashed border-[#C9D8CE] bg-[#F8FAF8] px-3 py-3 text-left transition hover:border-accent-green hover:bg-light-green/40 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E5EAE6] bg-white text-[#287A50]">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-green bg-white text-primary-green">
                     {file ? (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        className="h-5 w-5"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="m5 12 4 4L19 6"
-                        />
-                      </svg>
+                      <CheckIcon className="h-5 w-5" />
                     ) : (
                       <UploadIcon className="h-5 w-5" />
                     )}
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11px] font-semibold text-[#202824]">
+                    <p className="truncate text-ui-lg font-semibold text-primary-text">
                       {file ? file.name : "Pilih File Excel"}
                     </p>
-                    <p className="mt-1 text-[9px] text-[#78827C]">
+                    <p className="mt-1 text-ui-sm text-secondary-text">
                       {file
                         ? "Ketuk untuk mengganti file"
                         : "Pilih file database Generus (.xlsx)"}
                     </p>
                   </div>
 
-                  <span className="shrink-0 rounded-lg border border-[#E5EAE6] bg-white px-2 py-1 text-[9px] font-medium text-[#287A50]">
+                  <span className="shrink-0 rounded-lg border border-border-green bg-white px-2 py-1 text-ui-sm font-medium text-primary-green">
                     .xlsx
                   </span>
                 </button>
 
                 <div className="flex items-center justify-between gap-2">
-                  <p className="min-w-0 text-[9px] leading-4 text-[#9AA39D]">
+                  <p className="min-w-0 text-ui-sm leading-4 text-secondary-text">
                     Disarankan menggunakan file hasil Export Data.
                   </p>
 
-                  <button
+                  {/* Mobile: ikon panduan saja */}
+                  <IconButton
                     type="button"
-                    onClick={() => setShowMobileHelp((prev) => !prev)}
+                    label={showMobileHelp ? "Tutup panduan" : "Buka panduan"}
                     aria-expanded={showMobileHelp}
-                    className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[9px] font-medium transition ${showMobileHelp
-                        ? "border-[#65B98A] bg-[#E6F2EA] text-[#206440]"
-                        : "border-[#E5EAE6] bg-white text-[#78827C] hover:bg-[#F0F4F1]"
-                      }`}
+                    onClick={() => setShowMobileHelp((prev) => !prev)}
+                    variant={showMobileHelp ? "primary" : "neutral"}
+                    size="sm"
+                    bordered
                   >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      className="h-3.5 w-3.5"
-                    >
-                      <circle cx="12" cy="12" r="9" />
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M9.6 9a2.4 2.4 0 1 1 4.2 1.6c-1.1 1-1.8 1.3-1.8 2.9M12 17h.01"
-                      />
-                    </svg>
-                    {showMobileHelp ? "Tutup panduan" : "Panduan"}
-                  </button>
+                    <InfoIcon className="h-4 w-4" />
+                  </IconButton>
                 </div>
 
-                {/* Mobile: Panduan yang dapat dibuka */}
                 {showMobileHelp && (
-                  <div className="space-y-2 rounded-xl border border-[#E5EAE6] bg-[#F8FAF8] p-3">
+                  <div className="space-y-2 rounded-xl border border-border-green bg-[#F8FAF8] p-3">
                     <div>
-                      <p className="text-[10px] font-semibold text-[#202824]">
+                      <p className="text-ui-base font-semibold text-primary-text">
                         Ketentuan Format Kolom
                       </p>
 
-                      <div className="mt-1.5 space-y-1 text-[9px] leading-4 text-[#78827C]">
+                      <div className="mt-1.5 space-y-1 text-ui-sm leading-4 text-secondary-text">
                         <p>
-                          <span className="font-semibold text-[#287A50]">
+                          <span className="font-semibold text-primary-green">
                             Wajib:
                           </span>{" "}
                           Desa, Kelompok, Nama Lengkap, Jenis Kelamin.
                         </p>
                         <p>
-                          <span className="font-semibold text-[#287A50]">
+                          <span className="font-semibold text-primary-green">
                             Opsional:
                           </span>{" "}
-                          Tempat, Tahun Lahir, No HP, Pekerjaan, Jenjang,
-                          Kelas, Alamat.
+                          Tempat, Tahun Lahir, No HP, Pekerjaan, Jenjang, Kelas,
+                          Alamat.
                         </p>
-                        <p className="text-[#9AA39D]">
-                          Kolom NO hanya digunakan sebagai nomor urut.
-                        </p>
+                        <p>Kolom NO hanya digunakan sebagai nomor urut.</p>
                       </div>
                     </div>
 
-                    <div className="border-t border-[#E5EAE6] pt-2">
-                      <p className="text-[10px] font-semibold text-[#202824]">
+                    <div className="border-t border-border-green pt-2">
+                      <p className="text-ui-base font-semibold text-primary-text">
                         Pencocokan Data
                       </p>
-                      <p className="mt-1 text-[9px] leading-4 text-[#78827C]">
+                      <p className="mt-1 text-ui-sm leading-4 text-secondary-text">
                         Data lama dicocokkan berdasarkan{" "}
-                        <span className="font-semibold text-[#202824]">
+                        <span className="font-semibold text-primary-text">
                           Nama Lengkap, Desa, dan Kelompok
                         </span>
                         . Kelas tidak digunakan sebagai identitas pencocokan.
                       </p>
                     </div>
 
-                    <div className="border-t border-amber-100 pt-2">
-                      <p className="text-[10px] font-semibold text-amber-800">
+                    <div className="border-t border-status-warning/20 pt-2">
+                      <p className="text-ui-base font-semibold text-status-warning">
                         Catatan Pembaruan
                       </p>
-                      <p className="mt-1 text-[9px] leading-4 text-amber-700">
+                      <p className="mt-1 text-ui-sm leading-4 text-secondary-text">
                         Kolom opsional yang tidak tersedia pada file tidak
                         mengubah data lama. Namun, jika kolom tersedia tetapi
                         selnya kosong, nilai pada data lama dapat ikut
@@ -442,90 +473,61 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                 className="hidden"
               />
 
-              {/* Desktop: Dua kolom */}
+              {/* Desktop upload */}
               <div className="hidden items-stretch gap-5 md:grid md:grid-cols-[2fr_3fr] lg:gap-6">
-                {/* Kiri: Informasi */}
                 <div className="flex min-w-0 flex-col gap-3">
-                  <div className="flex-1 rounded-xl border border-[#E5EAE6] bg-[#F8FAF8] p-3 sm:p-4">
+                  <div className="flex-1 rounded-xl border border-border-green bg-[#F8FAF8] p-3 sm:p-4">
                     <div className="flex items-center gap-2">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E6F2EA] text-[#287A50]">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          className="h-4 w-4"
-                        >
-                          <rect x="3" y="4" width="18" height="16" rx="2" />
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M3 10h18M9 4v16"
-                          />
-                        </svg>
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-light-green text-primary-green">
+                        <InfoIcon className="h-4 w-4" />
                       </div>
 
-                      <p className="text-[11px] font-semibold text-[#202824]">
+                      <p className="text-ui-lg font-semibold text-primary-text">
                         Ketentuan Format Kolom
                       </p>
                     </div>
 
-                    <div className="mt-3 space-y-2.5 pl-10 text-[10px] leading-4">
+                    <div className="mt-3 space-y-2.5 pl-10 text-ui-base leading-4">
                       <div>
-                        <p className="font-semibold text-[#287A50]">
+                        <p className="font-semibold text-primary-green">
                           Kolom wajib
                         </p>
-                        <p className="mt-0.5 text-[#78827C]">
+                        <p className="mt-0.5 text-secondary-text">
                           Desa, Kelompok, Nama Lengkap, Jenis Kelamin.
                         </p>
                       </div>
 
                       <div>
-                        <p className="font-semibold text-[#287A50]">
+                        <p className="font-semibold text-primary-green">
                           Kolom opsional
                         </p>
-                        <p className="mt-0.5 text-[#78827C]">
-                          Tempat, Tahun Lahir, No HP, Pekerjaan, Jenjang,
-                          Kelas, Alamat.
+                        <p className="mt-0.5 text-secondary-text">
+                          Tempat, Tahun Lahir, No HP, Pekerjaan, Jenjang, Kelas,
+                          Alamat.
                         </p>
                       </div>
 
-                      <p className="border-t border-[#E5EAE6] pt-2 text-[#9AA39D]">
+                      <p className="border-t border-border-green pt-2 text-secondary-text">
                         Kolom NO hanya berfungsi sebagai nomor urut dan tidak
                         digunakan dalam proses impor.
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex-1 rounded-xl border border-[#E5EAE6] bg-white p-3 sm:p-4">
+                  <div className="flex-1 rounded-xl border border-border-green bg-white p-3 sm:p-4">
                     <div className="flex items-center gap-2">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E6F2EA] text-[#287A50]">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          className="h-4 w-4"
-                        >
-                          <circle cx="11" cy="11" r="7" />
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="m16 16 4 4"
-                          />
-                        </svg>
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-light-green text-primary-green">
+                        <InfoIcon className="h-4 w-4" />
                       </div>
 
-                      <p className="text-[11px] font-semibold text-[#202824]">
+                      <p className="text-ui-lg font-semibold text-primary-text">
                         Pencocokan Data
                       </p>
                     </div>
 
-                    <p className="mt-2 pl-10 text-[10px] leading-4 text-[#78827C]">
+                    <p className="mt-2 pl-10 text-ui-base leading-4 text-secondary-text">
                       Data lama dicocokkan berdasarkan{" "}
-                      <span className="font-semibold text-[#202824]">
+                      <span className="font-semibold text-primary-text">
                         Nama Lengkap, Desa, dan Kelompok
                       </span>
                       . Kelas tidak digunakan sebagai identitas pencocokan.
@@ -533,13 +535,12 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                   </div>
                 </div>
 
-                {/* Kanan: Upload */}
                 <div className="flex min-w-0 flex-col">
                   <div>
-                    <p className="text-[11px] font-semibold text-[#202824]">
+                    <p className="text-ui-lg font-semibold text-primary-text">
                       Pilih File Excel
                     </p>
-                    <p className="mt-1 text-[10px] leading-4 text-[#78827C]">
+                    <p className="mt-1 text-ui-base leading-4 text-secondary-text">
                       Unggah file database Generus yang sudah disiapkan untuk
                       menambahkan atau memperbarui data.
                     </p>
@@ -549,79 +550,48 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                     type="button"
                     disabled={loading}
                     onClick={() => inputRef.current?.click()}
-                    className="mt-4 flex min-h-[190px] w-full flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[#C9D8CE] bg-[#F8FAF8] px-5 py-5 text-center transition hover:border-[#65B98A] hover:bg-[#E6F2EA]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mt-4 flex min-h-47.5 w-full flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[#C9D8CE] bg-[#F8FAF8] px-5 py-5 text-center transition hover:border-accent-green hover:bg-light-green/40 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E5EAE6] bg-white text-[#287A50] shadow-xs">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border-green bg-white text-primary-green shadow-xs">
                       {file ? (
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          className="h-5 w-5"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="m5 12 4 4L19 6"
-                          />
-                        </svg>
+                        <CheckIcon className="h-5 w-5" />
                       ) : (
                         <UploadIcon className="h-5 w-5" />
                       )}
                     </div>
 
-                    <p className="mt-4 max-w-full break-all text-[11px] font-semibold text-[#202824]">
+                    <p className="mt-4 max-w-full break-all text-ui-lg font-semibold text-primary-text">
                       {file ? file.name : "Pilih file Excel"}
                     </p>
 
-                    <p className="mt-1 text-[9px] text-[#78827C]">
+                    <p className="mt-1 text-ui-sm text-secondary-text">
                       {file
                         ? "Klik untuk mengganti file"
                         : "Klik untuk memilih file dari perangkat"}
                     </p>
 
-                    <span className="mt-4 rounded-lg border border-[#E5EAE6] bg-white px-3 py-1.5 text-[9px] font-medium text-[#287A50]">
+                    <span className="mt-4 rounded-lg border border-border-green bg-white px-3 py-1.5 text-ui-sm font-medium text-primary-green">
                       Format .xlsx
                     </span>
                   </button>
 
-                  <p className="mt-2 text-[9px] leading-4 text-[#9AA39D]">
-                    Disarankan menggunakan file hasil Export Data agar
-                    susunan kolom tetap sesuai.
+                  <p className="mt-2 text-ui-sm leading-4 text-secondary-text">
+                    Disarankan menggunakan file hasil Export Data agar susunan
+                    kolom tetap sesuai.
                   </p>
                 </div>
               </div>
 
               {/* Catatan pembaruan desktop */}
-              <div className="hidden rounded-xl border border-amber-100 bg-amber-50/70 p-3 sm:p-4 md:block">
+              <div className="hidden rounded-xl border border-status-warning/20 bg-status-warning-bg/50 p-3 sm:p-4 md:block">
                 <div className="flex items-start gap-2.5">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M12 3 2.8 19h18.4L12 3Z"
-                    />
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M12 9v4M12 16h.01"
-                    />
-                  </svg>
+                  <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" />
 
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-amber-800">
+                    <p className="text-ui-lg font-semibold text-status-warning">
                       Catatan Pembaruan
                     </p>
-                    <p className="mt-1 text-[10px] leading-4 text-amber-700">
+                    <p className="mt-1 text-ui-base leading-4 text-secondary-text">
                       Kolom opsional yang tidak tersedia pada file tidak akan
                       mengubah data lama. Jika kolom tersedia tetapi selnya
                       kosong, nilai pada data lama dapat ikut dikosongkan.
@@ -636,84 +606,72 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
           {step === "preview" && (
             <div className="space-y-3 sm:space-y-4">
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                <div className="rounded-xl border border-[#65B98A]/30 bg-[#E6F2EA] px-2.5 py-2.5 sm:px-4 sm:py-3">
-                  <p className="text-[9px] font-medium uppercase tracking-wide text-[#206440]">
+                <div className="rounded-xl border border-accent-green/30 bg-light-green px-2.5 py-2.5 sm:px-4 sm:py-3">
+                  <p className="text-ui-sm font-medium uppercase tracking-wide text-hover-green">
                     Data Baru
                   </p>
-                  <p className="mt-1 text-lg font-semibold text-[#287A50] sm:text-xl">
+                  <p className="mt-1 text-ui-lg font-bold tabular-nums text-primary-green">
                     {newCount}
                   </p>
-                  <p className="text-[9px] text-[#206440]">ditambahkan</p>
+                  <p className="text-ui-sm text-hover-green">ditambahkan</p>
                 </div>
 
-                <div className="rounded-xl border border-blue-100 bg-blue-50 px-2.5 py-2.5 sm:px-4 sm:py-3">
-                  <p className="text-[9px] font-medium uppercase tracking-wide text-blue-600">
+                <div className="rounded-xl border border-status-info/20 bg-status-info-bg px-2.5 py-2.5 sm:px-4 sm:py-3">
+                  <p className="text-ui-sm font-medium uppercase tracking-wide text-status-info">
                     Diperbarui
                   </p>
-                  <p className="mt-1 text-lg font-semibold text-blue-700 sm:text-xl">
+                  <p className="mt-1 text-ui-lg font-bold tabular-nums text-status-info">
                     {updateCount}
                   </p>
-                  <p className="text-[9px] text-blue-600">data lama</p>
+                  <p className="text-ui-sm text-status-info">data lama</p>
                 </div>
 
                 <div
-                  className={`rounded-xl border px-2.5 py-2.5 sm:px-4 sm:py-3 ${reviewCount > 0
-                      ? "border-amber-100 bg-amber-50"
-                      : "border-gray-100 bg-gray-50"
-                    }`}
+                  className={`rounded-xl border px-2.5 py-2.5 sm:px-4 sm:py-3 ${
+                    reviewCount > 0
+                      ? "border-status-warning/20 bg-status-warning-bg"
+                      : "border-border-green bg-main-bg"
+                  }`}
                 >
                   <p
-                    className={`text-[9px] font-medium uppercase tracking-wide ${reviewCount > 0 ? "text-amber-600" : "text-gray-500"
-                      }`}
+                    className={`text-ui-sm font-medium uppercase tracking-wide ${
+                      reviewCount > 0
+                        ? "text-status-warning"
+                        : "text-secondary-text"
+                    }`}
                   >
                     Perlu Ditinjau
                   </p>
                   <p
-                    className={`mt-1 text-lg font-semibold sm:text-xl ${reviewCount > 0 ? "text-amber-700" : "text-gray-700"
-                      }`}
+                    className={`mt-1 text-ui-lg font-bold tabular-nums ${
+                      reviewCount > 0
+                        ? "text-status-warning"
+                        : "text-primary-text"
+                    }`}
                   >
                     {reviewCount}
                   </p>
-                  <p
-                    className={`text-[9px] ${reviewCount > 0 ? "text-amber-600" : "text-gray-500"
-                      }`}
-                  >
-                    baris
-                  </p>
+                  <p className="text-ui-sm text-secondary-text">baris</p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 sm:px-4 sm:py-3">
+              <div className="rounded-xl border border-border-green bg-main-bg px-3 py-2.5 sm:px-4 sm:py-3">
                 <div className="flex items-start gap-2">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    className="mt-0.5 h-4 w-4 shrink-0 text-gray-500"
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M12 11v5M12 8h.01"
-                    />
-                  </svg>
+                  <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-secondary-text" />
 
                   <div>
-                    <p className="text-[10px] font-medium text-gray-700">
+                    <p className="text-ui-base font-semibold text-primary-text">
                       Hasil pencocokan data
                     </p>
-                    <p className="mt-1 text-[9px] leading-4 text-gray-500">
+                    <p className="mt-1 text-ui-sm leading-4 text-secondary-text">
                       {newCount} data akan ditambahkan dan {updateCount} data
-                      akan diperbarui. Data lama hanya diperbarui jika
-                      ditemukan tepat satu kecocokan berdasarkan nama
-                      lengkap, desa, dan kelompok.
+                      akan diperbarui. Data lama hanya diperbarui jika ditemukan
+                      tepat satu kecocokan berdasarkan nama lengkap, desa, dan
+                      kelompok.
                     </p>
 
                     {reviewCount > 0 && (
-                      <p className="mt-1 text-[9px] leading-4 text-amber-700">
+                      <p className="mt-1 text-ui-sm leading-4 text-status-warning">
                         {reviewCount} baris perlu diperiksa dan tidak boleh
                         diproses otomatis. Baris bermasalah ditampilkan pada
                         rincian validasi.
@@ -724,11 +682,11 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
               </div>
 
               {(errors.length > 0 || warnings.length > 0) && (
-                <div className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3">
-                  <p className="text-[10px] font-semibold text-gray-700">
+                <div className="rounded-xl border border-border-green bg-white px-3 py-2.5 sm:px-4 sm:py-3">
+                  <p className="text-ui-base font-semibold text-primary-text">
                     Ringkasan validasi
                   </p>
-                  <p className="mt-1 text-[9px] leading-4 text-gray-500">
+                  <p className="mt-1 text-ui-sm leading-4 text-secondary-text">
                     Kesalahan dan data ambigu tidak diproses. Peringatan
                     merupakan informasi tambahan yang perlu diperiksa sebelum
                     melanjutkan impor.
@@ -737,39 +695,25 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
               )}
 
               {errors.length > 0 && (
-                <div className="rounded-xl border border-red-100 bg-red-50 p-3">
+                <div className="rounded-xl border border-status-danger/20 bg-status-danger-bg p-3">
                   <div className="flex items-start gap-2">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-red-500"
-                    >
-                      <circle cx="12" cy="12" r="9" />
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M12 8v4M12 16h.01"
-                      />
-                    </svg>
+                    <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-status-danger" />
 
                     <div className="min-w-0">
-                      <p className="text-[10px] font-semibold text-red-700">
+                      <p className="text-ui-base font-semibold text-status-danger">
                         Baris perlu diperiksa
                       </p>
-                      <p className="mt-0.5 text-[9px] leading-4 text-red-600">
+                      <p className="mt-0.5 text-ui-sm leading-4 text-status-danger">
                         Baris berikut tidak akan diproses secara otomatis.
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto border-t border-red-100 pt-2">
+                  <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto border-t border-status-danger/20 pt-2">
                     {errors.map((item, index) => (
                       <div
                         key={`${item.rowNumber}-${index}`}
-                        className="flex gap-2 text-[9px] leading-4 text-red-600"
+                        className="flex gap-2 text-ui-sm leading-4 text-status-danger"
                       >
                         <span className="shrink-0 font-semibold">
                           {item.rowNumber > 0
@@ -784,46 +728,28 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
               )}
 
               {warnings.length > 0 && (
-                <div className="rounded-xl border border-amber-100 bg-amber-50 p-3">
+                <div className="rounded-xl border border-status-warning/20 bg-status-warning-bg p-3">
                   <div className="flex items-start gap-2">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-amber-500"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M10.3 3.5 2.9 16.3A2 2 0 0 0 4.6 19.3h14.8a2 2 0 0 0 1.7-3L13.7 3.5a2 2 0 0 0-3.4 0Z"
-                      />
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M12 9v3M12 15h.01"
-                      />
-                    </svg>
+                    <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" />
 
                     <div className="min-w-0">
-                      <p className="text-[10px] font-semibold text-amber-700">
+                      <p className="text-ui-base font-semibold text-status-warning">
                         Peringatan data
                       </p>
-                      <p className="mt-0.5 text-[9px] leading-4 text-amber-600">
+                      <p className="mt-0.5 text-ui-sm leading-4 text-secondary-text">
                         Periksa kembali data opsional, tahun lahir, nomor HP,
                         dan kelas jika ada peringatan.
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto border-t border-amber-100 pt-2">
+                  <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto border-t border-status-warning/20 pt-2">
                     {warnings.map((item, index) => (
                       <div
                         key={`${item.rowNumber}-${index}`}
-                        className="flex gap-2 text-[9px] leading-4 text-amber-700"
+                        className="flex gap-2 text-ui-sm leading-4 text-secondary-text"
                       >
-                        <span className="shrink-0 font-semibold">
+                        <span className="shrink-0 font-semibold text-status-warning">
                           {item.rowNumber > 0
                             ? `Baris ${item.rowNumber}:`
                             : "Periksa:"}
@@ -836,90 +762,36 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
               )}
 
               {previewData.length > 0 && (
-                <div className="overflow-hidden rounded-xl border border-gray-200">
-                  <div className="border-b border-gray-100 bg-gray-50 px-3 py-2.5 sm:px-4 sm:py-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-[10px] font-semibold text-gray-700">
-                          Preview Data
-                        </p>
-                        <p className="mt-0.5 text-[9px] text-gray-400">
-                          Periksa status setiap baris sebelum mengimpor.
-                        </p>
-                      </div>
-
-                      <span className="shrink-0 rounded-md bg-gray-100 px-2 py-1 text-[9px] font-medium text-gray-600">
-                        {previewData.length} baris
-                      </span>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-ui-base font-semibold text-primary-text">
+                        Preview Data
+                      </p>
+                      <p className="mt-0.5 text-ui-sm text-secondary-text">
+                        Periksa status setiap baris sebelum mengimpor.
+                      </p>
                     </div>
+
+                    <Badge variant="neutral" size="sm">
+                      {previewData.length} baris
+                    </Badge>
                   </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[700px] text-left text-[9px]">
-                      <thead className="bg-white text-gray-400">
-                        <tr>
-                          <th className="px-3 py-2 font-medium">#</th>
-                          <th className="px-3 py-2 font-medium">Nama</th>
-                          <th className="px-3 py-2 font-medium">Desa</th>
-                          <th className="px-3 py-2 font-medium">Kelompok</th>
-                          <th className="px-3 py-2 font-medium">JK</th>
-                          <th className="px-3 py-2 font-medium">
-                            Tahun Lahir
-                          </th>
-                          <th className="px-3 py-2 font-medium">Kelas</th>
-                          <th className="px-3 py-2 font-medium">Status</th>
-                        </tr>
-                      </thead>
-
-                      <tbody className="divide-y divide-gray-100">
-                        {previewData.slice(0, 8).map((item, index) => (
-                          <tr
-                            key={`${item.nama}-${item.desa}-${item.kelompok}-${index}`}
-                            className="text-gray-600"
-                          >
-                            <td className="px-3 py-2 text-gray-400">
-                              {index + 1}
-                            </td>
-                            <td className="px-3 py-2 font-medium text-gray-800">
-                              {item.nama}
-                            </td>
-                            <td className="px-3 py-2">{item.desa}</td>
-                            <td className="px-3 py-2">{item.kelompok}</td>
-                            <td className="px-3 py-2">
-                              {item.jenis_kelamin}
-                            </td>
-                            <td className="px-3 py-2">
-                              {item.tahun_lahir ?? (
-                                <span className="text-gray-400">Kosong</span>
-                              )}
-                            </td>
-                            <td className="px-3 py-2">
-                              {item.kelas ?? (
-                                <span className="text-amber-600">Kosong</span>
-                              )}
-                            </td>
-                            <td className="px-3 py-2">
-                              {item.importAction === "update" ? (
-                                <span className="inline-flex whitespace-nowrap rounded-md bg-blue-50 px-2 py-1 font-medium text-blue-700">
-                                  Perbarui Data
-                                </span>
-                              ) : (
-                                <span className="inline-flex whitespace-nowrap rounded-md bg-[#E6F2EA] px-2 py-1 font-medium text-[#206440]">
-                                  Data Baru
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DataTable
+                    columns={previewColumns}
+                    data={previewData.slice(0, 8)}
+                    keyExtractor={(item, index) =>
+                      `${item.nama}-${item.desa}-${item.kelompok}-${index}`
+                    }
+                    caption="Preview data Generus sebelum impor"
+                  />
 
                   {previewData.length > 8 && (
-                    <div className="border-t border-[#E5EAE6] px-4 py-2 text-[9px] text-[#78827C]">
+                    <p className="text-ui-sm text-secondary-text">
                       Menampilkan 8 dari {previewData.length} baris yang dapat
                       diproses.
-                    </div>
+                    </p>
                   )}
                 </div>
               )}
@@ -928,44 +800,49 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="relative z-10 flex shrink-0 flex-col-reverse gap-2 border-t border-[#E5EAE6] bg-[#F5F7F5] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-3.5">
-          <p className="text-[9px] leading-4 text-[#78827C]">
+        <footer className="relative z-10 flex shrink-0 flex-col-reverse gap-2 border-t border-border-green bg-main-bg px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-3.5">
+          <p className="text-ui-sm leading-4 text-secondary-text">
             {step === "preview"
               ? `${totalReady} baris siap diproses`
               : "Periksa data sebelum menjalankan impor."}
           </p>
 
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={step === "preview" ? resetFile : onClose}
               disabled={loading}
-              className="h-9 rounded-xl border border-[#E5EAE6] bg-white px-4 text-[11px] font-medium text-[#202824] transition hover:bg-[#F0F4F1] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {step === "preview" ? "Ganti File" : "Batal"}
-            </button>
+            </Button>
 
             {step === "upload" ? (
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="md"
                 onClick={handlePreview}
                 disabled={!file || loading}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#287A50] px-5 text-[11px] font-semibold text-white shadow-xs transition hover:bg-[#206440] disabled:cursor-not-allowed disabled:opacity-50"
+                isLoading={loading}
               >
                 {loading ? "Memeriksa..." : "Periksa Data"}
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="md"
                 onClick={handleImport}
                 disabled={!canImport}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#287A50] px-5 text-[11px] font-semibold text-white shadow-xs transition hover:bg-[#206440] disabled:cursor-not-allowed disabled:opacity-50"
+                isLoading={loading}
               >
                 {loading ? "Mengimpor..." : `Proses ${totalReady} Data`}
-              </button>
+              </Button>
             )}
           </div>
-        </div>
+        </footer>
       </div>
     </ModalWrapper>
   );

@@ -1,9 +1,11 @@
+export type AsalPeserta = "Umum" | "Pondok";
 
 export type Mudamudi = {
   id: number;
   desa: string;
   kelompok: string;
   nama: string;
+  asal_peserta: AsalPeserta;
   jenis_kelamin: string | null;
   tempat_lahir: string | null;
   tahun_lahir: number | null;
@@ -28,6 +30,7 @@ export type FieldErrors = {
   desa?: string;
   kelompok?: string;
   nama?: string;
+  asal_peserta?: string;
   jenis_kelamin?: string;
   tempat_lahir?: string;
   tahun_lahir?: string;
@@ -42,6 +45,7 @@ export type SortKey =
   | "desa"
   | "kelompok"
   | "nama"
+  | "asal_peserta"
   | "kelas"
   | "jenjang"
   | "jenis_kelamin"

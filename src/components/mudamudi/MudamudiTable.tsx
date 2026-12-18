@@ -25,6 +25,9 @@ type Props = {
   filterJenisKelamin: string[];
   setFilterJenisKelamin: (v: string[]) => void;
 
+  filterAsalPeserta: string[];
+  setFilterAsalPeserta: (v: string[]) => void;
+
   kelompokFilterOptions: string[];
   hasActiveFilters: boolean;
 
@@ -60,6 +63,8 @@ export default function MudamudiTable({
   setFilterKelompok,
   filterJenisKelamin,
   setFilterJenisKelamin,
+  filterAsalPeserta,
+  setFilterAsalPeserta,
   hasActiveFilters,
   sortConfig,
   setSortConfig,
@@ -84,6 +89,8 @@ export default function MudamudiTable({
         setFilterKelompok={setFilterKelompok}
         filterJenisKelamin={filterJenisKelamin}
         setFilterJenisKelamin={setFilterJenisKelamin}
+        filterAsalPeserta={filterAsalPeserta}
+        setFilterAsalPeserta={setFilterAsalPeserta}
         filterJenjang={filterJenjang}
         setFilterJenjang={setFilterJenjang}
         filterKelas={filterKelas}

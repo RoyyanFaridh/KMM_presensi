@@ -81,18 +81,18 @@ export default function Home() {
         {/* HEADER */}
         <header className="flex h-16 items-center justify-between">
           <div>
-            <p className="text-sm font-semibold tracking-tight text-teal-700">
+            <p className="text-ui-lg font-semibold tracking-tight text-teal-700">
               GENARA
             </p>
 
-            <p className="text-[10px] text-gray-400">
+            <p className="text-ui-base text-gray-400">
               Generus Administrasi dan Presensi
             </p>
           </div>
 
           <Link
             href="/login"
-            className="inline-flex h-8 items-center rounded-lg border border-gray-200 bg-white px-3 text-[10px] font-medium text-gray-600 transition hover:border-gray-300 hover:bg-gray-50 hover:text-gray-800"
+            className="inline-flex h-8 items-center rounded-lg border border-gray-200 bg-white px-3 text-ui-base font-medium text-gray-600 transition hover:border-gray-300 hover:bg-gray-50 hover:text-gray-800"
           >
             Login Admin
           </Link>
@@ -119,17 +119,17 @@ export default function Home() {
               </svg>
             </div>
 
-            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-teal-600">
+            <p className="text-ui-base font-medium uppercase tracking-[0.16em] text-teal-600">
               Aplikasi Administrasi & Presensi
             </p>
 
-            <p className="mx-auto mt-3 max-w-md text-xs leading-5 text-gray-500">
+            <p className="mx-auto mt-3 max-w-md text-ui-lg leading-5 text-gray-500">
               Kelola data Generus, kegiatan, dan presensi secara terpusat, modern, dan akurat.
             </p>
 
             <Link
               href="/login"
-              className="mt-6 inline-flex h-9 items-center justify-center rounded-lg bg-teal-700 px-5 text-[11px] font-medium text-white shadow-xs transition hover:bg-teal-800"
+              className="mt-6 inline-flex h-9 items-center justify-center rounded-lg bg-teal-700 px-5 text-ui-lg font-medium text-white shadow-xs transition hover:bg-teal-800"
             >
               Masuk sebagai Admin
               <svg
@@ -163,16 +163,16 @@ export default function Home() {
                     {feature.icon}
                   </div>
 
-                  <span className="text-[10px] font-semibold text-gray-300">
+                  <span className="text-ui-base font-semibold text-gray-300">
                     {feature.number}
                   </span>
                 </div>
 
-                <h2 className="mt-2 text-[11px] font-semibold text-gray-800">
+                <h2 className="mt-2 text-ui-lg font-semibold text-gray-800">
                   {feature.title}
                 </h2>
 
-                <p className="mt-1 text-[10px] leading-4 text-gray-400">
+                <p className="mt-1 text-ui-base leading-4 text-gray-400">
                   {feature.description}
                 </p>
               </div>

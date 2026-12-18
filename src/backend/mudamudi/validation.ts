@@ -1,5 +1,9 @@
 import { FieldErrors } from "./types";
-import { DESA_OPTIONS, KELOMPOK_BY_DESA } from "./constants";
+import {
+  ASAL_PESERTA_OPTIONS,
+  DESA_OPTIONS,
+  KELOMPOK_BY_DESA,
+} from "./constants";
 
 export function validateClient(
   nama: string,
@@ -8,19 +12,25 @@ export function validateClient(
   kelompok: string,
   jenisKelamin: string,
   tahunLahirRaw: string,
+  asalPeserta: string = "Umum",
 ): FieldErrors {
   const errors: FieldErrors = {};
 
-  if (!desa) {
-    errors.desa = "Desa wajib dipilih";
-  }
-
+  // Nama
   if (!nama.trim()) {
     errors.nama = "Nama wajib diisi";
   } else if (/\d/.test(nama)) {
     errors.nama = "Nama tidak boleh mengandung angka";
   }
 
+  // Desa
+  if (!desa) {
+    errors.desa = "Desa wajib dipilih";
+  } else if (!DESA_OPTIONS.includes(desa as (typeof DESA_OPTIONS)[number])) {
+    errors.desa = "Desa tidak valid";
+  }
+
+  // Kelompok
   if (!kelompok) {
     errors.kelompok = "Kelompok wajib dipilih";
   } else if (
@@ -35,6 +45,16 @@ export function validateClient(
     }
   }
 
+  // Asal Peserta
+  if (
+    !ASAL_PESERTA_OPTIONS.includes(
+      asalPeserta as (typeof ASAL_PESERTA_OPTIONS)[number],
+    )
+  ) {
+    errors.asal_peserta = "Asal peserta wajib dipilih";
+  }
+
+  // Jenis Kelamin
   if (!jenisKelamin) {
     errors.jenis_kelamin = "Jenis kelamin wajib dipilih";
   }

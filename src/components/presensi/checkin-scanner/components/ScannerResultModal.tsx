@@ -1,5 +1,4 @@
-
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   FailureMeta,
   ScanResult,
@@ -12,6 +11,7 @@ import { TONES, FAILURE_FALLBACK } from "../constants";
 const TARGET_REASON_LABELS: Record<TargetFailureReason, string> = {
   desa: "Bukan sasaran desa",
   kelompok: "Bukan sasaran kelompok",
+  asal_peserta: "Bukan sasaran asal peserta",
   kelas: "Bukan sasaran kelas",
   jenjang: "Bukan sasaran jenjang",
   jenis_kelamin: "Bukan sasaran jenis kelamin",
@@ -67,13 +67,13 @@ export function ScannerResultModal({
 
   const resultTone: Tone = isSuccess
     ? "emerald"
-    : failureMeta?.tone ?? FAILURE_FALLBACK.tone;
+    : (failureMeta?.tone ?? FAILURE_FALLBACK.tone);
 
   const toneClasses = TONES[resultTone];
 
   const failureReasons =
     !isSuccess && result.type === "not_target"
-      ? result.failureReasons ?? []
+      ? (result.failureReasons ?? [])
       : [];
 
   const participantName = result.mudamudi?.nama;
@@ -88,10 +88,11 @@ export function ScannerResultModal({
         <div className="border-b border-gray-100 px-4 py-3">
           <div className="flex items-center gap-2.5">
             <div
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${isSuccess
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+                isSuccess
                   ? "bg-teal-50 text-teal-700"
                   : "bg-red-50 text-red-600"
-                }`}
+              }`}
             >
               {isSuccess ? (
                 <svg
@@ -128,28 +129,30 @@ export function ScannerResultModal({
 
             <div className="min-w-0 flex-1">
               <h3
-                className={`text-xs font-semibold ${isSuccess ? "text-teal-700" : "text-gray-900"
-                  }`}
+                className={`text-ui-lg font-semibold ${
+                  isSuccess ? "text-teal-700" : "text-gray-900"
+                }`}
               >
                 {isSuccess
                   ? "Presensi Tercatat"
-                  : failureMeta?.title ?? FAILURE_FALLBACK.title}
+                  : (failureMeta?.title ?? FAILURE_FALLBACK.title)}
               </h3>
 
-              <p className="mt-0.5 text-[10px] text-gray-500">
+              <p className="mt-0.5 text-ui-base text-gray-500">
                 {isSuccess
                   ? "Data kehadiran berhasil disimpan."
                   : failureReasons.length > 0
                     ? "Peserta tidak memenuhi kriteria sasaran kegiatan."
-                    : failureMeta?.hint ?? FAILURE_FALLBACK.hint}
+                    : (failureMeta?.hint ?? FAILURE_FALLBACK.hint)}
               </p>
             </div>
 
             <span
-              className={`shrink-0 rounded-md px-2 py-1 text-[9px] font-semibold ${isSuccess
+              className={`shrink-0 rounded-md px-2 py-1 text-ui-sm font-semibold ${
+                isSuccess
                   ? "bg-teal-50 text-teal-700"
                   : "bg-red-50 text-red-600"
-                }`}
+              }`}
             >
               {isSuccess ? "Berhasil" : "Gagal"}
             </span>
@@ -159,19 +162,22 @@ export function ScannerResultModal({
         <div className="space-y-3 p-4">
           {participantName && (
             <div>
-              <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-wide text-gray-400">
+              <p className="mb-1.5 text-ui-sm font-semibold uppercase tracking-wide text-gray-400">
                 Data Peserta
               </p>
 
-              <p className="break-words text-xs font-semibold text-gray-800">
+              <p className="wrap-break-word text-ui-lg font-semibold text-gray-800">
                 {participantName}
               </p>
 
               {isSuccess && (
-                <p className="mt-1 text-[10px] text-gray-500">
+                <p className="mt-1 text-ui-base text-gray-500">
                   {result.mudamudi.desa}
                   {result.mudamudi.kelompok
                     ? ` · ${result.mudamudi.kelompok}`
+                    : ""}
+                  {result.mudamudi.asal_peserta
+                    ? ` · ${result.mudamudi.asal_peserta}`
                     : ""}
                 </p>
               )}
@@ -179,7 +185,7 @@ export function ScannerResultModal({
               {isSuccess && successMeta && (
                 <div className="mt-2">
                   <span
-                    className={`inline-flex items-center rounded-md px-2 py-1 text-[10px] font-medium ${successMeta.chip}`}
+                    className={`inline-flex items-center rounded-md px-2 py-1 text-ui-base font-medium ${successMeta.chip}`}
                   >
                     {successMeta.label}
                   </span>
@@ -189,8 +195,10 @@ export function ScannerResultModal({
           )}
 
           {!isSuccess && failureReasons.length > 0 && (
-            <div className={participantName ? "border-t border-gray-100 pt-3" : ""}>
-              <p className="mb-2 text-[10px] font-semibold text-gray-700">
+            <div
+              className={participantName ? "border-t border-gray-100 pt-3" : ""}
+            >
+              <p className="mb-2 text-ui-base font-semibold text-gray-700">
                 Kriteria Tidak Terpenuhi
               </p>
 
@@ -198,7 +206,7 @@ export function ScannerResultModal({
                 {failureReasons.map((reason) => (
                   <li
                     key={reason}
-                    className="flex items-center gap-2 text-[10px] text-gray-600"
+                    className="flex items-center gap-2 text-ui-base text-gray-600"
                   >
                     <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-500">
                       <svg
@@ -225,13 +233,15 @@ export function ScannerResultModal({
           )}
 
           {!isSuccess && failureReasons.length === 0 && result.message && (
-            <div className={participantName ? "border-t border-gray-100 pt-3" : ""}>
-              <p className="text-[10px] leading-4 text-gray-600">
+            <div
+              className={participantName ? "border-t border-gray-100 pt-3" : ""}
+            >
+              <p className="text-ui-base leading-4 text-gray-600">
                 {result.message}
               </p>
 
               {failureMeta?.hint && (
-                <p className="mt-1.5 text-[10px] leading-4 text-gray-400">
+                <p className="mt-1.5 text-ui-base leading-4 text-gray-400">
                   {failureMeta.hint}
                 </p>
               )}
@@ -239,7 +249,7 @@ export function ScannerResultModal({
           )}
 
           {isSuccess && result.waktuCheckin && (
-            <div className="flex items-center gap-2 border-t border-gray-100 pt-3 text-[10px] text-gray-500">
+            <div className="flex items-center gap-2 border-t border-gray-100 pt-3 text-ui-base text-gray-500">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -256,9 +266,7 @@ export function ScannerResultModal({
                 />
               </svg>
 
-              <span>
-                Waktu presensi: {formatWaktu(result.waktuCheckin)}
-              </span>
+              <span>Waktu presensi: {formatWaktu(result.waktuCheckin)}</span>
             </div>
           )}
         </div>

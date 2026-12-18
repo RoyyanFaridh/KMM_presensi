@@ -1,9 +1,7 @@
-
 "use client";
 
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
-
 import type { Mudamudi } from "../../backend/mudamudi/types";
 
 import {
@@ -18,8 +16,13 @@ import {
 import { exportPresensiExcel } from "../../backend/mudamudi/exportExcel";
 import { exportMudamudiQR } from "../../backend/mudamudi/exportQR";
 
-import ModalWrapper from "./ModalWrapper";
-import { DownloadIcon } from "./icons";
+import {
+  ModalWrapper,
+  Button,
+  IconButton,
+  DownloadIcon,
+  CloseIcon,
+} from "../common";
 
 type ExportMode = "excel" | "qr";
 
@@ -47,28 +50,42 @@ function MultiSelectChips({
         const isSelected = selected.includes(option);
 
         return (
-          <button
+          <Button
             key={option}
             type="button"
-            aria-pressed={isSelected}
+            size="sm"
+            variant={isSelected ? "primary" : "outline"}
             onClick={() => onToggle(option)}
-            className={`
-              inline-flex min-h-8 items-center justify-center
-              rounded-lg border px-2.5 py-1
-              text-[11px] font-medium leading-none
-              transition-colors duration-150
-              active:scale-[0.97]
-              ${isSelected
-                ? "border-[#287A50] bg-[#E6F2EA] text-[#287A50]"
-                : "border-[#E5EAE6] bg-white text-gray-600 hover:border-[#B9D8C3] hover:bg-[#F5F9F6]"
-              }
-            `}
+            aria-pressed={isSelected}
+            className="h-8! min-h-8! rounded-lg! px-2.5! text-ui-lg! font-medium!"
           >
             {option}
-          </button>
+          </Button>
         );
       })}
     </div>
+  );
+}
+
+function ExportSection({
+  title,
+  children,
+  className = "",
+}: {
+  title: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      className={[
+        "min-w-0 border-t border-border-green pt-3 first:border-t-0 first:pt-0",
+        className,
+      ].join(" ")}
+    >
+      <p className="mb-2 text-ui-lg font-semibold text-primary-text">{title}</p>
+      {children}
+    </section>
   );
 }
 
@@ -78,7 +95,7 @@ export default function ExportModal({
   initialMode,
   onClose,
 }: Props) {
-  const [exportMode] = useState<ExportMode>(initialMode);
+  const exportMode = initialMode;
 
   const [selectedDesa, setSelectedDesa] = useState<string[]>([]);
   const [selectedJenisKelamin, setSelectedJenisKelamin] = useState<string[]>(
@@ -119,7 +136,7 @@ export default function ExportModal({
     return [...KELOMPOK_OPTIONS];
   }, [isSuperAdmin, adminDesa, selectedDesa]);
 
-  const filteredQRData = useMemo(() => {
+  const filteredData = useMemo(() => {
     return scopedData.filter((item) => {
       const matchDesa =
         selectedDesa.length === 0 || selectedDesa.includes(item.desa);
@@ -157,48 +174,6 @@ export default function ExportModal({
     selectedJenjang,
     selectedKelas,
   ]);
-
-  const filteredExcelData = useMemo(() => {
-    return scopedData.filter((item) => {
-      const matchDesa =
-        selectedDesa.length === 0 || selectedDesa.includes(item.desa);
-
-      const matchKelompok =
-        selectedKelompok.length === 0 ||
-        selectedKelompok.includes(item.kelompok);
-
-      const matchJenisKelamin =
-        selectedJenisKelamin.length === 0 ||
-        (item.jenis_kelamin != null &&
-          selectedJenisKelamin.includes(item.jenis_kelamin));
-
-      const matchJenjang =
-        selectedJenjang.length === 0 ||
-        (item.jenjang != null && selectedJenjang.includes(item.jenjang));
-
-      const matchKelas =
-        selectedKelas.length === 0 ||
-        (item.kelas != null && selectedKelas.includes(item.kelas));
-
-      return (
-        matchDesa &&
-        matchKelompok &&
-        matchJenisKelamin &&
-        matchJenjang &&
-        matchKelas
-      );
-    });
-  }, [
-    scopedData,
-    selectedDesa,
-    selectedKelompok,
-    selectedJenisKelamin,
-    selectedJenjang,
-    selectedKelas,
-  ]);
-
-  const filteredData =
-    exportMode === "excel" ? filteredExcelData : filteredQRData;
 
   const activeFilterCount =
     selectedDesa.length +
@@ -231,9 +206,9 @@ export default function ExportModal({
     const allowedKelompok: string[] =
       nextDesa.length > 0
         ? nextDesa.flatMap((item) => {
-          const key = item as keyof typeof KELOMPOK_BY_DESA;
-          return [...(KELOMPOK_BY_DESA[key] ?? [])];
-        })
+            const key = item as keyof typeof KELOMPOK_BY_DESA;
+            return [...(KELOMPOK_BY_DESA[key] ?? [])];
+          })
         : [...KELOMPOK_OPTIONS];
 
     setSelectedKelompok((current) =>
@@ -270,12 +245,12 @@ export default function ExportModal({
 
       if (exportMode === "excel") {
         await exportPresensiExcel({
-          data: filteredExcelData,
+          data: filteredData,
           adminDesa,
         });
       } else {
         await exportMudamudiQR({
-          data: filteredQRData,
+          data: filteredData,
           adminDesa,
         });
       }
@@ -294,32 +269,28 @@ export default function ExportModal({
     }
   }
 
-  const sectionTitleClass = "mb-2 text-[11px] font-semibold text-gray-700";
-
-  const sectionClass =
-    "min-w-0 border-t border-gray-100 pt-3 first:border-t-0 first:pt-0";
-
   return (
-    <ModalWrapper onClose={onClose} size="xl">
+    <ModalWrapper onClose={onClose} ariaLabel="Ekspor data Generus" size="xl">
       <form
         onSubmit={handleExport}
         aria-busy={isExporting}
-        className="flex max-h-[64dvh] min-h-0 w-full flex-col overflow-hidden bg-white"
+        className="flex max-h-[64dvh] min-h-0 w-full flex-col overflow-hidden bg-card-bg"
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5EAE6] px-4 py-3.5 sm:px-6">
+        {/* Header */}
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-green px-4 py-3.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6F2EA] text-[#287A50]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-light-green text-primary-green">
               <DownloadIcon className="h-4 w-4" />
             </div>
 
             <div className="min-w-0">
-              <h2 className="text-xs font-semibold leading-5 text-[#202824]">
+              <h2 className="text-ui-lg font-semibold leading-5 text-primary-text">
                 {exportMode === "excel"
                   ? "Ekspor Data Generus"
                   : "Ekspor QR Generus"}
               </h2>
 
-              <p className="mt-0.5 text-[10px] leading-4 text-[#78827C]">
+              <p className="mt-0.5 text-ui-base leading-4 text-secondary-text">
                 {exportMode === "excel"
                   ? "Pilih kriteria data Generus yang ingin diekspor ke Excel."
                   : "Pilih kriteria data Generus yang ingin dibuat menjadi kartu QR."}
@@ -327,35 +298,23 @@ export default function ExportModal({
             </div>
           </div>
 
-          <button
+          <IconButton
             type="button"
+            label="Tutup"
             onClick={onClose}
             disabled={isExporting}
-            aria-label="Tutup"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#78827C] transition hover:bg-[#F0F4F1] hover:text-[#202824] disabled:opacity-50"
+            variant="neutral"
+            size="md"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="h-4 w-4"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M6 6l12 12M18 6L6 18"
-              />
-            </svg>
-          </button>
+            <CloseIcon className="h-4 w-4" />
+          </IconButton>
         </header>
 
+        {/* Filter */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
           <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2 lg:gap-x-8">
             <div className="min-w-0 space-y-4">
-              <section className={sectionClass}>
-                <p className={sectionTitleClass}>Desa</p>
-
+              <ExportSection title="Desa">
                 {isSuperAdmin ? (
                   <MultiSelectChips
                     options={DESA_OPTIONS}
@@ -363,25 +322,23 @@ export default function ExportModal({
                     onToggle={handleDesaChange}
                   />
                 ) : (
-                  <div className="inline-flex items-center rounded-lg border border-[#D5EBDD] bg-[#E6F2EA] px-3 py-1.5">
-                    <span className="text-[11px] font-medium text-[#287A50]">
+                  <div className="inline-flex items-center rounded-lg border border-[#D5EBDD] bg-light-green px-3 py-1.5">
+                    <span className="text-ui-lg font-medium text-primary-green">
                       {adminDesa}
                     </span>
                   </div>
                 )}
 
                 {isSuperAdmin && (
-                  <p className="mt-2 text-[9px] text-[#9AA39D]">
+                  <p className="mt-2 text-ui-sm text-secondary-text">
                     {selectedDesa.length === 0
                       ? "Tidak ada pilihan berarti seluruh desa."
                       : `${selectedDesa.length} desa dipilih.`}
                   </p>
                 )}
-              </section>
+              </ExportSection>
 
-              <section className={sectionClass}>
-                <p className={sectionTitleClass}>Kelompok</p>
-
+              <ExportSection title="Kelompok">
                 <MultiSelectChips
                   options={kelompokOptions}
                   selected={selectedKelompok}
@@ -394,18 +351,16 @@ export default function ExportModal({
                   }
                 />
 
-                <p className="mt-2 text-[9px] text-[#9AA39D]">
+                <p className="mt-2 text-ui-sm text-secondary-text">
                   {selectedKelompok.length === 0
                     ? "Tidak ada pilihan berarti seluruh kelompok."
                     : `${selectedKelompok.length} kelompok dipilih.`}
                 </p>
-              </section>
+              </ExportSection>
             </div>
 
-            <div className="min-w-0 space-y-4 border-t border-gray-100 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-              <section className={sectionClass}>
-                <p className={sectionTitleClass}>Jenis Kelamin</p>
-
+            <div className="min-w-0 space-y-4 border-t border-border-green pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+              <ExportSection title="Jenis Kelamin">
                 <MultiSelectChips
                   options={JENIS_KELAMIN_OPTIONS}
                   selected={selectedJenisKelamin}
@@ -417,53 +372,42 @@ export default function ExportModal({
                     )
                   }
                 />
-              </section>
+              </ExportSection>
 
-              <section className={sectionClass}>
-                <p className={sectionTitleClass}>Jenjang</p>
-
+              <ExportSection title="Jenjang">
                 <MultiSelectChips
                   options={JENJANG_OPTIONS}
                   selected={selectedJenjang}
                   onToggle={(value) =>
-                    toggleArrayValue(
-                      value,
-                      selectedJenjang,
-                      setSelectedJenjang,
-                    )
+                    toggleArrayValue(value, selectedJenjang, setSelectedJenjang)
                   }
                 />
-              </section>
+              </ExportSection>
 
-              <section className={sectionClass}>
-                <p className={sectionTitleClass}>Kelas</p>
-
+              <ExportSection title="Kelas">
                 <MultiSelectChips
                   options={KELAS_OPTIONS}
                   selected={selectedKelas}
                   onToggle={(value) =>
-                    toggleArrayValue(
-                      value,
-                      selectedKelas,
-                      setSelectedKelas,
-                    )
+                    toggleArrayValue(value, selectedKelas, setSelectedKelas)
                   }
                 />
-              </section>
+              </ExportSection>
             </div>
           </div>
         </div>
 
-        <div className="shrink-0 border-t border-gray-100 px-4 py-3 sm:px-6">
+        {/* Ringkasan */}
+        <div className="shrink-0 border-t border-border-green px-4 py-3 sm:px-6">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-[#DCE9DF] bg-[#F5F9F6] px-3.5 py-2.5">
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold text-[#34483A]">
+              <p className="text-ui-base font-semibold text-[#34483A]">
                 {exportMode === "excel"
                   ? "Data yang akan diekspor"
                   : "Kartu QR yang akan dibuat"}
               </p>
 
-              <p className="mt-0.5 text-[9px] text-[#78827C]">
+              <p className="mt-0.5 text-ui-sm text-secondary-text">
                 {activeFilterCount > 0
                   ? `${activeFilterCount} pilihan filter aktif`
                   : "Seluruh data sesuai hak akses akun"}
@@ -471,18 +415,18 @@ export default function ExportModal({
             </div>
 
             <div className="flex shrink-0 items-baseline gap-1.5">
-              <span className="text-lg font-bold tabular-nums text-[#287A50]">
+              <span className="text-ui-lg font-bold tabular-nums text-primary-green">
                 {filteredData.length}
               </span>
 
-              <span className="text-[10px] text-[#78827C]">
+              <span className="text-ui-base text-secondary-text">
                 {exportMode === "excel" ? "Generus" : "QR"}
               </span>
             </div>
           </div>
 
           {exportMode === "qr" && filteredData.length > 0 && (
-            <p className="mt-2 text-[9px] leading-4 text-[#78827C]">
+            <p className="mt-2 text-ui-sm leading-4 text-secondary-text">
               File akan dikemas dalam ZIP dengan folder berdasarkan Desa dan
               Kelompok.
             </p>
@@ -491,78 +435,57 @@ export default function ExportModal({
           {exportError && (
             <div
               role="alert"
-              className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[10px] leading-4 text-red-700"
+              className="mt-2 rounded-xl border border-status-danger/20 bg-status-danger-bg px-3 py-2 text-ui-base leading-4 text-status-danger"
             >
               {exportError}
             </div>
           )}
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-[#E5EAE6] bg-[#F5F7F5] px-4 py-3 sm:px-6">
-          <button
+        {/* Footer */}
+        <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border-green bg-main-bg px-4 py-3 sm:px-6">
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={handleReset}
             disabled={isExporting || activeFilterCount === 0}
-            className="min-h-9 rounded-lg px-2 text-[11px] font-medium text-gray-500 underline underline-offset-2 transition hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="px-2! text-secondary-text underline underline-offset-2"
           >
             Reset filter
-          </button>
+          </Button>
 
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onClose}
               disabled={isExporting}
-              className="inline-flex min-h-9 items-center justify-center rounded-xl border border-[#E5EAE6] bg-white px-4 py-2 text-[10px] font-semibold text-[#202824] transition hover:bg-[#F0F4F1] disabled:opacity-50"
             >
               Batal
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              size="sm"
               disabled={isExporting || filteredData.length === 0}
-              className="inline-flex min-h-9 items-center justify-center gap-2 rounded-xl bg-[#287A50] px-4 py-2 text-[10px] font-semibold text-white transition hover:bg-[#206440] disabled:cursor-not-allowed disabled:opacity-60 sm:px-5"
-            >
-              {isExporting ? (
-                <>
-                  <svg
-                    className="h-3.5 w-3.5 animate-spin"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                    />
-                  </svg>
-
-                  <span>
-                    {exportMode === "excel"
-                      ? "Menyiapkan Excel..."
-                      : "Membuat QR..."}
-                  </span>
-                </>
-              ) : (
-                <>
+              isLoading={isExporting}
+              leftIcon={
+                !isExporting ? (
                   <DownloadIcon className="h-3.5 w-3.5" />
-                  <span>
-                    {exportMode === "excel"
-                      ? "Unduh Excel"
-                      : "Unduh QR ZIP"}
-                  </span>
-                </>
-              )}
-            </button>
+                ) : undefined
+              }
+            >
+              {isExporting
+                ? exportMode === "excel"
+                  ? "Menyiapkan Excel..."
+                  : "Membuat QR..."
+                : exportMode === "excel"
+                  ? "Unduh Excel"
+                  : "Unduh QR ZIP"}
+            </Button>
           </div>
         </footer>
       </form>

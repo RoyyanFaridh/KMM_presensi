@@ -42,15 +42,15 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="overflow-hidden rounded-2xl border border-gray-200/90 bg-white/45 shadow-[0_12px_40px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl">
           <div className="px-5 pb-5 pt-6">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-teal-600">
+            <p className="text-ui-sm font-semibold uppercase tracking-[0.14em] text-teal-600">
               GENARA
             </p>
 
-            <h1 className="mt-1 text-lg font-semibold tracking-tight text-gray-900">
+            <h1 className="mt-1 text-ui-lg font-semibold tracking-tight text-gray-900">
               Login Admin
             </h1>
 
-            <p className="mt-1 text-[10px] leading-4 text-gray-400">
+            <p className="mt-1 text-ui-base leading-4 text-gray-400">
               Masuk untuk mengelola kegiatan, Generus,
               dan presensi.
             </p>
@@ -80,7 +80,7 @@ export default function LoginPage() {
                   />
                 </svg>
 
-                <p className="text-[10px] leading-4 text-red-600">
+                <p className="text-ui-base leading-4 text-red-600">
                   {error}
                 </p>
               </div>
@@ -89,7 +89,7 @@ export default function LoginPage() {
             <div>
               <label
                 htmlFor="email"
-                className="mb-1.5 block text-[10px] font-medium text-gray-600"
+                className="mb-1.5 block text-ui-base font-medium text-gray-600"
               >
                 Email
               </label>
@@ -128,7 +128,7 @@ export default function LoginPage() {
                     setEmail(event.target.value)
                   }
                   autoComplete="email"
-                  className="h-9 w-full rounded-lg border border-gray-200/80 bg-white/60 pl-9 pr-9 text-[11px] text-gray-700 outline-none transition placeholder:text-gray-400 focus:border-teal-300 focus:bg-white/80 focus:ring-2 focus:ring-teal-500/10"
+                  className="h-9 w-full rounded-lg border border-gray-200/80 bg-white/60 pl-9 pr-9 text-ui-lg text-gray-700 outline-none transition placeholder:text-gray-400 focus:border-teal-300 focus:bg-white/80 focus:ring-2 focus:ring-teal-500/10"
                   required
                 />
               </div>
@@ -137,7 +137,7 @@ export default function LoginPage() {
             <div>
               <label
                 htmlFor="password"
-                className="mb-1.5 block text-[10px] font-medium text-gray-600"
+                className="mb-1.5 block text-ui-base font-medium text-gray-600"
               >
                 Password
               </label>
@@ -176,7 +176,7 @@ export default function LoginPage() {
                     setPassword(event.target.value)
                   }
                   autoComplete="current-password"
-                  className="h-9 w-full rounded-lg border border-gray-200/80 bg-white/60 pl-9 pr-9 text-[11px] text-gray-700 outline-none transition placeholder:text-gray-400 focus:border-teal-300 focus:bg-white/80 focus:ring-2 focus:ring-teal-500/10"
+                  className="h-9 w-full rounded-lg border border-gray-200/80 bg-white/60 pl-9 pr-9 text-ui-lg text-gray-700 outline-none transition placeholder:text-gray-400 focus:border-teal-300 focus:bg-white/80 focus:ring-2 focus:ring-teal-500/10"
                   required
                 />
 
@@ -244,7 +244,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="mt-1 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 text-[11px] font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-1 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 text-ui-lg font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -271,13 +271,13 @@ export default function LoginPage() {
           </form>
 
           <div className="border-t border-gray-200/70 bg-white/30 px-5 py-3">
-            <p className="text-center text-[9px] text-gray-400">
+            <p className="text-center text-ui-sm text-gray-400">
               Generus Administrasi dan Presensi
             </p>
           </div>
         </div>
 
-        <p className="mt-3 text-center text-[9px] text-gray-400">
+        <p className="mt-3 text-center text-ui-sm text-gray-400">
           GENARA
         </p>
       </div>

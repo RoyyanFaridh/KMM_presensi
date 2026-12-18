@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { AsalPeserta } from "../../../../backend/mudamudi/types";
 
 export type Kegiatan = {
   id: number;
@@ -9,6 +9,7 @@ export type Kegiatan = {
   jam_selesai: string;
   lokasi: string;
   desa?: string[] | null;
+  asal_peserta?: AsalPeserta[] | null;
 };
 
 export type Mudamudi = {
@@ -18,12 +19,14 @@ export type Mudamudi = {
   kelompok: string;
   kelas: string;
   jenis_kelamin: string | null;
+  asal_peserta?: AsalPeserta;
   tahun_lahir: number | null;
 };
 
 export type TargetFailureReason =
   | "desa"
   | "kelompok"
+  | "asal_peserta"
   | "kelas"
   | "jenjang"
   | "jenis_kelamin";

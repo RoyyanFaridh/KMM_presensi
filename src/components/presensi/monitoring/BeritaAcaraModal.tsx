@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo, useState } from "react";
@@ -12,7 +11,7 @@ import {
   formatRupiahIndonesia,
   PemateriRow,
 } from "../../../backend/presensi/beritaAcaraDocx";
-import ModalWrapper from "../../../components/mudamudi/ModalWrapper";
+import ModalWrapper from "../../common/ModalWrapper";
 
 type Props = {
   kegiatan: Kegiatan;
@@ -28,13 +27,12 @@ const DEFAULT_PEMATERI_ROW: PemateriRow = {
 };
 
 const INPUT_CLASS =
-  "h-9 w-full min-w-0 rounded-xl border border-[#E5EAE6] bg-white px-3 text-[10px] text-[#202824] outline-none transition placeholder:text-[#9AA39D] focus:border-[#287A50] focus:ring-2 focus:ring-[#65B98A]/20 disabled:cursor-not-allowed disabled:bg-[#F5F7F5]";
+  "h-9 w-full min-w-0 rounded-xl border border-[#E5EAE6] bg-white px-3 text-ui-base text-[#202824] outline-none transition placeholder:text-[#9AA39D] focus:border-[#287A50] focus:ring-2 focus:ring-[#65B98A]/20 disabled:cursor-not-allowed disabled:bg-[#F5F7F5]";
 
 const LABEL_CLASS =
-  "mb-1.5 block text-[9px] font-semibold leading-4 text-[#202824]";
+  "mb-1.5 block text-ui-sm font-semibold leading-4 text-[#202824]";
 
-const HELPER_CLASS =
-  "mt-1 text-[9px] leading-4 text-[#78827C]";
+const HELPER_CLASS = "mt-1 text-ui-sm leading-4 text-[#78827C]";
 
 export default function BeritaAcaraModal({
   kegiatan,
@@ -62,9 +60,7 @@ export default function BeritaAcaraModal({
       Number.isFinite(infaqAmplop) && infaqAmplop >= 0 ? infaqAmplop : 0;
     const ppg = Number.isFinite(infaqPpg) && infaqPpg >= 0 ? infaqPpg : 0;
     const presensi =
-      Number.isFinite(infaqPresensi) && infaqPresensi >= 0
-        ? infaqPresensi
-        : 0;
+      Number.isFinite(infaqPresensi) && infaqPresensi >= 0 ? infaqPresensi : 0;
 
     return amplop + ppg + presensi;
   }, [infaqAmplop, infaqPpg, infaqPresensi]);
@@ -89,9 +85,7 @@ export default function BeritaAcaraModal({
     value: string,
   ) {
     setPemateriList((prev) =>
-      prev.map((item, i) =>
-        i === index ? { ...item, [field]: value } : item,
-      ),
+      prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)),
     );
   }
 
@@ -176,12 +170,12 @@ export default function BeritaAcaraModal({
   }
 
   return (
-    <ModalWrapper onClose={onClose} size="lg">
+    <ModalWrapper onClose={onClose} ariaLabel="Berita acara kegiatan" size="lg">
       <form
         onSubmit={handleDownload}
         className="flex max-h-[90dvh] min-h-0 w-full flex-col overflow-hidden bg-white"
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5EAE6] px-4 py-3 sm:px-5">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-green px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E6F2EA] text-[#287A50]">
               <svg
@@ -206,10 +200,10 @@ export default function BeritaAcaraModal({
             </div>
 
             <div className="min-w-0">
-              <h2 className="text-[11px] font-semibold leading-5 text-[#202824]">
+              <h2 className="text-ui-lg font-semibold leading-5 text-primary-text">
                 Unduh Berita Acara Kegiatan
               </h2>
-              <p className="mt-0.5 truncate text-[9px] leading-4 text-[#78827C]">
+              <p className="mt-0.5 truncate text-ui-sm leading-4 text-secondary-text">
                 {kegiatan.nama} ·{" "}
                 {formatRentangTanggalBeritaAcara(
                   kegiatan.tanggal_mulai,
@@ -224,7 +218,7 @@ export default function BeritaAcaraModal({
             onClick={onClose}
             disabled={loading}
             aria-label="Tutup"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-[#78827C] transition hover:bg-[#F0F4F1] hover:text-[#202824] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-secondary-text transition hover:bg-[#F0F4F1] hover:text-primary-text disabled:cursor-not-allowed disabled:opacity-50"
           >
             <svg
               viewBox="0 0 24 24"
@@ -261,11 +255,11 @@ export default function BeritaAcaraModal({
                   d="M12 8v4M12 16h.01"
                 />
               </svg>
-              <p className="text-[10px] leading-4 text-red-600">{error}</p>
+              <p className="text-ui-base leading-4 text-red-600">{error}</p>
             </div>
           )}
 
-          <div className="flex items-start gap-2 rounded-lg border border-[#65B98A]/30 bg-[#E6F2EA]/60 px-3 py-2.5">
+          <div className="flex items-start gap-2 rounded-lg border border-accent-green/30 bg-[#E6F2EA]/60 px-3 py-2.5">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -277,18 +271,18 @@ export default function BeritaAcaraModal({
               <circle cx="12" cy="12" r="9" />
               <path d="M12 11v5m0-8h.01" />
             </svg>
-            <p className="text-[10px] leading-4 text-[#206440]">
-              Dokumen Berita Acara dibuat dalam format Word (.docx) portrait
-              dan dapat diedit kembali sebelum dicetak atau ditandatangani.
+            <p className="text-ui-base leading-4 text-hover-green">
+              Dokumen Berita Acara dibuat dalam format Word (.docx) portrait dan
+              dapat diedit kembali sebelum dicetak atau ditandatangani.
             </p>
           </div>
 
           <section>
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h3 className="text-[10px] font-semibold text-[#202824]">
+              <h3 className="text-ui-base font-semibold text-primary-text">
                 Petugas Acara & Penandatangan
               </h3>
-              <span className="text-[9px] text-rose-500">* Wajib diisi</span>
+              <span className="text-ui-sm text-rose-500">* Wajib diisi</span>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -325,21 +319,15 @@ export default function BeritaAcaraModal({
               </div>
 
               <div className="min-w-0">
-                <label
-                  htmlFor="jabatan-penandatangan"
-                  className={LABEL_CLASS}
-                >
-                  Jabatan Penandatangan{" "}
-                  <span className="text-red-500">*</span>
+                <label htmlFor="jabatan-penandatangan" className={LABEL_CLASS}>
+                  Jabatan Penandatangan <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="jabatan-penandatangan"
                   type="text"
                   required
                   value={jabatanPenandatangan}
-                  onChange={(e) =>
-                    setJabatanPenandatangan(e.target.value)
-                  }
+                  onChange={(e) => setJabatanPenandatangan(e.target.value)}
                   placeholder="Contoh: Kyai Desa"
                   disabled={loading}
                   className={INPUT_CLASS}
@@ -347,12 +335,8 @@ export default function BeritaAcaraModal({
               </div>
 
               <div className="min-w-0">
-                <label
-                  htmlFor="nama-penandatangan"
-                  className={LABEL_CLASS}
-                >
-                  Nama Penandatangan{" "}
-                  <span className="text-red-500">*</span>
+                <label htmlFor="nama-penandatangan" className={LABEL_CLASS}>
+                  Nama Penandatangan <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="nama-penandatangan"
@@ -368,10 +352,10 @@ export default function BeritaAcaraModal({
             </div>
           </section>
 
-          <section className="border-t border-[#E5EAE6] pt-3">
+          <section className="border-t border-border-green pt-3">
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-[10px] font-semibold text-[#202824]">
+                <h3 className="text-ui-base font-semibold text-primary-text">
                   Daftar Pemateri
                 </h3>
                 <p className={HELPER_CLASS}>
@@ -383,7 +367,7 @@ export default function BeritaAcaraModal({
                 type="button"
                 onClick={handleAddPemateriRow}
                 disabled={loading}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-[#65B98A]/30 bg-[#E6F2EA] px-2.5 text-[9px] font-semibold text-[#206440] transition hover:bg-[#DCEEE2] disabled:opacity-50"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-accent-green/30 bg-[#E6F2EA] px-2.5 text-ui-sm font-semibold text-hover-green transition hover:bg-[#DCEEE2] disabled:opacity-50"
               >
                 <svg
                   viewBox="0 0 20 20"
@@ -397,10 +381,10 @@ export default function BeritaAcaraModal({
               </button>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-[#E5EAE6]">
-              <table className="w-full min-w-[500px] border-collapse text-left text-[10px]">
+            <div className="overflow-x-auto rounded-xl border border-border-green">
+              <table className="w-full min-w-125 border-collapse text-left text-ui-base">
                 <thead>
-                  <tr className="border-b border-[#E5EAE6] bg-[#F5F7F5] text-[9px] font-semibold text-[#78827C]">
+                  <tr className="border-b border-border-green bg-main-bg text-ui-sm font-semibold text-secondary-text">
                     <th className="w-8 px-2.5 py-2 text-center">No</th>
                     <th className="w-24 px-2 py-2">Waktu</th>
                     <th className="px-2 py-2">Materi</th>
@@ -409,10 +393,10 @@ export default function BeritaAcaraModal({
                     <th className="w-8 px-2 py-2 text-center">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5EAE6] bg-white">
+                <tbody className="divide-y divide-border-green bg-white">
                   {pemateriList.map((row, index) => (
                     <tr key={index} className="hover:bg-[#F5F7F5]/50">
-                      <td className="px-2.5 py-1.5 text-center font-medium text-[#78827C]">
+                      <td className="px-2.5 py-1.5 text-center font-medium text-secondary-text">
                         {index + 1}
                       </td>
                       <td className="px-1.5 py-1.5">
@@ -420,15 +404,11 @@ export default function BeritaAcaraModal({
                           type="text"
                           value={row.waktu}
                           onChange={(e) =>
-                            handlePemateriChange(
-                              index,
-                              "waktu",
-                              e.target.value,
-                            )
+                            handlePemateriChange(index, "waktu", e.target.value)
                           }
                           placeholder="08:00 - 09:00"
                           disabled={loading}
-                          className="h-8 w-full rounded-lg border border-[#E5EAE6] px-2 text-[10px] text-[#202824] outline-none focus:border-[#287A50]"
+                          className="h-8 w-full rounded-lg border border-border-green px-2 text-ui-base text-primary-text outline-none focus:border-[#287A50]"
                         />
                       </td>
                       <td className="px-1.5 py-1.5">
@@ -444,7 +424,7 @@ export default function BeritaAcaraModal({
                           }
                           placeholder="Judul materi"
                           disabled={loading}
-                          className="h-8 w-full rounded-lg border border-[#E5EAE6] px-2 text-[10px] text-[#202824] outline-none focus:border-[#287A50]"
+                          className="h-8 w-full rounded-lg border border-border-green px-2 text-ui-base text-primary-text outline-none focus:border-[#287A50]"
                         />
                       </td>
                       <td className="px-1.5 py-1.5">
@@ -460,7 +440,7 @@ export default function BeritaAcaraModal({
                           }
                           placeholder="Nama pemateri"
                           disabled={loading}
-                          className="h-8 w-full rounded-lg border border-[#E5EAE6] px-2 text-[10px] text-[#202824] outline-none focus:border-[#287A50]"
+                          className="h-8 w-full rounded-lg border border-border-green px-2 text-ui-base text-primary-text outline-none focus:border-[#287A50]"
                         />
                       </td>
                       <td className="px-1.5 py-1.5">
@@ -476,7 +456,7 @@ export default function BeritaAcaraModal({
                           }
                           placeholder="Keterangan"
                           disabled={loading}
-                          className="h-8 w-full rounded-lg border border-[#E5EAE6] px-2 text-[10px] text-[#202824] outline-none focus:border-[#287A50]"
+                          className="h-8 w-full rounded-lg border border-border-green px-2 text-ui-base text-primary-text outline-none focus:border-[#287A50]"
                         />
                       </td>
                       <td className="px-1 py-1.5 text-center">
@@ -485,7 +465,7 @@ export default function BeritaAcaraModal({
                           onClick={() => handleRemovePemateriRow(index)}
                           disabled={loading}
                           title="Hapus baris"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#78827C] transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-secondary-text transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                         >
                           <svg
                             viewBox="0 0 20 20"
@@ -508,12 +488,12 @@ export default function BeritaAcaraModal({
             </div>
           </section>
 
-          <section className="border-t border-[#E5EAE6] pt-3">
+          <section className="border-t border-border-green pt-3">
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h3 className="text-[10px] font-semibold text-[#202824]">
+              <h3 className="text-ui-base font-semibold text-primary-text">
                 Rekapitulasi Infak
               </h3>
-              <span className="text-[9px] text-[#78827C]">Opsional</span>
+              <span className="text-ui-sm text-secondary-text">Opsional</span>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -542,7 +522,7 @@ export default function BeritaAcaraModal({
                     {item.label}
                   </label>
                   <div className="relative">
-                    <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[10px] text-[#9AA39D]">
+                    <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-ui-base text-[#9AA39D]">
                       Rp
                     </span>
                     <input
@@ -564,23 +544,23 @@ export default function BeritaAcaraModal({
               ))}
             </div>
 
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#E5EAE6] bg-[#F5F7F5] px-3.5 py-3">
-              <span className="text-[10px] font-semibold text-[#202824]">
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border-green bg-main-bg px-3.5 py-3">
+              <span className="text-ui-base font-semibold text-primary-text">
                 Jumlah Total Infak
               </span>
-              <span className="text-xs font-bold text-[#287A50]">
+              <span className="text-ui-lg font-bold text-[#287A50]">
                 {formatRupiahIndonesia(totalInfaq)}
               </span>
             </div>
           </section>
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-[#E5EAE6] bg-[#F5F7F5] px-4 py-3 sm:px-5">
+        <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border-green bg-main-bg px-4 py-3 sm:px-5">
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="inline-flex min-h-9 items-center justify-center rounded-xl border border-[#E5EAE6] bg-white px-3.5 py-2 text-[9px] font-semibold text-[#202824] transition hover:bg-[#F0F4F1] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-9 items-center justify-center rounded-xl border border-border-green bg-white px-3.5 py-2 text-ui-sm font-semibold text-primary-text transition hover:bg-[#F0F4F1] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Batal
           </button>
@@ -588,7 +568,7 @@ export default function BeritaAcaraModal({
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-[#287A50] px-4 py-2 text-[9px] font-semibold text-white transition hover:bg-[#206440] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-[#287A50] px-4 py-2 text-ui-sm font-semibold text-white transition hover:bg-[#206440] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? (
               <>

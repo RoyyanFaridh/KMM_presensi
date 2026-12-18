@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import {
   formatJam,
@@ -10,18 +11,22 @@ import {
 
 import type { Kegiatan } from "../../backend/kegiatan/types";
 
-import { DeleteIcon, EditIcon } from "../mudamudi/icons";
-
 import {
+  Badge,
+  StatusBadge,
+  EmptyState,
+  Button,
+  IconButton,
   CalendarIcon,
   ClockIcon,
-  CreatorText,
-  EmptyState,
-  IconButton,
   LocationIcon,
+  EditIcon,
+  DeleteIcon,
+  SortIcon,
+  QRCodeIcon,
+  CreatorText,
   ScanButton,
-  StatusBadge,
-} from "./shared";
+} from "../common";
 
 type Props = {
   data: Kegiatan[];
@@ -83,23 +88,23 @@ function DetailColumn({
   label,
   children,
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="min-w-0">
-      <div className="mb-1.5 flex min-w-0 items-center gap-1 text-[#9AA39D]">
-        <span className="flex shrink-0 items-center justify-center [&>svg]:h-3 [&>svg]:w-3">
+      <div className="mb-1.5 flex min-w-0 items-center gap-1 text-secondary-text">
+        <span className="flex shrink-0 items-center justify-center">
           {icon}
         </span>
 
-        <span className="truncate text-[8px] font-semibold uppercase tracking-[0.04em]">
+        <span className="truncate text-ui-xs font-semibold uppercase tracking-[0.04em]">
           {label}
         </span>
       </div>
 
-      <div className="min-w-0 text-[9px] leading-4 text-[#78827C]">
+      <div className="min-w-0 text-ui-sm leading-4 text-secondary-text">
         {children}
       </div>
     </div>
@@ -124,8 +129,11 @@ export default function MobileList({
 
   if (data.length === 0) {
     return (
-      <div className="overflow-hidden rounded-2xl border border-[#E5EAE6] bg-white shadow-xs md:hidden">
-        <EmptyState />
+      <div className="overflow-hidden rounded-2xl border border-border-green bg-white shadow-xs md:hidden">
+        <EmptyState
+          title="Belum ada kegiatan"
+          description="Data kegiatan akan ditampilkan di sini."
+        />
       </div>
     );
   }
@@ -150,21 +158,38 @@ export default function MobileList({
               ? formatTanggal(item.tanggal_selesai)
               : null;
 
+          const asalPeserta = item.asal_peserta?.length
+            ? item.asal_peserta
+            : ["Umum"];
+
           return (
             <li
               key={item.id}
-              className="group overflow-hidden rounded-2xl border border-[#E5EAE6] bg-white shadow-xs transition-colors duration-150 hover:border-[#65B98A]/50"
+              className="group overflow-hidden rounded-2xl border border-border-green bg-white shadow-xs transition-colors duration-150 hover:border-accent-green/50"
             >
               <div className="p-3.5">
+                {/* Nama dan status */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="mb-0.5 text-[8px] font-semibold uppercase tracking-widest text-[#287A50]">
+                    <p className="mb-0.5 text-ui-xs font-semibold uppercase tracking-widest text-primary-green">
                       Kegiatan
                     </p>
 
-                    <h3 className="wrap-break-word text-[13px] font-bold leading-normal tracking-[-0.01em] text-[#202824] transition-colors group-hover:text-[#287A50]">
+                    <h3 className="wrap-break-word text-ui-lg font-bold leading-normal tracking-[-0.01em] text-primary-text transition-colors group-hover:text-primary-green">
                       {item.nama}
                     </h3>
+
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {asalPeserta.map((asal) => (
+                        <Badge
+                          key={asal}
+                          variant={asal === "Pondok" ? "success" : "neutral"}
+                          size="sm"
+                        >
+                          {asal}
+                        </Badge>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="shrink-0 pt-0.5">
@@ -174,39 +199,49 @@ export default function MobileList({
 
                 <div
                   aria-hidden="true"
-                  className="mt-2 mb-3 h-px w-full bg-[#E5EAE6]"
+                  className="mb-3 mt-2 h-px w-full bg-border-green"
                 />
 
+                {/* Detail kegiatan */}
                 <div className="grid grid-cols-3 gap-2">
-                  <DetailColumn icon={<CalendarIcon />} label="Tanggal">
-                    <p className="wrap-break-word font-semibold text-[#202824]">
+                  <DetailColumn
+                    icon={<CalendarIcon className="h-3 w-3" />}
+                    label="Tanggal"
+                  >
+                    <p className="wrap-break-word font-semibold text-primary-text">
                       {tanggalMulai}
                     </p>
 
                     {tanggalSelesai && (
-                      <p className="mt-0.5 wrap-break-word text-[8px] text-[#9AA39D]">
+                      <p className="mt-0.5 wrap-break-word text-ui-xs text-secondary-text">
                         s.d. {tanggalSelesai}
                       </p>
                     )}
                   </DetailColumn>
 
-                  <div className="min-w-0 border-l border-[#E5EAE6] pl-2">
-                    <DetailColumn icon={<ClockIcon />} label="Waktu">
-                      <p className="wrap-break-word font-semibold tabular-nums text-[#202824]">
+                  <div className="min-w-0 border-l border-border-green pl-2">
+                    <DetailColumn
+                      icon={<ClockIcon className="h-3 w-3" />}
+                      label="Waktu"
+                    >
+                      <p className="wrap-break-word font-semibold tabular-nums text-primary-text">
                         {formatJam(item.jam_mulai)}
                       </p>
 
-                      <p className="wrap-break-word text-[8px] text-[#9AA39D]">
+                      <p className="wrap-break-word text-ui-xs text-secondary-text">
                         s.d. {formatJam(item.jam_selesai)}
                       </p>
                     </DetailColumn>
                   </div>
 
-                  <div className="min-w-0 border-l border-[#E5EAE6] pl-2">
-                    <DetailColumn icon={<LocationIcon />} label="Lokasi">
-                      <p className="wrap-break-word text-[#78827C]">
+                  <div className="min-w-0 border-l border-border-green pl-2">
+                    <DetailColumn
+                      icon={<LocationIcon className="h-3 w-3" />}
+                      label="Lokasi"
+                    >
+                      <p className="wrap-break-word text-secondary-text">
                         {item.lokasi || (
-                          <span className="italic text-[#9AA39D]">
+                          <span className="italic text-secondary-text">
                             Belum ditentukan
                           </span>
                         )}
@@ -215,15 +250,17 @@ export default function MobileList({
                   </div>
                 </div>
 
-                <div className="mt-3 border-t border-[#E5EAE6] pt-2.5">
+                {/* Creator */}
+                <div className="mt-3 border-t border-border-green pt-2.5">
                   <CreatorText
                     kegiatan={item}
-                    className="text-[9px] leading-4 text-[#9AA39D]"
+                    className="text-ui-sm leading-4 text-secondary-text"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 border-t border-[#E5EAE6] bg-[#F5F7F5] p-3">
+              {/* Actions */}
+              <div className="flex items-center gap-2 border-t border-border-green bg-main-bg p-3">
                 <div className="min-w-0 flex-1">
                   <ScanButton
                     label={scanWindow.enabled ? "Scan QR" : scanWindow.reason}
@@ -236,15 +273,22 @@ export default function MobileList({
                   />
                 </div>
 
-                <IconButton label="Edit kegiatan" onClick={() => onEdit(item)}>
-                  <EditIcon />
+                <IconButton
+                  label={`Edit ${item.nama}`}
+                  variant="neutral"
+                  size="sm"
+                  onClick={() => onEdit(item)}
+                >
+                  <EditIcon className="h-4 w-4" />
                 </IconButton>
 
                 <IconButton
-                  label="Hapus kegiatan"
+                  label={`Hapus ${item.nama}`}
+                  variant="danger"
+                  size="sm"
                   onClick={() => onDelete(item)}
                 >
-                  <DeleteIcon />
+                  <DeleteIcon className="h-4 w-4" />
                 </IconButton>
               </div>
             </li>
@@ -252,7 +296,7 @@ export default function MobileList({
         })}
       </ul>
 
-      <p className="mt-3 text-center text-[9px] leading-4 text-[#9AA39D]">
+      <p className="mt-3 text-center text-ui-sm leading-4 text-secondary-text">
         Menampilkan {data.length} kegiatan
       </p>
     </div>

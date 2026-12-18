@@ -1,4 +1,3 @@
-
 "use server";
 
 import { requireAdmin } from "../auth/admin";
@@ -19,6 +18,7 @@ type AdminAccess = Awaited<ReturnType<typeof requireAdmin>>;
 type KegiatanAccess = {
   desa: string[] | null;
   kelompok: string[] | null;
+  asal_peserta: ("Umum" | "Pondok")[] | null;
   kelas: string[] | null;
   jenjang: string[] | null;
   jenis_kelamin: string | null;
@@ -29,6 +29,7 @@ type MudamudiAccess = {
   id: number;
   desa: string;
   kelompok: string;
+  asal_peserta: "Umum" | "Pondok";
   kelas: string;
   jenjang: string | null;
   jenis_kelamin: string | null;
@@ -91,7 +92,7 @@ async function validateTarget(
   const { data: kegiatan, error: kegiatanError } = await supabase
     .from("kegiatan")
     .select(
-      "id, desa, kelompok, kelas, jenjang, jenis_kelamin, target_frozen_at",
+      "id, desa, kelompok, asal_peserta, kelas, jenjang, jenis_kelamin, target_frozen_at",
     )
     .eq("id", kegiatanId)
     .maybeSingle();
@@ -112,13 +113,16 @@ async function validateTarget(
     };
   }
 
-  if (!canAccessKegiatan(kegiatan, admin)) {
+  if (!canAccessKegiatan(kegiatan as KegiatanAccess, admin)) {
     return {
       valid: false as const,
       error: "Kamu tidak memiliki akses ke kegiatan ini.",
     };
   }
 
+  // Jika target sudah dibekukan, gunakan snapshot peserta.
+  // Perubahan target kegiatan setelah pembekuan tidak memengaruhi
+  // daftar peserta yang berhak mengikuti kegiatan.
   if (kegiatan.target_frozen_at) {
     const { data: snapshot, error: snapshotError } = await supabase
       .from("kegiatan_mudamudi")
@@ -155,9 +159,10 @@ async function validateTarget(
     };
   }
 
+  // Jika target belum dibekukan, periksa data peserta terbaru.
   const { data: mudamudi, error: mudamudiError } = await supabase
     .from("mudamudi")
-    .select("id, desa, kelompok, kelas, jenjang, jenis_kelamin")
+    .select("id, desa, kelompok, asal_peserta, kelas, jenjang, jenis_kelamin")
     .eq("id", mudamudiId)
     .is("deleted_at", null)
     .maybeSingle();
@@ -185,7 +190,9 @@ async function validateTarget(
     };
   }
 
-  if (!isMudamudiTargeted(kegiatan, mudamudi)) {
+  if (
+    !isMudamudiTargeted(kegiatan as KegiatanAccess, mudamudi as MudamudiAccess)
+  ) {
     return {
       valid: false as const,
       error: "Muda-Mudi tidak termasuk sasaran kegiatan.",
@@ -197,9 +204,7 @@ async function validateTarget(
   };
 }
 
-export async function updatePresensiStatus(
-  input: UpdatePresensiStatusInput,
-) {
+export async function updatePresensiStatus(input: UpdatePresensiStatusInput) {
   const admin = await requireAdmin();
   const supabase = await createClient();
 
@@ -250,6 +255,7 @@ export async function updatePresensiStatus(
 
   const keterangan = normalizeKeterangan(input.keterangan);
 
+  // Update presensi berdasarkan ID yang diberikan.
   if (input.presensiId !== null) {
     const { data: existingPresensi, error: checkError } = await supabase
       .from("presensi")
@@ -334,15 +340,16 @@ export async function updatePresensiStatus(
     };
   }
 
-  const { data: existingByParticipant, error: existingError } =
-    await supabase
-      .from("presensi")
-      .select(
-        "id, kegiatan_id, mudamudi_id, waktu_checkin, status, metode, keterangan",
-      )
-      .eq("kegiatan_id", input.kegiatanId)
-      .eq("mudamudi_id", input.mudamudiId)
-      .maybeSingle();
+  // Jika ID presensi tidak diberikan, cari presensi peserta
+  // berdasarkan pasangan kegiatan dan Muda-Mudi.
+  const { data: existingByParticipant, error: existingError } = await supabase
+    .from("presensi")
+    .select(
+      "id, kegiatan_id, mudamudi_id, waktu_checkin, status, metode, keterangan",
+    )
+    .eq("kegiatan_id", input.kegiatanId)
+    .eq("mudamudi_id", input.mudamudiId)
+    .maybeSingle();
 
   if (existingError) {
     console.error("Gagal memeriksa presensi peserta:", existingError);
@@ -353,6 +360,7 @@ export async function updatePresensiStatus(
     };
   }
 
+  // Jika presensi sudah ada, perbarui statusnya.
   if (existingByParticipant) {
     const waktuCheckin = getWaktuCheckin(
       input.status,
@@ -403,6 +411,7 @@ export async function updatePresensiStatus(
     };
   }
 
+  // Jika belum ada, buat presensi manual baru.
   const waktuCheckin = getWaktuCheckin(input.status);
 
   const { data: newPresensi, error: insertError } = await supabase

@@ -4,9 +4,5 @@ import MonitoringPage from "../../../../src/components/presensi/monitoring/Monit
 export default async function Page() {
   const kegiatan = await getKegiatan();
 
-  return (
-    <main>
-      <MonitoringPage kegiatan={kegiatan} />
-    </main>
-  );
+  return <MonitoringPage kegiatan={kegiatan} />;
 }

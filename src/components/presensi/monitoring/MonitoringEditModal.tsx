@@ -131,12 +131,12 @@ export default function MonitoringEditModal({
             <div className="min-w-0">
               <h2
                 id="monitoring-edit-title"
-                className="text-xs font-semibold tracking-tight text-[#202824]"
+                className="text-ui-lg font-semibold tracking-tight text-[#202824]"
               >
                 Edit Status Presensi
               </h2>
 
-              <p className="text-[10px] text-[#78827C]">
+              <p className="text-ui-base text-[#78827C]">
                 {peserta.nama}
               </p>
             </div>
@@ -176,7 +176,7 @@ export default function MonitoringEditModal({
             {/* INFORMASI PESERTA */}
             <section>
               <div className="mb-2">
-                <h3 className="text-xs font-semibold text-[#202824]">
+                <h3 className="text-ui-lg font-semibold text-[#202824]">
                   Informasi Peserta
                 </h3>
               </div>
@@ -184,37 +184,37 @@ export default function MonitoringEditModal({
               <div className="rounded-xl border border-[#E5EAE6] bg-[#F5F7F5] p-3.5">
                 <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
                   <div className="min-w-0">
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+                    <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                       Desa
                     </p>
-                    <p className="mt-0.5 truncate text-xs font-medium text-[#202824]">
+                    <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
                       {peserta.desa}
                     </p>
                   </div>
 
                   <div className="min-w-0">
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+                    <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                       Kelompok
                     </p>
-                    <p className="mt-0.5 truncate text-xs font-medium text-[#202824]">
+                    <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
                       {peserta.kelompok}
                     </p>
                   </div>
 
                   <div className="min-w-0">
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+                    <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                       Kelas
                     </p>
-                    <p className="mt-0.5 truncate text-xs font-medium text-[#202824]">
+                    <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
                       {peserta.kelas}
                     </p>
                   </div>
 
                   <div className="min-w-0">
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+                    <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                       Status Saat Ini
                     </p>
-                    <p className="mt-0.5 truncate text-xs font-medium text-[#202824]">
+                    <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
                       {getStatusLabel(peserta.status)}
                     </p>
                   </div>
@@ -226,7 +226,7 @@ export default function MonitoringEditModal({
             <section>
               <label
                 htmlFor="monitoring-edit-status"
-                className="mb-1.5 block text-xs font-medium text-[#78827C]"
+                className="mb-1.5 block text-ui-lg font-medium text-[#78827C]"
               >
                 Status Presensi
               </label>
@@ -240,7 +240,7 @@ export default function MonitoringEditModal({
                   }
                   disabled={loading}
                   required
-                  className={`h-10 w-full appearance-none rounded-xl border bg-white px-3 pr-9 text-xs outline-none transition focus:ring-2 ${
+                  className={`h-10 w-full appearance-none rounded-xl border bg-white px-3 pr-9 text-ui-lg outline-none transition focus:ring-2 ${
                     status ? "text-[#202824]" : "text-[#9AA39D]"
                   } ${
                     error
@@ -279,7 +279,7 @@ export default function MonitoringEditModal({
               </div>
 
               {!status && !error && (
-                <p className="mt-1 text-[10px] text-[#78827C]">
+                <p className="mt-1 text-ui-base text-[#78827C]">
                   Pilih status untuk menyimpan perubahan.
                 </p>
               )}
@@ -289,7 +289,7 @@ export default function MonitoringEditModal({
             <section>
               <label
                 htmlFor="monitoring-edit-keterangan"
-                className="mb-1.5 block text-xs font-medium text-[#78827C]"
+                className="mb-1.5 block text-ui-lg font-medium text-[#78827C]"
               >
                 Keterangan
                 <span className="ml-1 font-normal text-[#9AA39D]">
@@ -305,10 +305,10 @@ export default function MonitoringEditModal({
                 rows={3}
                 placeholder="Tambahkan keterangan..."
                 maxLength={500}
-                className="w-full resize-none rounded-xl border border-[#E5EAE6] bg-white px-3 py-2.5 text-xs text-[#202824] placeholder:text-[#9AA39D] outline-none transition focus:border-[#287A50] focus:ring-2 focus:ring-[#65B98A]/20 disabled:cursor-not-allowed disabled:bg-[#F5F7F5]"
+                className="w-full resize-none rounded-xl border border-[#E5EAE6] bg-white px-3 py-2.5 text-ui-lg text-[#202824] placeholder:text-[#9AA39D] outline-none transition focus:border-[#287A50] focus:ring-2 focus:ring-[#65B98A]/20 disabled:cursor-not-allowed disabled:bg-[#F5F7F5]"
               />
 
-              <p className="mt-1 text-right text-[10px] text-[#9AA39D]">
+              <p className="mt-1 text-right text-ui-base text-[#9AA39D]">
                 {keterangan.length}/500
               </p>
             </section>
@@ -333,7 +333,7 @@ export default function MonitoringEditModal({
                   />
                 </svg>
 
-                <p className="text-xs leading-4 text-rose-600">{error}</p>
+                <p className="text-ui-lg leading-4 text-rose-600">{error}</p>
               </div>
             )}
           </div>
@@ -344,7 +344,7 @@ export default function MonitoringEditModal({
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="h-9 w-full rounded-xl border border-[#E5EAE6] bg-white px-4 text-xs font-medium text-[#78827C] transition hover:bg-[#F5F7F5] hover:text-[#202824] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              className="h-9 w-full rounded-xl border border-[#E5EAE6] bg-white px-4 text-ui-lg font-medium text-[#78827C] transition hover:bg-[#F5F7F5] hover:text-[#202824] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               Batal
             </button>
@@ -352,7 +352,7 @@ export default function MonitoringEditModal({
             <button
               type="submit"
               disabled={loading || !status}
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#287A50] px-5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#206440] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#287A50] px-5 text-ui-lg font-semibold text-white shadow-xs transition hover:bg-[#206440] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {loading ? "Menyimpan..." : "Simpan"}
             </button>

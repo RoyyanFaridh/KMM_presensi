@@ -21,6 +21,14 @@ import RekapitulasiExportModal, {
   type ExportFilters,
 } from "./RekapitulasiExportModal";
 
+import {
+  PageContainer,
+  PageHeader,
+  Button,
+  DownloadIcon,
+  AlertCircleIcon,
+} from "../../common";
+
 function getMonthValue(tanggal: string) {
   return tanggal.slice(0, 7);
 }
@@ -134,7 +142,6 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
 
         if ("error" in result) {
           setError(result.error ?? "Gagal memuat data rekapitulasi.");
-          // Jangan menghapus data sebelumnya saat pembaruan gagal.
           return;
         }
 
@@ -150,8 +157,6 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
             ? err.message
             : "Terjadi kesalahan saat memuat rekapitulasi presensi.",
         );
-
-        // Data sebelumnya tetap ditampilkan jika request gagal.
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -221,13 +226,15 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
       .map(([value, label]) => ({ value, label }));
   }, [data.kegiatan]);
 
-  const kegiatanOptions = useMemo(() => {
-    return [...data.kegiatan].sort(
-      (a, b) =>
-        new Date(`${b.tanggal_mulai}T00:00:00+07:00`).getTime() -
-        new Date(`${a.tanggal_mulai}T00:00:00+07:00`).getTime(),
-    );
-  }, [data.kegiatan]);
+  const kegiatanOptions = useMemo(
+    () =>
+      [...data.kegiatan].sort(
+        (a, b) =>
+          new Date(`${b.tanggal_mulai}T00:00:00+07:00`).getTime() -
+          new Date(`${a.tanggal_mulai}T00:00:00+07:00`).getTime(),
+      ),
+    [data.kegiatan],
+  );
 
   useEffect(() => {
     if (
@@ -241,12 +248,14 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
     }
   }, [kegiatanOptions, selectedKegiatan]);
 
-  const filteredKegiatan = useMemo(() => {
-    return kegiatanOptions.filter(
-      (kegiatan) =>
-        !selectedKegiatan || kegiatan.id.toString() === selectedKegiatan,
-    );
-  }, [kegiatanOptions, selectedKegiatan]);
+  const filteredKegiatan = useMemo(
+    () =>
+      kegiatanOptions.filter(
+        (kegiatan) =>
+          !selectedKegiatan || kegiatan.id.toString() === selectedKegiatan,
+      ),
+    [kegiatanOptions, selectedKegiatan],
+  );
 
   const exportBulanOptions = useMemo(() => {
     const bulan = new Map<string, string>();
@@ -264,19 +273,21 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
       .map(([value, label]) => ({ value, label }));
   }, [allExportKegiatan]);
 
-  const exportKegiatanOptions = useMemo(() => {
-    return [...allExportKegiatan]
-      .filter(
-        (kegiatan) =>
-          !exportFilters.bulan ||
-          getMonthValue(kegiatan.tanggal_mulai) === exportFilters.bulan,
-      )
-      .sort(
-        (a, b) =>
-          new Date(`${b.tanggal_mulai}T00:00:00+07:00`).getTime() -
-          new Date(`${a.tanggal_mulai}T00:00:00+07:00`).getTime(),
-      );
-  }, [allExportKegiatan, exportFilters.bulan]);
+  const exportKegiatanOptions = useMemo(
+    () =>
+      [...allExportKegiatan]
+        .filter(
+          (kegiatan) =>
+            !exportFilters.bulan ||
+            getMonthValue(kegiatan.tanggal_mulai) === exportFilters.bulan,
+        )
+        .sort(
+          (a, b) =>
+            new Date(`${b.tanggal_mulai}T00:00:00+07:00`).getTime() -
+            new Date(`${a.tanggal_mulai}T00:00:00+07:00`).getTime(),
+        ),
+    [allExportKegiatan, exportFilters.bulan],
+  );
 
   useEffect(() => {
     if (
@@ -378,126 +389,85 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
   }
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col">
-        <div className="shrink-0">
-          <div className="mb-6 flex items-center justify-between gap-3 sm:items-end">
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#287A50]">
-                Presensi
-              </p>
+    <PageContainer className="sikema-ui-match gap-4 py-5">
+      <PageHeader
+        eyebrow="Presensi"
+        title="Rekapitulasi Presensi"
+        description="Lihat riwayat kehadiran Generus pada setiap kegiatan."
+        className="shrink-0"
+        actions={
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={openExportModal}
+            aria-label="Ekspor Excel"
+            title="Ekspor Excel"
+            leftIcon={<DownloadIcon className="h-4 w-4" />}
+            className="shrink-0"
+          >
+            <span className="hidden sm:inline">Ekspor Excel</span>
+          </Button>
+        }
+      />
 
-              <div className="mt-1">
-                <h1 className="text-lg font-bold tracking-tight text-[#202824] sm:text-xl">
-                  Rekapitulasi Presensi
-                </h1>
-
-                <p className="mt-1 max-w-xs text-xs text-[#78827C] sm:max-w-none">
-                  Lihat riwayat kehadiran Generus pada setiap kegiatan.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={openExportModal}
-              aria-label="Ekspor Excel"
-              title="Ekspor Excel"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#287A50] text-white shadow-xs transition hover:bg-[#206440] focus:outline-none focus:ring-2 focus:ring-[#287A50] focus:ring-offset-2 sm:h-9 sm:w-auto sm:gap-2 sm:px-4"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                className="h-4 w-4"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"
-                />
-              </svg>
-              <span className="hidden text-xs font-semibold sm:inline">
-                Ekspor Excel
-              </span>
-            </button>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-5 text-rose-700"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                className="mt-0.5 h-4 w-4 shrink-0"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 8v5m0 3h.01" />
-              </svg>
-              <span>{error}</span>
-            </div>
-          )}
-
-          <RekapitulasiFilter
-            search={searchInput}
-            selectedMonth={selectedBulan}
-            selectedKegiatan={selectedKegiatan}
-            selectedDesa={selectedDesa}
-            selectedKelompok={selectedKelompok}
-            selectedKelas={selectedKelas}
-            kegiatan={kegiatanOptions}
-            bulanOptions={bulanOptions}
-            mudamudi={data.mudamudi}
-            adminDesa={adminDesa}
-            onSearchChange={setSearchInput}
-            onMonthChange={(value) => updateFilter(setSelectedBulan, value)}
-            onKegiatanChange={(value) =>
-              updateFilter(setSelectedKegiatan, value)
-            }
-            onDesaChange={(value) => {
-              setCurrentPage(1);
-              setSelectedDesa(value);
-              setSelectedKelompok("");
-            }}
-            onKelompokChange={(value) =>
-              updateFilter(setSelectedKelompok, value)
-            }
-            onKelasChange={(value) => updateFilter(setSelectedKelas, value)}
-          />
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-status-danger/20 bg-status-danger-bg px-4 py-3 text-ui-lg leading-5 text-status-danger"
+        >
+          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
         </div>
+      )}
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E5EAE6] bg-white shadow-sm">
-          {loading && hasLoaded && (
-            <div
-              role="status"
-              className="flex shrink-0 items-center gap-2 border-b border-[#65B98A]/30 bg-[#E6F2EA] px-4 py-2 text-xs text-[#206440]"
-            >
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#65B98A]/40 border-t-[#287A50]" />
-              Memperbarui rekapitulasi...
-            </div>
-          )}
+      <RekapitulasiFilter
+        search={searchInput}
+        selectedMonth={selectedBulan}
+        selectedKegiatan={selectedKegiatan}
+        selectedDesa={selectedDesa}
+        selectedKelompok={selectedKelompok}
+        selectedKelas={selectedKelas}
+        kegiatan={kegiatanOptions}
+        bulanOptions={bulanOptions}
+        mudamudi={data.mudamudi}
+        adminDesa={adminDesa}
+        onSearchChange={setSearchInput}
+        onMonthChange={(value) => updateFilter(setSelectedBulan, value)}
+        onKegiatanChange={(value) => updateFilter(setSelectedKegiatan, value)}
+        onDesaChange={(value) => {
+          setCurrentPage(1);
+          setSelectedDesa(value);
+          setSelectedKelompok("");
+        }}
+        onKelompokChange={(value) => updateFilter(setSelectedKelompok, value)}
+        onKelasChange={(value) => updateFilter(setSelectedKelas, value)}
+      />
 
-          <div className="min-h-0 flex-1" aria-busy={loading}>
-            <RekapitulasiTable
-              loading={loading && !hasLoaded}
-              mudaMudi={data.mudamudi}
-              kegiatan={filteredKegiatan}
-              kehadiran={data.kehadiran}
-              currentPage={currentPage}
-              totalPages={totalPages}
-              itemsPerPage={itemsPerPage}
-              totalItems={totalItems}
-              onItemsPerPageChange={handleItemsPerPageChange}
-              onGoToPage={setCurrentPage}
-            />
+      <div className="flex min-h-100 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border-green bg-card-bg shadow-sm">
+        {loading && hasLoaded && (
+          <div
+            role="status"
+            className="flex shrink-0 items-center gap-2 border-b border-accent-green/30 bg-light-green px-4 py-2 text-ui-lg text-hover-green"
+          >
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-accent-green/40 border-t-primary-green" />
+            Memperbarui rekapitulasi...
           </div>
+        )}
+
+        <div className="min-h-0 flex-1" aria-busy={loading}>
+          <RekapitulasiTable
+            loading={loading && !hasLoaded}
+            mudaMudi={data.mudamudi}
+            kegiatan={filteredKegiatan}
+            kehadiran={data.kehadiran}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            itemsPerPage={itemsPerPage}
+            totalItems={totalItems}
+            onItemsPerPageChange={handleItemsPerPageChange}
+            onGoToPage={setCurrentPage}
+          />
         </div>
       </div>
 
@@ -512,6 +482,6 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
           onExport={handleExportExcel}
         />
       )}
-    </main>
+    </PageContainer>
   );
 }

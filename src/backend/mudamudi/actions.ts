@@ -1,4 +1,3 @@
-
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -6,6 +5,7 @@ import { createClient } from "../supabase/server";
 import { requireAdmin } from "../auth/admin";
 import { toTitleCase } from "./format";
 import {
+  ASAL_PESERTA_OPTIONS,
   DESA_OPTIONS,
   KELOMPOK_BY_DESA,
   JENIS_KELAMIN_OPTIONS,
@@ -69,6 +69,12 @@ function isValidKelompok(desa: string, kelompok: string): boolean {
   return options.includes(kelompok as never);
 }
 
+function isValidAsalPeserta(asalPeserta: string): boolean {
+  return ASAL_PESERTA_OPTIONS.includes(
+    asalPeserta as (typeof ASAL_PESERTA_OPTIONS)[number],
+  );
+}
+
 function isValidJenisKelamin(jenisKelamin: string): boolean {
   return JENIS_KELAMIN_OPTIONS.includes(
     jenisKelamin as (typeof JENIS_KELAMIN_OPTIONS)[number],
@@ -95,6 +101,7 @@ function validate(
   nama: string,
   desa: string,
   kelompok: string,
+  asalPeserta: string,
   jenisKelamin: string,
   jenjang: string,
   tahunLahirRaw: string,
@@ -109,6 +116,10 @@ function validate(
 
   if (!isValidKelompok(desa, kelompok)) {
     return "Kelompok tidak sesuai dengan desa";
+  }
+
+  if (!isValidAsalPeserta(asalPeserta)) {
+    return "Asal peserta wajib dipilih (Umum atau Pondok)";
   }
 
   if (!isValidJenisKelamin(jenisKelamin)) {
@@ -151,17 +162,26 @@ function readFormData(formData: FormData) {
   const nama = String(formData.get("nama") ?? "").trim();
   const desa = String(formData.get("desa") ?? "").trim();
   const kelompok = String(formData.get("kelompok") ?? "").trim();
+
+  const asalPesertaRaw = String(formData.get("asal_peserta") ?? "").trim();
+
+  const asalPeserta = asalPesertaRaw || "Umum";
+
   const jenisKelamin = String(formData.get("jenis_kelamin") ?? "").trim();
   const jenjang = String(formData.get("jenjang") ?? "").trim();
   const tahunLahirRaw = String(formData.get("tahun_lahir") ?? "").trim();
 
   const tahunLahir = tahunLahirRaw === "" ? null : Number(tahunLahirRaw);
-  const kelas = isValidJenjang(jenjang) ? calculateKelasFromJenjang(jenjang) : "";
+
+  const kelas = isValidJenjang(jenjang)
+    ? calculateKelasFromJenjang(jenjang)
+    : "";
 
   return {
     nama,
     desa,
     kelompok,
+    asalPeserta,
     jenisKelamin,
     jenjang,
     kelas,
@@ -179,6 +199,7 @@ function validateFormData(data: ReturnType<typeof readFormData>) {
     data.nama,
     data.desa,
     data.kelompok,
+    data.asalPeserta,
     data.jenisKelamin,
     data.jenjang,
     data.tahunLahirRaw,
@@ -190,6 +211,7 @@ function mapImportRow(row: ImportRow) {
     nama: toTitleCase(row.nama.trim()),
     desa: row.desa.trim(),
     kelompok: row.kelompok.trim(),
+    asal_peserta: row.asal_peserta || "Umum",
     jenis_kelamin: row.jenis_kelamin.trim(),
     jenjang: row.jenjang,
     tempat_lahir: row.tempat_lahir?.trim() || null,
@@ -339,6 +361,7 @@ export async function addMudamudi(formData: FormData): Promise<ActionResult> {
     nama,
     desa: data.desa,
     kelompok: data.kelompok,
+    asal_peserta: data.asalPeserta,
     jenis_kelamin: data.jenisKelamin,
     tempat_lahir: data.tempatLahir,
     tahun_lahir: data.tahunLahir,
@@ -461,6 +484,7 @@ export async function updateMudamudi(
       nama,
       desa: data.desa,
       kelompok: data.kelompok,
+      asal_peserta: data.asalPeserta,
       jenis_kelamin: data.jenisKelamin,
       tempat_lahir: data.tempatLahir,
       tahun_lahir: data.tahunLahir,
@@ -483,7 +507,7 @@ export async function updateMudamudi(
     if (error.code === "23502") {
       return {
         error:
-          "Pembaruan gagal karena ada kolom wajib database yang kosong. Periksa kolom wajib di Supabase.",
+          "Pembaruan gagal karena kolom wajib database bernilai NULL. Periksa kolom wajib di Supabase.",
       };
     }
 
@@ -547,10 +571,7 @@ export async function getMudamudi() {
     return { data: [], error: "Desa admin tidak valid" };
   }
 
-  let query = supabase
-    .from("mudamudi")
-    .select("*")
-    .is("deleted_at", null);
+  let query = supabase.from("mudamudi").select("*").is("deleted_at", null);
 
   if (!isSuperAdmin) {
     query = query.eq("desa", adminDesa);
@@ -629,11 +650,30 @@ export async function previewImportMudamudi(
         message: `Jenjang untuk data "${row.nama}" wajib diisi dengan nilai yang tersedia.`,
       }));
 
-    const validRows = result.data.filter((row) =>
-      isValidJenjang(String(row.jenjang ?? "").trim()),
+    const invalidAsalPesertaRows = result.data
+      .filter(
+        (row) =>
+          !isValidAsalPeserta(
+            String(row.asal_peserta ?? "Umum").trim() || "Umum",
+          ),
+      )
+      .map((row) => ({
+        rowNumber: 0,
+        message: `Asal peserta untuk data "${row.nama}" harus Umum atau Pondok.`,
+      }));
+
+    const validRows = result.data.filter(
+      (row) =>
+        isValidJenjang(String(row.jenjang ?? "").trim()) &&
+        isValidAsalPeserta(String(row.asal_peserta ?? "Umum").trim() || "Umum"),
     );
 
-    const errors = [...result.errors, ...invalidJenjangRows];
+    const errors = [
+      ...result.errors,
+      ...invalidJenjangRows,
+      ...invalidAsalPesertaRows,
+    ];
+
     const scopedRows: ImportRow[] = [];
 
     for (const row of validRows) {
@@ -666,6 +706,7 @@ export async function previewImportMudamudi(
 
     const existingByIdentity = groupExistingByIdentity(existingResult.data);
     const importableRows: ImportRow[] = [];
+
     let newCount = 0;
     let updateCount = 0;
     let reviewCount = 0;
@@ -681,19 +722,23 @@ export async function previewImportMudamudi(
 
       if (matches.length > 1) {
         reviewCount++;
+
         errors.push({
           rowNumber: 0,
           message: `Data "${row.nama}" di desa ${row.desa}, kelompok ${row.kelompok} cocok dengan lebih dari satu data yang sudah terdaftar. Periksa data tersebut secara manual.`,
         });
+
         continue;
       }
 
       if (matches.length === 1 && matches[0].deleted_at) {
         reviewCount++;
+
         errors.push({
           rowNumber: 0,
           message: `Data "${row.nama}" pernah dihapus. Pulihkan melalui Riwayat Aktivitas sebelum melakukan import.`,
         });
+
         continue;
       }
 
@@ -782,6 +827,24 @@ export async function importMudamudi(
       };
     }
 
+    const invalidAsalPesertaRows = result.data.filter(
+      (row) =>
+        !isValidAsalPeserta(
+          String(row.asal_peserta ?? "Umum").trim() || "Umum",
+        ),
+    );
+
+    if (invalidAsalPesertaRows.length > 0) {
+      return {
+        error:
+          "Import dibatalkan karena terdapat asal peserta yang tidak valid. Gunakan nilai Umum atau Pondok pada kolom ASAL PESERTA.",
+        imported: 0,
+        updated: 0,
+        skipped: invalidAsalPesertaRows.length + result.errors.length,
+        warnings: result.warnings,
+      };
+    }
+
     const scopedRows: ImportRow[] = [];
     let unauthorizedCount = 0;
 
@@ -822,11 +885,14 @@ export async function importMudamudi(
     }
 
     const existingByIdentity = groupExistingByIdentity(existingResult.data);
+
     const rowsToInsert: ReturnType<typeof mapImportRow>[] = [];
+
     const rowsToUpdate: Array<{
       id: number;
       payload: Record<string, unknown>;
     }> = [];
+
     const seenImportKeys = new Set<string>();
 
     let ambiguousCount = 0;
@@ -934,6 +1000,7 @@ export async function importMudamudi(
 
     for (let index = 0; index < rowsToInsert.length; index += batchSize) {
       const batch = rowsToInsert.slice(index, index + batchSize);
+
       const { error } = await supabase.from("mudamudi").insert(batch);
 
       if (error) {

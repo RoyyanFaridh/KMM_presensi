@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { SortConfig } from "../../backend/kegiatan/types";
+import type { SortConfig } from "../../backend/kegiatan/types";
+
+import { SearchInput, Button, IconButton, CloseIcon } from "../common";
 
 type Props = {
   search: string;
@@ -14,6 +16,40 @@ type Props = {
   setSortConfig: (config: SortConfig) => void;
   onReset: () => void;
 };
+
+const STATUS_LABEL_MAP: Record<string, string> = {
+  akan_berlangsung: "Akan berlangsung",
+  sedang_berlangsung: "Sedang berlangsung",
+  selesai: "Selesai",
+};
+
+const SORT_OPTIONS = [
+  { value: "terbaru", label: "Terbaru" },
+  { value: "tanggal_terdekat", label: "Tanggal terdekat" },
+  { value: "nama_asc", label: "Nama A - Z" },
+  { value: "nama_desc", label: "Nama Z - A" },
+];
+
+const STATUS_OPTIONS = [
+  { value: "", label: "Semua" },
+  { value: "akan_berlangsung", label: "Akan berlangsung" },
+  { value: "sedang_berlangsung", label: "Sedang berlangsung" },
+  { value: "selesai", label: "Selesai" },
+];
+
+const FILTER_ICON = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M4 6h16M7 12h10m-7 6h4" />
+  </svg>
+);
 
 export default function SearchFilterBar({
   search,
@@ -27,330 +63,289 @@ export default function SearchFilterBar({
 }: Props) {
   const [showFilter, setShowFilter] = useState(false);
 
-  const activeFilterCount = [filterStatus].filter(Boolean).length;
+  const activeFilterCount = Number(Boolean(filterStatus));
 
-  const STATUS_LABEL_MAP: Record<string, string> = {
-    akan_berlangsung: "Akan berlangsung",
-    sedang_berlangsung: "Sedang berlangsung",
-    selesai: "Selesai",
-  };
+  const currentSort =
+    sortConfig?.key === "created_at" && sortConfig?.direction === "desc"
+      ? "terbaru"
+      : sortConfig?.key === "tanggal_mulai" && sortConfig?.direction === "asc"
+        ? "tanggal_terdekat"
+        : sortConfig?.key === "nama" && sortConfig?.direction === "asc"
+          ? "nama_asc"
+          : sortConfig?.key === "nama" && sortConfig?.direction === "desc"
+            ? "nama_desc"
+            : "terbaru";
+
+  const filterButtonActive = showFilter || hasActiveFilters;
+
+  function handleSortChange(value: string) {
+    const sortMap: Record<string, SortConfig> = {
+      terbaru: {
+        key: "created_at",
+        direction: "desc",
+      },
+      tanggal_terdekat: {
+        key: "tanggal_mulai",
+        direction: "asc",
+      },
+      nama_asc: {
+        key: "nama",
+        direction: "asc",
+      },
+      nama_desc: {
+        key: "nama",
+        direction: "desc",
+      },
+    };
+
+    const nextSort = sortMap[value];
+
+    if (nextSort) {
+      setSortConfig(nextSort);
+    }
+  }
+
+  function handleReset() {
+    onReset();
+  }
+
+  // Menutup panel dengan tombol Escape.
+  useEffect(() => {
+    if (!showFilter) return;
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setShowFilter(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showFilter]);
 
   return (
-    <div className="mb-4 space-y-2">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2.5">
-        <div className="relative">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9AA39D]"
+    <div className="mb-4 min-w-0 space-y-2">
+      {/* Search dan tombol filter */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
+        <SearchInput
+          inputSize="md"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          onClear={() => setSearch("")}
+          placeholder="Cari kegiatan..."
+          aria-label="Cari kegiatan"
+          className="h-10 rounded-xl pl-9 pr-9 text-ui-lg"
+        />
+
+        {/* Mobile: icon only */}
+        <div className="sm:hidden">
+          <IconButton
+            type="button"
+            label="Filter kegiatan"
+            variant={filterButtonActive ? "primary" : "neutral"}
+            size="lg"
+            bordered
+            onClick={() => setShowFilter((prev) => !prev)}
+            aria-expanded={showFilter}
+            aria-controls="kegiatan-filter-panel"
+            className={filterButtonActive ? "ring-2 ring-accent-green/20" : ""}
           >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-
-          <input
-            type="text"
-            placeholder="Cari kegiatan..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-10 w-full rounded-xl border border-[#E5EAE6] bg-white pl-9.5 pr-8 text-[12px] text-[#202824] outline-none transition placeholder:text-[#9AA39D] focus:border-[#287A50] focus:ring-2 focus:ring-[#65B98A]/20"
-          />
-
-          {search.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              aria-label="Hapus pencarian"
-              className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[#9AA39D] transition hover:bg-[#F0F4F1] hover:text-[#78827C]"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="h-3 w-3"
-              >
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
-          )}
+            {FILTER_ICON}
+          </IconButton>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowFilter((prev) => !prev)}
-          className={`
-            flex h-10 items-center justify-center gap-1.5
-            rounded-xl border px-3.5 text-[12px] font-medium
-            transition shadow-xs
-            ${
-              showFilter || hasActiveFilters
-                ? "border-[#65B98A] bg-[#E6F2EA] text-[#287A50] ring-2 ring-[#65B98A]/20"
-                : "border-[#E5EAE6] bg-white text-[#78827C] hover:bg-[#F5F7F5] hover:border-[#D5E0D6]"
+        {/* Desktop: icon + label + jumlah filter */}
+        <div className="hidden sm:block">
+          <Button
+            type="button"
+            variant={filterButtonActive ? "secondary" : "outline"}
+            size="lg"
+            onClick={() => setShowFilter((prev) => !prev)}
+            aria-expanded={showFilter}
+            aria-controls="kegiatan-filter-panel"
+            leftIcon={
+              <span className="flex h-4 w-4 items-center justify-center">
+                {FILTER_ICON}
+              </span>
             }
-          `}
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="h-3.5 w-3.5"
+            className={[
+              "h-10 gap-1.5 rounded-xl px-3.5 text-ui-lg font-semibold",
+              filterButtonActive ? "ring-2 ring-accent-green/20" : "",
+            ].join(" ")}
           >
-            <path d="M4 6h16" />
-            <path d="M7 12h10" />
-            <path d="M10 18h4" />
-          </svg>
-          Filter
-          {activeFilterCount > 0 && (
-            <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#287A50] px-1 text-[10px] font-semibold text-white">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
+            <span>Filter</span>
+
+            {activeFilterCount > 0 && (
+              <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary-green px-1 text-ui-base font-bold text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </Button>
+        </div>
       </div>
 
-      {/* Active filter badges / chips */}
+      {/* Filter aktif */}
       {(activeFilterCount > 0 || search.trim().length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="text-[11px] font-medium text-[#9AA39D] mr-1">
+          <span className="mr-1 text-ui-lg font-medium text-secondary-text">
             Filter aktif:
           </span>
 
           {search.trim().length > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[#65B98A]/30 bg-[#E6F2EA] px-2 py-0.5 text-[11px] text-[#206440]">
-              <span>Cari: &ldquo;{search}&rdquo;</span>
-              <button
+            <span className="inline-flex max-w-full items-center gap-1 rounded-lg border border-border-green bg-light-green px-2 py-0.5 text-ui-lg font-medium text-hover-green">
+              <span className="max-w-48 truncate">
+                Cari: &ldquo;{search}&rdquo;
+              </span>
+
+              <IconButton
                 type="button"
+                label="Hapus filter pencarian"
+                variant="ghost"
+                size="sm"
                 onClick={() => setSearch("")}
-                className="hover:text-[#287A50] font-bold ml-0.5"
-                title="Hapus filter cari"
+                className="h-4! w-4! rounded! p-0!"
               >
-                ×
-              </button>
+                <CloseIcon />
+              </IconButton>
             </span>
           )}
 
           {filterStatus && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[#65B98A]/30 bg-[#E6F2EA] px-2 py-0.5 text-[11px] text-[#206440]">
-              <span>Status: {STATUS_LABEL_MAP[filterStatus] ?? filterStatus}</span>
-              <button
+            <span className="inline-flex items-center gap-1 rounded-lg border border-border-green bg-light-green px-2 py-0.5 text-ui-lg font-medium text-hover-green">
+              Status: {STATUS_LABEL_MAP[filterStatus] ?? filterStatus}
+              <IconButton
                 type="button"
+                label="Hapus filter status"
+                variant="ghost"
+                size="sm"
                 onClick={() => setFilterStatus("")}
-                className="hover:text-[#287A50] font-bold ml-0.5"
-                title="Hapus filter status"
+                className="h-4! w-4! rounded! p-0!"
               >
-                ×
-              </button>
+                <CloseIcon />
+              </IconButton>
             </span>
           )}
 
-          <button
+          <Button
             type="button"
-            onClick={onReset}
-            className="text-[11px] font-medium text-red-600 hover:text-red-700 ml-1 transition"
+            variant="danger-outline"
+            size="sm"
+            onClick={handleReset}
+            className="ml-1 h-7 rounded-lg px-2.5"
           >
             Reset Semua
-          </button>
+          </Button>
         </div>
       )}
 
+      {/* Panel filter */}
       {showFilter && (
-        <div className="mt-2.5 rounded-xl border border-[#E5EAE6] bg-white p-4 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
+        <div
+          id="kegiatan-filter-panel"
+          className="mt-2.5 flex max-h-[48vh] flex-col overflow-hidden rounded-2xl border border-border-green bg-card-bg shadow-lg shadow-black/5"
+        >
+          {/* Header */}
+          <div className="flex shrink-0 items-center justify-between border-b border-border-green px-4 py-2.5">
             <div>
-              <h3 className="text-[12px] font-semibold text-[#202824]">
+              <h3 className="text-ui-lg font-bold text-primary-text">
                 Filter Kegiatan
               </h3>
-
-              <p className="mt-0.5 text-[10px] text-[#9AA39D]">
+              <p className="mt-0.5 text-ui-base text-secondary-text">
                 Pilih kriteria untuk menyaring data kegiatan
               </p>
             </div>
 
-            <button
+            <IconButton
               type="button"
+              label="Tutup filter"
+              variant="neutral"
+              size="sm"
               onClick={() => setShowFilter(false)}
-              aria-label="Tutup filter"
-              className="flex h-6 w-6 items-center justify-center rounded-md text-[#9AA39D] transition hover:bg-[#F0F4F1] hover:text-[#78827C]"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="h-4 w-4"
-              >
-                <path d="M6 6l12 12" />
-                <path d="M18 6L6 18" />
-              </svg>
-            </button>
+              <CloseIcon />
+            </IconButton>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 md:gap-6">
-            <div>
-              <p className="mb-2 text-[10px] font-medium text-[#78827C]">
-                Urutkan
-              </p>
+          {/* Filter options */}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2 lg:gap-x-8">
+              {/* Sorting */}
+              <section className="min-w-0">
+                <p className="mb-1.5 text-ui-lg font-semibold text-primary-text">
+                  Urutkan
+                </p>
 
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[#78827C]">
-                  <input
-                    type="radio"
-                    name="sort"
-                    checked={
-                      sortConfig?.key === "created_at" &&
-                      sortConfig?.direction === "desc"
-                    }
-                    onChange={() =>
-                      setSortConfig({
-                        key: "created_at",
-                        direction: "desc",
-                      })
-                    }
-                    className="h-3.5 w-3.5 accent-[#287A50]"
-                  />
-                  Terbaru
-                </label>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                  {SORT_OPTIONS.map((option) => (
+                    <label
+                      key={option.value}
+                      className="flex cursor-pointer items-center gap-1.5 text-ui-lg text-secondary-text"
+                    >
+                      <input
+                        type="radio"
+                        name="kegiatan-sort"
+                        value={option.value}
+                        checked={currentSort === option.value}
+                        onChange={() => handleSortChange(option.value)}
+                        className="h-3.5 w-3.5 shrink-0 accent-primary-green"
+                      />
+                      {option.label}
+                    </label>
+                  ))}
+                </div>
+              </section>
 
-                <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[#78827C]">
-                  <input
-                    type="radio"
-                    name="sort"
-                    checked={
-                      sortConfig?.key === "tanggal_mulai" &&
-                      sortConfig?.direction === "asc"
-                    }
-                    onChange={() =>
-                      setSortConfig({
-                        key: "tanggal_mulai",
-                        direction: "asc",
-                      })
-                    }
-                    className="h-3.5 w-3.5 accent-[#287A50]"
-                  />
-                  Tanggal terdekat
-                </label>
+              {/* Status */}
+              <section className="min-w-0 border-t border-border-green pt-3 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                <p className="mb-1.5 text-ui-lg font-semibold text-primary-text">
+                  Status
+                </p>
 
-                <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[#78827C]">
-                  <input
-                    type="radio"
-                    name="sort"
-                    checked={
-                      sortConfig?.key === "nama" &&
-                      sortConfig?.direction === "asc"
-                    }
-                    onChange={() =>
-                      setSortConfig({
-                        key: "nama",
-                        direction: "asc",
-                      })
-                    }
-                    className="h-3.5 w-3.5 accent-[#287A50]"
-                  />
-                  Nama A - Z
-                </label>
-
-                <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[#78827C]">
-                  <input
-                    type="radio"
-                    name="sort"
-                    checked={
-                      sortConfig?.key === "nama" &&
-                      sortConfig?.direction === "desc"
-                    }
-                    onChange={() =>
-                      setSortConfig({
-                        key: "nama",
-                        direction: "desc",
-                      })
-                    }
-                    className="h-3.5 w-3.5 accent-[#287A50]"
-                  />
-                  Nama Z - A
-                </label>
-              </div>
-            </div>
-
-            <div className="border-t border-[#E5EAE6] pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
-              <p className="mb-2 text-[10px] font-medium text-[#78827C]">
-                Status
-              </p>
-
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[#78827C]">
-                  <input
-                    type="radio"
-                    name="status"
-                    value=""
-                    checked={filterStatus === ""}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="h-3.5 w-3.5 accent-[#287A50]"
-                  />
-                  Semua
-                </label>
-
-                <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[#78827C]">
-                  <input
-                    type="radio"
-                    name="status"
-                    value="akan_berlangsung"
-                    checked={filterStatus === "akan_berlangsung"}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="h-3.5 w-3.5 accent-[#287A50]"
-                  />
-                  Akan berlangsung
-                </label>
-
-                <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[#78827C]">
-                  <input
-                    type="radio"
-                    name="status"
-                    value="sedang_berlangsung"
-                    checked={filterStatus === "sedang_berlangsung"}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="h-3.5 w-3.5 accent-[#287A50]"
-                  />
-                  Sedang berlangsung
-                </label>
-
-                <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[#78827C]">
-                  <input
-                    type="radio"
-                    name="status"
-                    value="selesai"
-                    checked={filterStatus === "selesai"}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="h-3.5 w-3.5 accent-[#287A50]"
-                  />
-                  Selesai
-                </label>
-              </div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                  {STATUS_OPTIONS.map((option) => (
+                    <label
+                      key={option.value || "semua"}
+                      className="flex cursor-pointer items-center gap-1.5 text-ui-lg text-secondary-text"
+                    >
+                      <input
+                        type="radio"
+                        name="kegiatan-status"
+                        value={option.value}
+                        checked={filterStatus === option.value}
+                        onChange={() => setFilterStatus(option.value)}
+                        className="h-3.5 w-3.5 shrink-0 accent-primary-green"
+                      />
+                      {option.label}
+                    </label>
+                  ))}
+                </div>
+              </section>
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-[#E5EAE6] pt-3">
-            <button
+          {/* Footer */}
+          <div className="flex shrink-0 items-center justify-between border-t border-border-green bg-card-bg px-4 py-2.5">
+            <Button
               type="button"
-              onClick={onReset}
-              className="text-[11px] text-[#78827C] underline underline-offset-2 transition hover:text-[#202824]"
+              variant="ghost"
+              size="md"
+              onClick={handleReset}
+              className="px-2 text-secondary-text underline underline-offset-2"
             >
               Reset filter
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => setShowFilter(false)}
-              className="rounded-xl bg-[#287A50] px-3.5 py-2 text-[11px] font-medium text-white transition hover:bg-[#206440]"
             >
               Selesai
-            </button>
+            </Button>
           </div>
         </div>
       )}

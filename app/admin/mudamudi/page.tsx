@@ -23,5 +23,9 @@ export default async function Page() {
     throw new Error(error.message);
   }
 
-  return <MudamudiPage initialData={initialData ?? []} adminDesa={adminDesa} />;
+  return (
+    <div className="sikema-ui-match">
+      <MudamudiPage initialData={initialData ?? []} adminDesa={adminDesa} />
+    </div>
+  );
 }

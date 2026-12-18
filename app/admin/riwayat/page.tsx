@@ -10,8 +10,8 @@ export default async function Page() {
 
     if (result.error) {
         return (
-            <main className="min-h-screen p-6">
-                <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-[11px] text-red-700">
+            <main className="sikema-ui-match min-h-screen p-6">
+                <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-ui-lg text-red-700">
                     {result.error}
                 </div>
             </main>
@@ -19,9 +19,11 @@ export default async function Page() {
     }
 
     return (
+        <div className="sikema-ui-match">
         <HistoryPage
             initialData={result.data}
             initialTotal={result.total}
         />
+        </div>
     );
 }

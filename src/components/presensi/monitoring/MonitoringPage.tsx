@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo, useRef, useState } from "react";
@@ -24,19 +23,21 @@ import MonitoringDetailModal from "./MonitoringDetailModal";
 import MonitoringEditModal from "./MonitoringEditModal";
 import BeritaAcaraModal from "./BeritaAcaraModal";
 
+import { PageContainer, PageHeader, Button, DownloadIcon } from "../../common";
+
 type Props = {
   kegiatan: Kegiatan[];
 };
 
 type MonitoringResult =
   | {
-    data: MonitoringPresensi | null;
-    error: string;
-  }
+      data: MonitoringPresensi | null;
+      error: string;
+    }
   | {
-    data: MonitoringPresensi;
-    error?: never;
-  };
+      data: MonitoringPresensi;
+      error?: never;
+    };
 
 const STATUS_OPTIONS = [
   "Hadir",
@@ -89,7 +90,11 @@ function calculateTotals(peserta: MonitoringPeserta[]) {
   };
 
   for (const item of peserta) {
-    switch (String(item.status ?? "").trim().toLowerCase()) {
+    switch (
+      String(item.status ?? "")
+        .trim()
+        .toLowerCase()
+    ) {
       case "hadir":
         totals.totalHadir++;
         break;
@@ -220,8 +225,8 @@ export default function MonitoringPage({ kegiatan }: Props) {
     const pesertaSesuaiDesa =
       nextDesa.length > 0
         ? data.peserta.filter(
-          (peserta) => peserta.desa && nextDesa.includes(peserta.desa),
-        )
+            (peserta) => peserta.desa && nextDesa.includes(peserta.desa),
+          )
         : data.peserta;
 
     const kelompokTersedia = new Set(
@@ -287,13 +292,13 @@ export default function MonitoringPage({ kegiatan }: Props) {
         const peserta = current.peserta.map((item) =>
           item.mudamudi_id === updated.mudamudiId
             ? {
-              ...item,
-              presensi_id: updated.presensiId,
-              status: updated.status,
-              waktu_checkin: updated.waktuCheckin,
-              metode: updated.metode,
-              keterangan: updated.keterangan,
-            }
+                ...item,
+                presensi_id: updated.presensiId,
+                status: updated.status,
+                waktu_checkin: updated.waktuCheckin,
+                metode: updated.metode,
+                keterangan: updated.keterangan,
+              }
             : item,
         );
 
@@ -327,8 +332,8 @@ export default function MonitoringPage({ kegiatan }: Props) {
     const pesertaSesuaiDesa =
       selectedDesa.length > 0
         ? data.peserta.filter(
-          (peserta) => peserta.desa && selectedDesa.includes(peserta.desa),
-        )
+            (peserta) => peserta.desa && selectedDesa.includes(peserta.desa),
+          )
         : data.peserta;
 
     return getUniqueSortedValues(
@@ -374,8 +379,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
 
       const cocokJenjang =
         selectedJenjang.length === 0 ||
-        (peserta.jenjang != null &&
-          selectedJenjang.includes(peserta.jenjang));
+        (peserta.jenjang != null && selectedJenjang.includes(peserta.jenjang));
 
       const cocokStatus =
         selectedStatus.length === 0 ||
@@ -408,53 +412,28 @@ export default function MonitoringPage({ kegiatan }: Props) {
     Boolean(data) && !loading && !error && Boolean(selectedKegiatan);
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
-      <div className="mb-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#287A50]">
-              Presensi
-            </p>
-
-            <h1 className="mt-1 text-xl font-bold tracking-tight text-[#202824]">
-              Monitoring Presensi
-            </h1>
-
-            <p className="mt-1 max-w-xs text-[10px] leading-4 text-[#78827C] sm:max-w-none sm:text-xs">
-              Pantau dan kelola kehadiran peserta berdasarkan kegiatan.
-            </p>
-          </div>
-
-          {canDownloadBeritaAcara && (
-            <button
+    <PageContainer className="sikema-ui-match gap-4 py-5">
+      <PageHeader
+        eyebrow="Presensi"
+        title="Monitoring Presensi"
+        description="Pantau dan kelola kehadiran peserta berdasarkan kegiatan."
+        actions={
+          canDownloadBeritaAcara ? (
+            <Button
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => setShowBeritaAcara(true)}
               aria-label="Unduh Berita Acara"
               title="Unduh Berita Acara (.docx)"
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#287A50] px-3 py-2.5 text-white shadow-xs transition hover:bg-[#206440] focus:outline-none focus:ring-2 focus:ring-[#65B98A]/30 sm:px-4"
+              leftIcon={<DownloadIcon className="h-4 w-4" />}
+              className="shrink-0"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                className="h-4 w-4"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"
-                />
-              </svg>
-
-              <span className="whitespace-nowrap text-[11px] font-semibold sm:text-xs">
-                Berita Acara
-              </span>
-            </button>
-          )}
-        </div>
-      </div>
+              Berita Acara
+            </Button>
+          ) : undefined
+        }
+      />
 
       <MonitoringKegiatanSelector
         kegiatan={kegiatan}
@@ -463,9 +442,9 @@ export default function MonitoringPage({ kegiatan }: Props) {
       />
 
       {loading && !data && (
-        <div className="rounded-2xl border border-[#E5EAE6] bg-white p-6 text-center shadow-xs">
-          <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-[#E5EAE6] border-t-[#287A50]" />
-          <p className="mt-3 text-xs text-[#78827C]">
+        <div className="rounded-2xl border border-border-green bg-white p-6 text-center shadow-xs">
+          <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
+          <p className="mt-3 text-ui-lg text-secondary-text">
             Memuat data monitoring...
           </p>
         </div>
@@ -473,37 +452,39 @@ export default function MonitoringPage({ kegiatan }: Props) {
 
       {!loading && error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
-          <p className="text-xs font-medium text-red-700">{error}</p>
+          <p className="text-ui-lg font-medium text-red-700">{error}</p>
 
           {selectedKegiatanId !== null && (
-            <button
+            <Button
               type="button"
+              variant="danger"
+              size="sm"
               onClick={() => void loadMonitoring(selectedKegiatanId)}
-              className="mt-2 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-red-700"
+              className="mt-2"
             >
               Coba Lagi
-            </button>
+            </Button>
           )}
         </div>
       )}
 
       {!loading && !error && !data && kegiatan.length > 0 && (
-        <div className="rounded-2xl border border-dashed border-[#E5EAE6] bg-white px-4 py-8 text-center shadow-xs">
-          <p className="text-xs font-medium text-[#202824]">
+        <div className="rounded-2xl border border-dashed border-border-green bg-white px-4 py-8 text-center shadow-xs">
+          <p className="text-ui-lg font-medium text-primary-text">
             Pilih kegiatan untuk melihat monitoring.
           </p>
-          <p className="mt-1 text-[11px] text-[#78827C]">
+          <p className="mt-1 text-ui-lg text-secondary-text">
             Data presensi akan ditampilkan setelah kegiatan dipilih.
           </p>
         </div>
       )}
 
       {!loading && !error && kegiatan.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-[#E5EAE6] bg-white px-4 py-8 text-center shadow-xs">
-          <p className="text-xs font-medium text-[#202824]">
+        <div className="rounded-2xl border border-dashed border-border-green bg-white px-4 py-8 text-center shadow-xs">
+          <p className="text-ui-lg font-medium text-primary-text">
             Belum ada kegiatan yang tersedia.
           </p>
-          <p className="mt-1 text-[11px] text-[#78827C]">
+          <p className="mt-1 text-ui-lg text-secondary-text">
             Tambahkan kegiatan terlebih dahulu untuk melakukan monitoring
             presensi.
           </p>
@@ -526,19 +507,19 @@ export default function MonitoringPage({ kegiatan }: Props) {
 
           {data.totalAlpa > 0 && (
             <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
-              <p className="text-xs font-medium text-red-800">
+              <p className="text-ui-lg font-medium text-red-800">
                 Terdapat {data.totalAlpa} peserta dengan status Alpa.
               </p>
-              <p className="mt-0.5 text-[11px] text-red-700">
-                Status Alpa dapat diberikan secara manual oleh admin atau
-                secara otomatis oleh sistem setelah kegiatan berakhir apabila
-                peserta belum melakukan presensi.
+              <p className="mt-0.5 text-ui-lg text-red-700">
+                Status Alpa dapat diberikan secara manual oleh admin atau secara
+                otomatis oleh sistem setelah kegiatan berakhir apabila peserta
+                belum melakukan presensi.
               </p>
             </div>
           )}
 
-          <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-[#E5EAE6] bg-white shadow-xs">
-            <div className="flex min-w-0 items-center gap-3 border-b border-[#E5EAE6] p-3 sm:p-4">
+          <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-border-green bg-white shadow-xs">
+            <div className="flex min-w-0 items-center gap-3 border-b border-border-green p-3 sm:p-4">
               <div className="min-w-0 flex-1">
                 <MonitoringFilters
                   search={search}
@@ -571,20 +552,22 @@ export default function MonitoringPage({ kegiatan }: Props) {
               />
             ) : (
               <div className="px-4 py-10 text-center">
-                <p className="text-sm font-medium text-[#202824]">
+                <p className="text-ui-lg font-medium text-primary-text">
                   Peserta tidak ditemukan
                 </p>
-                <p className="mt-1 text-xs text-[#78827C]">
+                <p className="mt-1 text-ui-lg text-secondary-text">
                   Tidak ada peserta yang sesuai dengan pencarian atau filter
                   yang dipilih.
                 </p>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={resetFilters}
-                  className="mt-3 rounded-xl border border-[#E5EAE6] px-3 py-2 text-xs font-medium text-[#202824] transition hover:bg-[#F0F4F1]"
+                  className="mt-3"
                 >
                   Reset Pencarian dan Filter
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -611,6 +594,6 @@ export default function MonitoringPage({ kegiatan }: Props) {
           onClose={() => setShowBeritaAcara(false)}
         />
       )}
-    </div>
+    </PageContainer>
   );
 }

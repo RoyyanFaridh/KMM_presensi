@@ -1,13 +1,9 @@
-
 "use server";
 
 import { createAdminClient } from "../supabase/admin";
 import { requireAdmin } from "../auth/admin";
 import { isKegiatanAktif, buildDateTime } from "./helpers";
-import {
-  getTargetMismatchReasons,
-  type TargetFailureReason,
-} from "./target";
+import { getTargetMismatchReasons, type TargetFailureReason } from "./target";
 import type { PresensiStatus, PresensiMetode } from "./types";
 
 const HADIR_TOLERANCE_MINUTES = 40;
@@ -22,6 +18,8 @@ const MUDA_MUDI_QR_PREFIXES = [
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+type AsalPeserta = "Umum" | "Pondok";
+
 type Kegiatan = {
   id: number;
   nama: string;
@@ -32,6 +30,7 @@ type Kegiatan = {
   lokasi: string;
   desa: string[] | null;
   kelompok: string[] | null;
+  asal_peserta: AsalPeserta[] | null;
   kelas: string[] | null;
   jenjang: string[] | null;
   jenis_kelamin: string | null;
@@ -42,6 +41,7 @@ type Mudamudi = {
   nama: string;
   desa: string;
   kelompok: string;
+  asal_peserta: AsalPeserta;
   kelas: string;
   jenjang: string | null;
   jenis_kelamin: string | null;
@@ -55,32 +55,32 @@ type ParsedQR = {
 
 export type ScanMudamudiQRResult =
   | {
-    success: true;
-    type: "success";
-    message: string;
-    presensiId: number;
-    waktuCheckin: string;
-    status: PresensiStatus;
-    metode: PresensiMetode;
-    kegiatan: Kegiatan;
-    mudamudi: Mudamudi;
-  }
+      success: true;
+      type: "success";
+      message: string;
+      presensiId: number;
+      waktuCheckin: string;
+      status: PresensiStatus;
+      metode: PresensiMetode;
+      kegiatan: Kegiatan;
+      mudamudi: Mudamudi;
+    }
   | {
-    success: false;
-    type:
-    | "invalid_qr"
-    | "mudamudi_not_found"
-    | "kegiatan_not_found"
-    | "kegiatan_inactive"
-    | "not_target"
-    | "already_present"
-    | "not_authorized"
-    | "database_error";
-    message: string;
-    failureReasons?: TargetFailureReason[];
-    mudamudi?: Mudamudi;
-    kegiatan?: Kegiatan;
-  };
+      success: false;
+      type:
+        | "invalid_qr"
+        | "mudamudi_not_found"
+        | "kegiatan_not_found"
+        | "kegiatan_inactive"
+        | "not_target"
+        | "already_present"
+        | "not_authorized"
+        | "database_error";
+      message: string;
+      failureReasons?: TargetFailureReason[];
+      mudamudi?: Mudamudi;
+      kegiatan?: Kegiatan;
+    };
 
 function parseMudamudiQR(qrText: string): ParsedQR | null {
   const normalizedText = qrText.trim();
@@ -127,9 +127,7 @@ function determinePresensiStatus(
     waktuMulai.getTime() + HADIR_TOLERANCE_MINUTES * 60 * 1000,
   );
 
-  return waktuCheckin.getTime() <= batasHadir.getTime()
-    ? "hadir"
-    : "terlambat";
+  return waktuCheckin.getTime() <= batasHadir.getTime() ? "hadir" : "terlambat";
 }
 
 function canAccessKegiatan(
@@ -183,6 +181,7 @@ async function getKegiatanByIdInternal(
         lokasi,
         desa,
         kelompok,
+        asal_peserta,
         kelas,
         jenjang,
         jenis_kelamin
@@ -285,6 +284,7 @@ export async function scanMudamudiQR(
           lokasi,
           desa,
           kelompok,
+          asal_peserta,
           kelas,
           jenjang,
           jenis_kelamin
@@ -301,6 +301,7 @@ export async function scanMudamudiQR(
           nama,
           desa,
           kelompok,
+          asal_peserta,
           kelas,
           jenjang,
           jenis_kelamin,
@@ -389,6 +390,8 @@ export async function scanMudamudiQR(
     };
   }
 
+  // Pemeriksaan sasaran mencakup desa, kelompok, asal peserta,
+  // kelas, jenjang, dan jenis kelamin.
   const failureReasons = getTargetMismatchReasons(kegiatan, mudamudi);
 
   if (failureReasons.length > 0) {

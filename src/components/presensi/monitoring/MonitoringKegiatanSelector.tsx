@@ -23,17 +23,17 @@ type KegiatanInfoProps = {
 function KegiatanInfo({ item, compact = false }: KegiatanInfoProps) {
   return (
     <div className="min-w-0">
-      <p className="truncate text-xs font-semibold leading-5 text-[#202824]">
+      <p className="truncate text-ui-lg font-semibold leading-5 text-[#202824]">
         {item.nama}
       </p>
 
-      <div className="mt-2 grid grid-cols-3 gap-2">
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="min-w-0">
-          <p className="text-[9px] font-medium uppercase tracking-wide text-[#78827C]">
+          <p className="text-ui-sm font-medium uppercase tracking-wide text-[#78827C]">
             Tanggal
           </p>
           <p
-            className={`mt-0.5 text-[10px] leading-4 text-[#202824] ${
+            className={`mt-0.5 text-ui-base leading-4 text-[#202824] ${
               compact ? "whitespace-normal" : "whitespace-nowrap"
             }`}
           >
@@ -45,20 +45,29 @@ function KegiatanInfo({ item, compact = false }: KegiatanInfoProps) {
         </div>
 
         <div className="min-w-0">
-          <p className="text-[9px] font-medium uppercase tracking-wide text-[#78827C]">
+          <p className="text-ui-sm font-medium uppercase tracking-wide text-[#78827C]">
             Waktu
           </p>
-          <p className="mt-0.5 whitespace-nowrap text-[10px] leading-4 text-[#202824]">
+          <p className="mt-0.5 whitespace-nowrap text-ui-base leading-4 text-[#202824]">
             {formatJam(item.jam_mulai)} - {formatJam(item.jam_selesai)}
           </p>
         </div>
 
         <div className="min-w-0">
-          <p className="text-[9px] font-medium uppercase tracking-wide text-[#78827C]">
+          <p className="text-ui-sm font-medium uppercase tracking-wide text-[#78827C]">
+            Asal Peserta
+          </p>
+          <p className="mt-0.5 truncate text-ui-base leading-4 text-[#202824]">
+            {item.asal_peserta?.length ? item.asal_peserta.join(", ") : "Umum"}
+          </p>
+        </div>
+
+        <div className="min-w-0">
+          <p className="text-ui-sm font-medium uppercase tracking-wide text-[#78827C]">
             Lokasi
           </p>
           <p
-            className="mt-0.5 truncate text-[10px] leading-4 text-[#202824]"
+            className="mt-0.5 truncate text-ui-base leading-4 text-[#202824]"
             title={item.lokasi}
           >
             {item.lokasi}
@@ -122,16 +131,16 @@ export default function MonitoringKegiatanSelector({
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xs font-semibold text-[#202824] sm:text-sm">
+          <h2 className="text-ui-lg font-semibold text-[#202824] sm:text-ui-lg">
             Pilih Kegiatan
           </h2>
-          <p className="mt-0.5 text-[10px] leading-4 text-[#78827C] sm:text-[11px]">
+          <p className="mt-0.5 text-ui-base leading-4 text-[#78827C] sm:text-ui-lg">
             Pilih kegiatan untuk memantau presensi.
           </p>
         </div>
 
         {kegiatan.length > 0 && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAE6] bg-[#F5F7F5] px-2.5 py-1 text-[9px] font-medium text-[#78827C]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAE6] bg-[#F5F7F5] px-2.5 py-1 text-ui-sm font-medium text-[#78827C]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#287A50]" />
             {kegiatan.length} kegiatan
           </span>
@@ -140,16 +149,16 @@ export default function MonitoringKegiatanSelector({
 
       {kegiatan.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#E5EAE6] bg-[#F5F7F5] px-3 py-4 text-center">
-          <p className="text-xs font-medium text-[#202824]">
+          <p className="text-ui-lg font-medium text-[#202824]">
             Belum ada kegiatan
           </p>
-          <p className="mt-1 text-[10px] leading-4 text-[#78827C]">
+          <p className="mt-1 text-ui-base leading-4 text-[#78827C]">
             Tambahkan kegiatan terlebih dahulu melalui menu Kegiatan.
           </p>
         </div>
       ) : (
         <div ref={dropdownRef} className="relative">
-          <label className="mb-1.5 block text-[10px] font-medium text-[#78827C] sm:text-[11px]">
+          <label className="mb-1.5 block text-ui-base font-medium text-[#78827C] sm:text-ui-lg">
             Kegiatan
           </label>
 
@@ -169,7 +178,7 @@ export default function MonitoringKegiatanSelector({
                 <KegiatanInfo item={selectedKegiatan} compact />
               </div>
             ) : (
-              <span className="py-1 text-xs text-[#9AA39D]">
+              <span className="py-1 text-ui-lg text-[#9AA39D]">
                 Pilih kegiatan
               </span>
             )}
@@ -214,7 +223,7 @@ export default function MonitoringKegiatanSelector({
                       placeholder="Cari kegiatan..."
                       value={searchKegiatan}
                       onChange={(e) => setSearchKegiatan(e.target.value)}
-                      className="h-8 w-full rounded-xl border border-[#E5EAE6] bg-[#F5F7F5] pl-8 pr-2 text-[11px] text-[#202824] outline-none transition focus:border-[#287A50] focus:bg-white focus:ring-1 focus:ring-[#65B98A]/20"
+                      className="h-8 w-full rounded-xl border border-[#E5EAE6] bg-[#F5F7F5] pl-8 pr-2 text-ui-lg text-[#202824] outline-none transition focus:border-[#287A50] focus:bg-white focus:ring-1 focus:ring-[#65B98A]/20"
                     />
                   </div>
                 </div>
@@ -222,7 +231,7 @@ export default function MonitoringKegiatanSelector({
 
               <div className="max-h-80 overflow-y-auto overscroll-contain p-1.5">
                 {filteredKegiatan.length === 0 ? (
-                  <p className="px-3 py-4 text-center text-xs text-[#78827C]">
+                  <p className="px-3 py-4 text-center text-ui-lg text-[#78827C]">
                     Tidak ada kegiatan yang cocok
                   </p>
                 ) : (

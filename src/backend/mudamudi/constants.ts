@@ -1,3 +1,7 @@
+export const ASAL_PESERTA_OPTIONS = ["Umum", "Pondok"] as const;
+
+export type AsalPesertaOption = (typeof ASAL_PESERTA_OPTIONS)[number];
+
 export const JENJANG_BY_KELAS = {
   PAUD: ["Belum Sekolah", "PAUD"],
   TK: ["TK"],
@@ -6,7 +10,7 @@ export const JENJANG_BY_KELAS = {
   "Pra Remaja": ["SMP-1", "SMP-2", "SMP-3"],
   Remaja: ["SMA-1", "SMA-2", "SMA-3"],
   "Usia Nikah": ["Kuliah", "Kerja"],
-  "MT": ["MT"],
+  MT: ["MT"],
 } as const;
 
 export type KelasOption = keyof typeof JENJANG_BY_KELAS;
@@ -62,11 +66,34 @@ export const DESA_OPTIONS = [
 
 export const KELOMPOK_BY_DESA = {
   Kranggan: ["Kleyodan", "Kranggan 1", "Kranggan 2", "Ngentak", "Tegesan"],
-  Kretek: ["Geger", "Kretek", "Parangtritis", "Plumutan", "Pundong", "Tamberan"],
-  Pandak: ["Carikan", "Pandak 1", "Pandak 2", "Pandak 3", "Pandak 4", "Payungan"],
+  Kretek: [
+    "Geger",
+    "Kretek",
+    "Parangtritis",
+    "Plumutan",
+    "Pundong",
+    "Tamberan",
+  ],
+  Pandak: [
+    "Carikan",
+    "Pandak 1",
+    "Pandak 2",
+    "Pandak 3",
+    "Pandak 4",
+    "Payungan",
+  ],
   Piring: ["Baran", "Dagan", "Peciro", "Piring", "Selo"],
-  Srandakan: ["Bibis", "Bunder", "Kalisat", "Kuthan", "Sawahan", "Tunjungan", "Siliran"],
+  Srandakan: [
+    "Bibis",
+    "Bunder",
+    "Kalisat",
+    "Kuthan",
+    "Sawahan",
+    "Tunjungan",
+    "Siliran",
+  ],
 } as const;
 
 export const KELOMPOK_OPTIONS = Object.values(KELOMPOK_BY_DESA).flat();
+
 export const JENIS_KELAMIN_OPTIONS = ["Laki-laki", "Perempuan"] as const;

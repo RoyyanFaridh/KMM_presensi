@@ -1,3 +1,5 @@
+export type AsalPeserta = "Umum" | "Pondok";
+
 export type PresensiStatus = "hadir" | "terlambat" | "izin" | "sakit" | "alpa";
 
 export type PresensiMetode = "qr" | "manual";
@@ -49,6 +51,7 @@ export type SubmitPresensiResult = {
     kelas: string;
     desa: string;
     kelompok: string;
+    asalPeserta: AsalPeserta;
     jenisKelamin: string | null;
   };
 };
@@ -57,6 +60,7 @@ export type MonitoringPeserta = {
   presensi_id: number | null;
   mudamudi_id: number;
   nama: string;
+  asal_peserta: AsalPeserta;
   desa: string;
   kelompok: string;
   kelas: string;
@@ -77,7 +81,12 @@ export type MonitoringPresensi = {
     jam_mulai: string;
     jam_selesai: string;
     lokasi: string;
+    asal_peserta: AsalPeserta[] | null;
+    desa: string[] | null;
+    kelompok: string[] | null;
+    kelas: string[] | null;
     jenjang: string[] | null;
+    jenis_kelamin: string | null;
   };
   totalPeserta: number;
   totalHadir: number;
@@ -97,6 +106,7 @@ export type UpdatePresensiStatusInput = {
 export type RekapitulasiMudaMudi = {
   id: number;
   nama: string;
+  asal_peserta: AsalPeserta;
   desa: string;
   kelompok: string;
   kelas: string;
@@ -114,6 +124,7 @@ export type RekapitulasiKegiatan = {
   jam_mulai: string;
   jam_selesai: string;
   lokasi: string;
+  asal_peserta: AsalPeserta[] | null;
   desa: string[] | null;
   kelompok: string[] | null;
   kelas: string[] | null;
@@ -138,26 +149,26 @@ export type RekapitulasiPresensi = {
 
 export type DeviceCheckResult =
   | {
-    status: "known";
-    mudamudi: {
-      id: number;
-      nama: string;
-    };
-  }
+      status: "known";
+      mudamudi: {
+        id: number;
+        nama: string;
+      };
+    }
   | {
-    status: "unknown";
-  };
+      status: "unknown";
+    };
 
 export type IdentityVerificationResult =
   | {
-    success: true;
-    mudamudi: {
-      id: number;
-      nama: string;
-    };
-    deviceToken: string;
-  }
+      success: true;
+      mudamudi: {
+        id: number;
+        nama: string;
+      };
+      deviceToken: string;
+    }
   | {
-    success: false;
-    error: string;
-  };
+      success: false;
+      error: string;
+    };

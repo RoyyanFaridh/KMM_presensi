@@ -37,9 +37,9 @@ type Props = {
 };
 
 const CONTROL_CLASS =
-  "h-8 w-full min-w-0 rounded-md border border-gray-200 bg-white px-2 text-[11px] text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-teal-500 focus:ring-1 focus:ring-teal-100";
+  "h-8 w-full min-w-0 rounded-md border border-gray-200 bg-white px-2 text-ui-lg text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-teal-500 focus:ring-1 focus:ring-teal-100";
 
-const LABEL_CLASS = "mb-1 block text-[10px] font-medium text-gray-500";
+const LABEL_CLASS = "mb-1 block text-ui-base font-medium text-gray-500";
 
 type Desa = keyof typeof KELOMPOK_BY_DESA;
 
@@ -259,12 +259,12 @@ export default function RekapitulasiFilter({
               <path d="M4 7h16M7 12h10m-7 5h4" />
             </svg>
 
-            <span className="hidden text-[11px] font-medium lg:inline">
+            <span className="hidden text-ui-lg font-medium lg:inline">
               Filter
             </span>
 
             {activeFilterCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-teal-600 px-1 text-[9px] font-semibold text-white">
+              <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-teal-600 px-1 text-ui-sm font-semibold text-white">
                 {activeFilterCount}
               </span>
             )}
@@ -288,12 +288,12 @@ export default function RekapitulasiFilter({
         {(hasActiveFilter || search.trim().length > 0) && (
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-medium text-gray-400 mr-0.5">
+              <span className="text-ui-base font-medium text-gray-400 mr-0.5">
                 Filter aktif:
               </span>
 
               {search.trim().length > 0 && (
-                <span className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-1.5 py-0.5 text-[10px] text-teal-700">
+                <span className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-1.5 py-0.5 text-ui-base text-teal-700">
                   <span>Cari: &ldquo;{search}&rdquo;</span>
                   <button
                     type="button"
@@ -307,7 +307,7 @@ export default function RekapitulasiFilter({
               )}
 
               {isSuperAdmin && selectedDesa && (
-                <span className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-1.5 py-0.5 text-[10px] text-teal-700">
+                <span className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-1.5 py-0.5 text-ui-base text-teal-700">
                   <span>Desa: {selectedDesa}</span>
                   <button
                     type="button"
@@ -321,7 +321,7 @@ export default function RekapitulasiFilter({
               )}
 
               {selectedKelompok && (
-                <span className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-1.5 py-0.5 text-[10px] text-teal-700">
+                <span className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-1.5 py-0.5 text-ui-base text-teal-700">
                   <span>Kelompok: {selectedKelompok}</span>
                   <button
                     type="button"
@@ -335,7 +335,7 @@ export default function RekapitulasiFilter({
               )}
 
               {selectedKelas && (
-                <span className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-1.5 py-0.5 text-[10px] text-teal-700">
+                <span className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-1.5 py-0.5 text-ui-base text-teal-700">
                   <span>Kelas: {selectedKelas}</span>
                   <button
                     type="button"
@@ -352,7 +352,7 @@ export default function RekapitulasiFilter({
             <button
               type="button"
               onClick={handleReset}
-              className="text-[10px] font-medium text-red-600 hover:text-red-700 transition"
+              className="text-ui-base font-medium text-red-600 hover:text-red-700 transition"
             >
               Reset filter
             </button>
@@ -367,7 +367,7 @@ export default function RekapitulasiFilter({
           className="rounded-lg border border-gray-200 bg-white p-3 sm:p-4"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-[11px] font-semibold text-gray-700">
+            <h3 className="text-ui-lg font-semibold text-gray-700">
               Filter lanjutan
             </h3>
 
@@ -375,7 +375,7 @@ export default function RekapitulasiFilter({
               <button
                 type="button"
                 onClick={handleReset}
-                className="text-[10px] font-medium text-red-600 hover:text-red-700"
+                className="text-ui-base font-medium text-red-600 hover:text-red-700"
               >
                 Hapus pilihan
               </button>
@@ -407,7 +407,7 @@ export default function RekapitulasiFilter({
               <div className="min-w-0">
                 <label className={LABEL_CLASS}>Desa</label>
 
-                <div className="flex h-8 items-center overflow-hidden rounded-md border border-gray-200 bg-gray-50 px-2 text-[11px] text-gray-600">
+                <div className="flex h-8 items-center overflow-hidden rounded-md border border-gray-200 bg-gray-50 px-2 text-ui-lg text-gray-600">
                   <span className="truncate">{adminDesa || "-"}</span>
                 </div>
               </div>

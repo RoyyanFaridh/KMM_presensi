@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useRef, useState } from "react";
@@ -69,7 +68,7 @@ export default function MudamudiQRModal({ data, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6 backdrop-blur-sm">
-      <div className="relative flex max-h-[95vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#E5EAE6] bg-white shadow-2xl">
+      <div className="relative flex max-h-[95vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border-green bg-white shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-[#EDF0ED] px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EAF4ED] text-[#287A50]">
@@ -90,10 +89,10 @@ export default function MudamudiQRModal({ data, onClose }: Props) {
             </div>
 
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold tracking-tight text-[#202824]">
+              <h2 className="text-ui-lg font-semibold tracking-tight text-primary-text">
                 Kartu QR Generus
               </h2>
-              <p className="mt-0.5 text-xs text-[#89928C]">
+              <p className="mt-0.5 text-ui-lg text-[#89928C]">
                 Kartu identitas presensi digital
               </p>
             </div>
@@ -104,7 +103,7 @@ export default function MudamudiQRModal({ data, onClose }: Props) {
             onClick={onClose}
             aria-label="Tutup"
             title="Tutup"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#89928C] transition hover:bg-[#F3F6F3] hover:text-[#202824]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#89928C] transition hover:bg-[#F3F6F3] hover:text-primary-text"
           >
             <svg
               viewBox="0 0 24 24"
@@ -129,10 +128,10 @@ export default function MudamudiQRModal({ data, onClose }: Props) {
           </div>
 
           <div className="mt-5 text-center">
-            <p className="text-xs font-medium text-[#46534A]">
+            <p className="text-ui-lg font-medium text-[#46534A]">
               Preview kartu QR
             </p>
-            <p className="mt-1 text-[10px] text-[#929B95]">
+            <p className="mt-1 text-ui-base text-[#929B95]">
               Ukuran cetak 55 × 85 mm · Portrait
             </p>
           </div>
@@ -140,10 +139,10 @@ export default function MudamudiQRModal({ data, onClose }: Props) {
 
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#EDF0ED] bg-white px-5 py-4">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-[#46534A]">
+            <p className="text-ui-lg font-medium text-[#46534A]">
               Kartu QR Personal
             </p>
-            <p className="mt-1 text-[10px] text-[#929B95]">
+            <p className="mt-1 text-ui-base text-[#929B95]">
               Format PNG · Resolusi tinggi
             </p>
           </div>
@@ -152,7 +151,7 @@ export default function MudamudiQRModal({ data, onClose }: Props) {
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E2E8E3] bg-white px-3.5 text-xs font-medium text-[#46534A] transition hover:bg-[#F5F7F5]"
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E2E8E3] bg-white px-3.5 text-ui-lg font-medium text-[#46534A] transition hover:bg-[#F5F7F5]"
             >
               Tutup
             </button>
@@ -161,7 +160,7 @@ export default function MudamudiQRModal({ data, onClose }: Props) {
               type="button"
               onClick={handleDownload}
               disabled={isDownloading}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#287A50] px-4 text-xs font-semibold text-white transition hover:bg-[#206440] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#287A50] px-4 text-ui-lg font-semibold text-white transition hover:bg-[#206440] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isDownloading ? (
                 <>

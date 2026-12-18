@@ -232,10 +232,10 @@ export function ScannerAlat({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-2.5 sm:px-5">
         <div className="min-w-0">
-          <h2 className="text-xs font-semibold text-gray-800">
+          <h2 className="text-ui-lg font-semibold text-gray-800">
             Scanner Alat
           </h2>
-          <p className="mt-0.5 text-[10px] text-gray-400">
+          <p className="mt-0.5 text-ui-base text-gray-400">
             Pemindaian QR menggunakan perangkat USB / Bluetooth HID.
           </p>
         </div>
@@ -248,7 +248,7 @@ export function ScannerAlat({
               onToggleSound();
             }}
             aria-pressed={soundEnabled}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-medium transition-colors ${soundEnabled
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-ui-base font-medium transition-colors ${soundEnabled
                 ? "border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100"
                 : "border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
               }`}
@@ -303,7 +303,7 @@ export function ScannerAlat({
             {soundEnabled ? "Suara aktif" : "Aktifkan suara"}
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5 text-[10px]">
+          <div className="flex shrink-0 items-center gap-1.5 text-ui-base">
             <span
               className={`h-1.5 w-1.5 rounded-full ${statusColor} ${isProcessing ? "animate-pulse" : ""
                 }`}
@@ -380,7 +380,7 @@ export function ScannerAlat({
                 )}
               </div>
 
-              <h3 className="text-sm font-semibold text-gray-800">
+              <h3 className="text-ui-lg font-semibold text-gray-800">
                 {!kegiatanReady
                   ? "Kegiatan Belum Dipilih"
                   : isProcessing
@@ -388,7 +388,7 @@ export function ScannerAlat({
                     : "Scanner Siap Digunakan"}
               </h3>
 
-              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-gray-500">
+              <p className="mt-1.5 max-w-md text-ui-lg leading-relaxed text-gray-500">
                 {!kegiatanReady
                   ? "Pilih kegiatan terlebih dahulu sebelum melakukan pemindaian QR."
                   : isProcessing
@@ -398,7 +398,7 @@ export function ScannerAlat({
 
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-medium ${!kegiatanReady
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-ui-base font-medium ${!kegiatanReady
                       ? "bg-gray-100 text-gray-500"
                       : isProcessing
                         ? "bg-amber-50 text-amber-700"
@@ -420,7 +420,7 @@ export function ScannerAlat({
                       : "Menunggu pemindaian"}
                 </span>
 
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1.5 text-[10px] font-medium text-teal-700">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1.5 text-ui-base font-medium text-teal-700">
                   <svg
                     className="h-3 w-3"
                     viewBox="0 0 24 24"
@@ -443,10 +443,10 @@ export function ScannerAlat({
             <div className="mt-6 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-medium text-gray-500">
+                  <p className="text-ui-base font-medium text-gray-500">
                     Input Scanner
                   </p>
-                  <p className="mt-1 truncate font-mono text-xs text-gray-700">
+                  <p className="mt-1 truncate font-mono text-ui-lg text-gray-700">
                     {rawBuffer || (
                       <span className="font-sans text-gray-400">
                         Menunggu input QR...
@@ -456,10 +456,10 @@ export function ScannerAlat({
                 </div>
 
                 <div className="shrink-0 border-l border-gray-200 pl-4 text-right">
-                  <p className="text-[10px] text-gray-500">
+                  <p className="text-ui-base text-gray-500">
                     Total scan
                   </p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums text-gray-800">
+                  <p className="mt-1 text-ui-lg font-semibold tabular-nums text-gray-800">
                     {scanCount}
                   </p>
                 </div>
@@ -517,7 +517,7 @@ export function ScannerAlat({
 
               <div className="min-w-0 flex-1">
                 <p
-                  className={`text-xs font-semibold ${scanResult.type === "success"
+                  className={`text-ui-lg font-semibold ${scanResult.type === "success"
                       ? "text-emerald-800"
                       : "text-red-800"
                     }`}
@@ -528,7 +528,7 @@ export function ScannerAlat({
                 </p>
 
                 <p
-                  className={`mt-1 text-[11px] leading-relaxed ${scanResult.type === "success"
+                  className={`mt-1 text-ui-lg leading-relaxed ${scanResult.type === "success"
                       ? "text-emerald-700"
                       : "text-red-700"
                     }`}
@@ -537,7 +537,7 @@ export function ScannerAlat({
                 </p>
 
                 {lastScannedText && (
-                  <p className="mt-1.5 truncate font-mono text-[10px] text-gray-500">
+                  <p className="mt-1.5 truncate font-mono text-ui-base text-gray-500">
                     QR: {lastScannedText}
                   </p>
                 )}
@@ -548,23 +548,23 @@ export function ScannerAlat({
           <div className="rounded-lg border border-gray-200 bg-white px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold text-gray-700">
+                <p className="text-ui-base font-semibold text-gray-700">
                   Pemindaian Terakhir
                 </p>
-                <p className="mt-1 truncate font-mono text-[10px] text-gray-500">
+                <p className="mt-1 truncate font-mono text-ui-base text-gray-500">
                   {lastScannedText || "Belum ada pemindaian"}
                 </p>
               </div>
 
               {scanCount > 0 && (
-                <span className="shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-[10px] font-medium text-gray-600">
+                <span className="shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-ui-base font-medium text-gray-600">
                   {scanCount} scan
                 </span>
               )}
             </div>
           </div>
 
-          <p className="text-center text-[10px] leading-4 text-gray-400">
+          <p className="text-center text-ui-base leading-4 text-gray-400">
             Pastikan scanner USB atau Bluetooth terhubung dan menggunakan
             mode keyboard wedge / HID. Scanner akan otomatis menerima input
             selama halaman ini aktif.

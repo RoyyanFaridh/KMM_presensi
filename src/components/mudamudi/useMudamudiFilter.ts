@@ -18,6 +18,7 @@ export function useMudamudiFilter(
 
   const [filterDesa, setFilterDesa] = useState<string[]>([]);
   const [filterJenisKelamin, setFilterJenisKelamin] = useState<string[]>([]);
+  const [filterAsalPeserta, setFilterAsalPeserta] = useState<string[]>([]);
   const [filterJenjang, setFilterJenjang] = useState<string[]>([]);
   const [filterKelas, setFilterKelas] = useState<string[]>([]);
   const [filterKelompok, setFilterKelompok] = useState<string[]>([]);
@@ -72,6 +73,10 @@ export function useMudamudiFilter(
       result = result.filter((s) =>
         filterJenisKelamin.includes(s.jenis_kelamin ?? ""),
       );
+    }
+
+    if (filterAsalPeserta.length > 0) {
+      result = result.filter((s) => filterAsalPeserta.includes(s.asal_peserta));
     }
 
     if (filterJenjang.length > 0) {
@@ -136,6 +141,7 @@ export function useMudamudiFilter(
     search,
     filterDesa,
     filterJenisKelamin,
+    filterAsalPeserta,
     filterJenjang,
     filterKelas,
     filterKelompok,
@@ -167,6 +173,7 @@ export function useMudamudiFilter(
   function resetAll() {
     setSearch("");
     setFilterJenisKelamin([]);
+    setFilterAsalPeserta([]);
     setFilterJenjang([]);
     setFilterKelas([]);
     setFilterKelompok([]);
@@ -177,6 +184,7 @@ export function useMudamudiFilter(
   const hasActiveFilters = Boolean(
     search.trim() ||
     filterJenisKelamin.length > 0 ||
+    filterAsalPeserta.length > 0 ||
     filterJenjang.length > 0 ||
     filterKelas.length > 0 ||
     filterKelompok.length > 0 ||
@@ -187,6 +195,7 @@ export function useMudamudiFilter(
     search,
     filterDesa.join(","),
     filterJenisKelamin.join(","),
+    filterAsalPeserta.join(","),
     filterJenjang.join(","),
     filterKelas.join(","),
     filterKelompok.join(","),
@@ -201,6 +210,8 @@ export function useMudamudiFilter(
     setFilterDesa,
     filterJenisKelamin,
     setFilterJenisKelamin,
+    filterAsalPeserta,
+    setFilterAsalPeserta,
     filterJenjang,
     setFilterJenjang,
     filterKelas,

@@ -40,7 +40,7 @@ const STATUS_CONFIG: Record<
 export default function MonitoringStatusBadge({ status }: Props) {
   if (!status) {
     return (
-      <span className="inline-flex items-center rounded-full border border-[#E5EAE6] bg-[#F5F7F5] px-2 py-0.5 text-[10px] font-medium text-[#78827C]">
+      <span className="inline-flex items-center rounded-full border border-[#E5EAE6] bg-[#F5F7F5] px-2 py-0.5 text-ui-base font-medium text-[#78827C]">
         Belum Hadir
       </span>
     );
@@ -50,7 +50,7 @@ export default function MonitoringStatusBadge({ status }: Props) {
 
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${config.className}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-ui-base font-medium ${config.className}`}
     >
       {config.label}
     </span>

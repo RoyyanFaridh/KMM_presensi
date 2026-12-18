@@ -140,11 +140,11 @@ function BreakdownRow({
 
   return (
     <div className="flex min-w-0 items-center justify-between gap-3">
-      <span className="min-w-0 truncate text-xs text-[#68736C]">
+      <span className="min-w-0 truncate text-ui-lg text-[#68736C]">
         {label}
       </span>
 
-      <span className={`shrink-0 text-xs font-semibold tabular-nums ${color}`}>
+      <span className={`shrink-0 text-ui-lg font-semibold tabular-nums ${color}`}>
         {formatNumber(value)}
         <span className="ml-1 font-normal text-[#929B94]">
           ({formatPercentage(percentage)})
@@ -205,17 +205,17 @@ function StatusCard({
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${config.dot}`} />
 
           <div className="min-w-0">
-            <p className={`truncate text-xs font-semibold ${config.color}`}>
+            <p className={`truncate text-ui-lg font-semibold ${config.color}`}>
               {config.label}
             </p>
-            <p className="mt-0.5 text-[10px] text-[#929B94]">
+            <p className="mt-0.5 text-ui-base text-[#929B94]">
               {formatPercentage(percentageTotal)} dari sasaran
             </p>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2.5">
-          <span className={`text-lg font-bold tabular-nums ${config.color}`}>
+          <span className={`text-ui-lg font-bold tabular-nums ${config.color}`}>
             {formatNumber(totalStatus)}
           </span>
 
@@ -241,7 +241,7 @@ function StatusCard({
         <div className="border-t border-[#E8EDE9] px-3 pb-3 pt-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#929B94]">
+              <p className="text-ui-base font-semibold uppercase tracking-wide text-[#929B94]">
                 Jenis kelamin
               </p>
 
@@ -261,7 +261,7 @@ function StatusCard({
             </div>
 
             <div className="space-y-2 border-l border-[#E8EDE9] pl-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#929B94]">
+              <p className="text-ui-base font-semibold uppercase tracking-wide text-[#929B94]">
                 Jenjang sasaran
               </p>
 
@@ -276,7 +276,7 @@ function StatusCard({
                   />
                 ))
               ) : (
-                <p className="text-[11px] text-[#929B94]">
+                <p className="text-ui-lg text-[#929B94]">
                   Tidak ada jenjang sasaran.
                 </p>
               )}
@@ -317,34 +317,34 @@ export default function MonitoringSummary({
     <section aria-label="Ringkasan presensi" className="min-w-0 space-y-2.5">
       <div className="grid grid-cols-3 gap-2">
         <article className="rounded-xl border border-[#DCEBE1] bg-[#F5FAF6] px-3 py-2.5">
-          <p className="text-[10px] font-medium text-[#64756A]">
+          <p className="text-ui-base font-medium text-[#64756A]">
             Total Generus
           </p>
-          <p className="mt-1 text-xl font-bold leading-none text-[#246B46]">
+          <p className="mt-1 text-ui-lg font-bold leading-none text-[#246B46]">
             {formatNumber(safeTotal)}
           </p>
         </article>
 
         <article className="rounded-xl border border-[#E8EDE9] bg-white px-3 py-2.5">
-          <p className="text-[10px] font-medium text-[#78827C]">
+          <p className="text-ui-base font-medium text-secondary-text">
             Laki-laki
           </p>
-          <p className="mt-1 text-xl font-bold leading-none text-blue-700">
+          <p className="mt-1 text-ui-lg font-bold leading-none text-blue-700">
             {formatNumber(totalLakiLaki)}
           </p>
-          <p className="mt-1 text-[10px] text-[#929B94]">
+          <p className="mt-1 text-ui-base text-[#929B94]">
             {formatPercentage(getPercentage(totalLakiLaki, safeTotal))}
           </p>
         </article>
 
         <article className="rounded-xl border border-[#E8EDE9] bg-white px-3 py-2.5">
-          <p className="text-[10px] font-medium text-[#78827C]">
+          <p className="text-ui-base font-medium text-secondary-text">
             Perempuan
           </p>
-          <p className="mt-1 text-xl font-bold leading-none text-pink-600">
+          <p className="mt-1 text-ui-lg font-bold leading-none text-pink-600">
             {formatNumber(totalPerempuan)}
           </p>
-          <p className="mt-1 text-[10px] text-[#929B94]">
+          <p className="mt-1 text-ui-base text-[#929B94]">
             {formatPercentage(getPercentage(totalPerempuan, safeTotal))}
           </p>
         </article>

@@ -7,6 +7,7 @@ import { createClient } from "../supabase/server";
 import { createAdminClient } from "../supabase/admin";
 
 import {
+  ASAL_PESERTA_OPTIONS,
   DESA_OPTIONS,
   JENIS_KELAMIN_OPTIONS,
   JENJANG_BY_KELAS,
@@ -115,6 +116,14 @@ function normalizeKelompokSelection(
   return [...kelompok].sort();
 }
 
+/**
+ * Menormalisasi pilihan asal peserta.
+ * Minimal satu pilihan wajib disimpan.
+ */
+function normalizeAsalPesertaSelection(asalPeserta: string[]) {
+  return [...new Set(asalPeserta)].sort();
+}
+
 function validateServer(
   nama: string,
   tanggalMulai: string,
@@ -124,6 +133,7 @@ function validateServer(
   lokasi: string,
   desa: string[],
   kelompok: string[],
+  asalPeserta: string[],
   kelas: string[],
   jenjang: string[],
   jenisKelamin: string,
@@ -170,6 +180,7 @@ function validateServer(
     return "Lokasi wajib diisi";
   }
 
+  // Desa
   if (desa.length === 0) {
     return "Pilih minimal satu desa";
   }
@@ -178,10 +189,21 @@ function validateServer(
     return "Pilihan desa tidak valid";
   }
 
+  // Kelompok
   if (!isValidValues(kelompok, getAllowedKelompok(desa))) {
     return "Pilihan kelompok tidak valid atau tidak sesuai dengan desa";
   }
 
+  // Asal peserta
+  if (asalPeserta.length === 0) {
+    return "Pilih minimal satu asal peserta";
+  }
+
+  if (!isValidValues(asalPeserta, ASAL_PESERTA_OPTIONS)) {
+    return "Pilihan asal peserta tidak valid";
+  }
+
+  // Kelas
   if (kelas.length === 0) {
     return "Pilih minimal satu kelas peserta";
   }
@@ -190,6 +212,7 @@ function validateServer(
     return "Pilihan kelas tidak valid";
   }
 
+  // Jenjang
   const allowedJenjang = kelas.flatMap(
     (k) =>
       (JENJANG_BY_KELAS[k as keyof typeof JENJANG_BY_KELAS] ??
@@ -203,11 +226,16 @@ function validateServer(
   for (const k of kelas) {
     const classJenjang =
       JENJANG_BY_KELAS[k as keyof typeof JENJANG_BY_KELAS] ?? [];
-    if (classJenjang.length > 0 && !classJenjang.some((j) => jenjang.includes(j))) {
+
+    if (
+      classJenjang.length > 0 &&
+      !classJenjang.some((j) => jenjang.includes(j))
+    ) {
       return `Pilih minimal satu jenjang untuk kelas ${k}`;
     }
   }
 
+  // Jenis kelamin
   if (
     jenisKelamin !== "" &&
     !JENIS_KELAMIN_OPTIONS.includes(
@@ -217,6 +245,7 @@ function validateServer(
     return "Pilihan jenis kelamin tidak valid";
   }
 
+  // Kewenangan admin desa
   if (!isSuperAdmin) {
     if (
       !desaAdmin ||
@@ -306,7 +335,6 @@ async function attachCreatorInfo<T extends { created_by?: string | null }>(
   });
 }
 
-
 export async function getKegiatan() {
   const { user, isSuperAdmin } = await requireAdmin();
   const supabase = await createClient();
@@ -314,7 +342,7 @@ export async function getKegiatan() {
   let query = supabase
     .from("kegiatan")
     .select(
-      "id, nama, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, lokasi, desa, kelompok, kelas, jenjang, jenis_kelamin, created_at, created_by",
+      "id, nama, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, lokasi, desa, kelompok, asal_peserta, kelas, jenjang, jenis_kelamin, created_at, created_by",
     )
     .order("tanggal_mulai", { ascending: false })
     .order("jam_mulai", { ascending: false });
@@ -351,6 +379,7 @@ export async function addKegiatan(formData: FormData) {
       : [];
 
   const kelompok = getStringArray(formData, "kelompok");
+  const asalPeserta = getStringArray(formData, "asal_peserta");
   const kelas = getStringArray(formData, "kelas");
   const jenjang = getStringArray(formData, "jenjang");
   const jenisKelamin = String(formData.get("jenis_kelamin") ?? "").trim();
@@ -364,6 +393,7 @@ export async function addKegiatan(formData: FormData) {
     lokasi,
     desa,
     kelompok,
+    asalPeserta,
     kelas,
     jenjang,
     jenisKelamin,
@@ -376,11 +406,12 @@ export async function addKegiatan(formData: FormData) {
   }
 
   const kelompokTersimpan = normalizeKelompokSelection(desa, kelompok);
+  const asalPesertaTersimpan = normalizeAsalPesertaSelection(asalPeserta);
 
   const { data: candidates, error: candidatesError } = await supabase
     .from("kegiatan")
     .select(
-      "id, nama, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, lokasi, desa, kelompok, kelas, jenjang, jenis_kelamin",
+      "id, nama, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, lokasi, desa, kelompok, asal_peserta, kelas, jenjang, jenis_kelamin",
     )
     .eq("tanggal_mulai", tanggalMulai)
     .eq("tanggal_selesai", tanggalSelesai);
@@ -397,6 +428,7 @@ export async function addKegiatan(formData: FormData) {
       normalize(item.lokasi ?? "") === normalize(lokasi) &&
       sameArray(item.desa, desa) &&
       sameArray(item.kelompok, kelompokTersimpan) &&
+      sameArray(item.asal_peserta, asalPesertaTersimpan) &&
       sameArray(item.kelas, kelas) &&
       sameArray(item.jenjang, jenjang.length > 0 ? jenjang : null) &&
       (item.jenis_kelamin ?? "") === jenisKelamin,
@@ -415,6 +447,7 @@ export async function addKegiatan(formData: FormData) {
     lokasi,
     desa,
     kelompok: kelompokTersimpan,
+    asal_peserta: asalPesertaTersimpan,
     kelas: kelas.length > 0 ? kelas : null,
     jenjang: jenjang.length > 0 ? [...new Set(jenjang)].sort() : null,
     jenis_kelamin: jenisKelamin || null,
@@ -454,6 +487,7 @@ export async function updateKegiatan(id: number, formData: FormData) {
       : [];
 
   const kelompok = getStringArray(formData, "kelompok");
+  const asalPeserta = getStringArray(formData, "asal_peserta");
   const kelas = getStringArray(formData, "kelas");
   const jenjang = getStringArray(formData, "jenjang");
   const jenisKelamin = String(formData.get("jenis_kelamin") ?? "").trim();
@@ -467,6 +501,7 @@ export async function updateKegiatan(id: number, formData: FormData) {
     lokasi,
     desa,
     kelompok,
+    asalPeserta,
     kelas,
     jenjang,
     jenisKelamin,
@@ -499,11 +534,12 @@ export async function updateKegiatan(id: number, formData: FormData) {
   }
 
   const kelompokTersimpan = normalizeKelompokSelection(desa, kelompok);
+  const asalPesertaTersimpan = normalizeAsalPesertaSelection(asalPeserta);
 
   const { data: candidates, error: candidatesError } = await supabase
     .from("kegiatan")
     .select(
-      "id, nama, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, lokasi, desa, kelompok, kelas, jenjang, jenis_kelamin",
+      "id, nama, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, lokasi, desa, kelompok, asal_peserta, kelas, jenjang, jenis_kelamin",
     )
     .eq("tanggal_mulai", tanggalMulai)
     .eq("tanggal_selesai", tanggalSelesai)
@@ -521,6 +557,7 @@ export async function updateKegiatan(id: number, formData: FormData) {
       normalize(item.lokasi ?? "") === normalize(lokasi) &&
       sameArray(item.desa, desa) &&
       sameArray(item.kelompok, kelompokTersimpan) &&
+      sameArray(item.asal_peserta, asalPesertaTersimpan) &&
       sameArray(item.kelas, kelas) &&
       sameArray(item.jenjang, jenjang.length > 0 ? jenjang : null) &&
       (item.jenis_kelamin ?? "") === jenisKelamin,
@@ -541,6 +578,7 @@ export async function updateKegiatan(id: number, formData: FormData) {
       lokasi,
       desa,
       kelompok: kelompokTersimpan,
+      asal_peserta: asalPesertaTersimpan,
       kelas: kelas.length > 0 ? kelas : null,
       jenjang: jenjang.length > 0 ? [...new Set(jenjang)].sort() : null,
       jenis_kelamin: jenisKelamin || null,

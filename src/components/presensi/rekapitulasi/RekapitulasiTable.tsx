@@ -1,4 +1,3 @@
-
 "use client";
 
 import type {
@@ -10,7 +9,7 @@ import type {
 } from "../../../backend/presensi/types";
 
 import { formatRentangTanggal } from "../../../backend/kegiatan/format";
-import Pagination from "./Pagination";
+import { Pagination } from "../../common";
 import RekapitulasiLegend from "./RekapitulasiLegend";
 
 type RekapStatus = RekapitulasiStatus | "belum_hadir";
@@ -200,10 +199,7 @@ export default function RekapitulasiTable({
       return "tidak_berlaku";
     }
 
-    if (
-      statusPresensi === "alpa" &&
-      !isKegiatanSelesai(kegiatanItem)
-    ) {
+    if (statusPresensi === "alpa" && !isKegiatanSelesai(kegiatanItem)) {
       return "belum_hadir";
     }
 
@@ -250,8 +246,8 @@ export default function RekapitulasiTable({
   if (loading) {
     return (
       <div className="px-5 py-12 text-center">
-        <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-gray-200 border-t-teal-600" />
-        <p className="mt-3 text-[11px] text-gray-500">
+        <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
+        <p className="mt-3 text-ui-lg text-secondary-text">
           Memuat rekapitulasi presensi...
         </p>
       </div>
@@ -261,13 +257,13 @@ export default function RekapitulasiTable({
   if (mudaMudi.length === 0) {
     return (
       <div className="px-5 py-12 text-center">
-        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-gray-50">
+        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-border-green bg-main-bg">
           <svg
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.7"
-            className="h-5 w-5 text-gray-400"
+            className="h-5 w-5 text-secondary-text"
             aria-hidden="true"
           >
             <path
@@ -277,10 +273,10 @@ export default function RekapitulasiTable({
             />
           </svg>
         </div>
-        <p className="mt-3 text-[11px] font-semibold text-gray-700">
+        <p className="mt-3 text-ui-lg font-semibold text-primary-text">
           Data Generus tidak ditemukan
         </p>
-        <p className="mt-1 text-[10px] text-gray-500">
+        <p className="mt-1 text-ui-base text-secondary-text">
           Coba ubah kata kunci atau filter yang digunakan.
         </p>
       </div>
@@ -290,10 +286,10 @@ export default function RekapitulasiTable({
   if (kegiatan.length === 0) {
     return (
       <div className="px-5 py-12 text-center">
-        <p className="text-[11px] font-semibold text-gray-700">
+        <p className="text-ui-lg font-semibold text-primary-text">
           Tidak ada kegiatan pada filter yang dipilih
         </p>
-        <p className="mt-1 text-[10px] text-gray-500">
+        <p className="mt-1 text-ui-base text-secondary-text">
           Coba pilih bulan atau kegiatan lainnya.
         </p>
       </div>
@@ -301,10 +297,11 @@ export default function RekapitulasiTable({
   }
 
   return (
-    <div className="flex min-h-0 flex-col bg-white">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-4">
+    <div className="relative z-0 isolate flex min-h-0 flex-col bg-white">
+      {/* Header */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-green px-5 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-teal-100 bg-teal-50 text-teal-700">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-light-green bg-light-green text-primary-green">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -320,49 +317,51 @@ export default function RekapitulasiTable({
               />
             </svg>
           </div>
+
           <div>
-            <h3 className="text-[10px] font-semibold tracking-tight text-gray-800">
+            <h3 className="text-ui-base font-semibold tracking-tight text-primary-text">
               Rekapitulasi Kehadiran
             </h3>
-            <p className="text-[9px] leading-3.5 text-gray-400">
+            <p className="text-ui-sm leading-3.5 text-secondary-text">
               Ringkasan kehadiran peserta pada setiap kegiatan
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[9px] font-medium text-gray-600">
-            <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
-            {totalItems} Peserta
-          </span>
-        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-border-green bg-main-bg px-2.5 py-1 text-ui-sm font-medium text-secondary-text">
+          <span className="h-1.5 w-1.5 rounded-full bg-primary-green" />
+          {totalItems.toLocaleString("id-ID")} Peserta
+        </span>
       </div>
 
-      <div className="shrink-0 border-b border-gray-100 bg-gray-50/70 px-4 py-2.5 sm:px-5">
+      {/* Legend */}
+      <div className="shrink-0 border-b border-border-green bg-main-bg/70 px-4 py-2.5 sm:px-5">
         <RekapitulasiLegend />
       </div>
 
-      <div className="hidden min-h-0 overflow-auto lg:block">
-        <table className="min-w-max border-separate border-spacing-0 text-[13px]">
-          <thead className="sticky top-0 z-20">
+      {/* Desktop table */}
+      <div className="relative z-0 hidden min-h-0 overflow-auto lg:block">
+        <table className="min-w-max border-separate border-spacing-0 text-ui-lg">
+          <thead className="sticky top-0 z-10">
             <tr>
-              <th className="sticky left-0 z-40 min-w-64 border-b border-r border-gray-200 bg-gray-50 px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+              <th className="sticky left-0 z-20 min-w-64 border-b border-r border-border-green bg-main-bg px-4 py-3 text-left text-ui-base font-semibold uppercase tracking-wide text-secondary-text">
                 Generus
               </th>
 
               {kegiatan.map((item) => (
                 <th
                   key={item.id}
-                  className="min-w-36 border-b border-gray-200 bg-gray-50 px-3 py-3 text-center"
+                  className="min-w-36 border-b border-border-green bg-main-bg px-3 py-3 text-center"
                 >
                   <div
-                    className="mx-auto max-w-36 truncate text-[11px] font-semibold normal-case tracking-normal text-gray-800"
+                    className="mx-auto max-w-36 truncate text-ui-lg font-semibold normal-case tracking-normal text-primary-text"
                     title={item.nama}
                   >
                     {item.nama}
                   </div>
+
                   <div
-                    className="mx-auto mt-1 max-w-36 truncate whitespace-nowrap text-[10px] font-medium text-gray-500"
+                    className="mx-auto mt-1 max-w-36 truncate whitespace-nowrap text-ui-base font-medium text-secondary-text"
                     title={formatRentangTanggal(
                       item.tanggal_mulai,
                       item.tanggal_selesai,
@@ -373,8 +372,9 @@ export default function RekapitulasiTable({
                       item.tanggal_selesai,
                     )}
                   </div>
+
                   <div
-                    className="mx-auto mt-0.5 max-w-36 truncate text-[9px] font-normal text-gray-400"
+                    className="mx-auto mt-0.5 max-w-36 truncate text-ui-sm font-normal text-secondary-text"
                     title={item.lokasi}
                   >
                     {item.lokasi}
@@ -389,8 +389,9 @@ export default function RekapitulasiTable({
                   <th
                     key={column.key}
                     title={column.title}
-                    className={`sticky z-40 w-10 min-w-10 border-b border-gray-200 bg-gray-50 px-1 py-3 text-center text-[10px] font-semibold ${column.key === "belumHadir" ? "border-l" : ""
-                      } ${column.headerClassName}`}
+                    className={`sticky z-20 w-10 min-w-10 border-b border-border-green bg-main-bg px-1 py-3 text-center text-ui-base font-semibold ${
+                      column.key === "belumHadir" ? "border-l" : ""
+                    } ${column.headerClassName}`}
                     style={{ right: `${rightOffset}px` }}
                   >
                     {column.label}
@@ -407,16 +408,19 @@ export default function RekapitulasiTable({
               return (
                 <tr
                   key={item.id}
-                  className="group transition-colors hover:bg-teal-50/40"
+                  className="group transition-colors hover:bg-light-green/40"
                 >
-                  <td className="sticky left-0 z-30 min-w-64 border-b border-r border-gray-100 bg-white px-4 py-2.5 transition-colors group-hover:bg-teal-50/40">
-                    <div className="whitespace-nowrap text-[11px] font-semibold text-gray-800">
+                  <td className="sticky left-0 z-10 min-w-64 border-b border-r border-border-green bg-white px-4 py-2.5 transition-colors group-hover:bg-light-green/40">
+                    <div className="whitespace-nowrap text-ui-lg font-semibold text-primary-text">
                       {item.nama}
                     </div>
-                    <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-[9px] text-gray-400">
+
+                    <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-ui-sm text-secondary-text">
                       <span>{item.desa}</span>
                       <span className="text-gray-300">•</span>
                       <span>{item.kelompok}</span>
+                      <span className="text-gray-300">•</span>
+                      <span>{item.asal_peserta || "Umum"}</span>
                     </div>
                   </td>
 
@@ -427,10 +431,10 @@ export default function RekapitulasiTable({
                       return (
                         <td
                           key={kegiatanItem.id}
-                          className="border-b border-gray-100 px-3 py-2.5 text-center"
+                          className="border-b border-border-green px-3 py-2.5 text-center"
                         >
                           <span
-                            className="inline-flex items-center rounded-md bg-gray-100 px-2 py-1 text-[9px] font-medium text-gray-500"
+                            className="inline-flex items-center rounded-md bg-main-bg px-2 py-1 text-ui-sm font-medium text-secondary-text"
                             title="Tidak Berlaku"
                             aria-label="Tidak Berlaku"
                           >
@@ -448,13 +452,14 @@ export default function RekapitulasiTable({
                     return (
                       <td
                         key={kegiatanItem.id}
-                        className="border-b border-gray-100 px-3 py-2.5 text-center"
+                        className="border-b border-border-green px-3 py-2.5 text-center"
                       >
                         <span
-                          className={`mx-auto block h-2.5 w-2.5 rounded-full ring-2 ring-offset-1 ring-offset-white ${belumHadir
+                          className={`mx-auto block h-2.5 w-2.5 rounded-full ring-2 ring-offset-1 ring-offset-white ${
+                            belumHadir
                               ? "border border-gray-300 bg-white ring-gray-100"
                               : (statusStyle?.className ?? "")
-                            }`}
+                          }`}
                           title={
                             belumHadir
                               ? "Belum Hadir"
@@ -478,12 +483,13 @@ export default function RekapitulasiTable({
                     return (
                       <td
                         key={column.key}
-                        className={`sticky z-30 w-10 min-w-10 border-b border-gray-100 bg-white px-1 py-2.5 text-center transition-colors group-hover:bg-teal-50/40 ${column.key === "belumHadir" ? "border-l" : ""
-                          }`}
+                        className={`sticky z-10 w-10 min-w-10 border-b border-border-green bg-white px-1 py-2.5 text-center transition-colors group-hover:bg-light-green/40 ${
+                          column.key === "belumHadir" ? "border-l" : ""
+                        }`}
                         style={{ right: `${rightOffset}px` }}
                       >
                         <span
-                          className={`text-[11px] font-semibold tabular-nums ${column.textClassName}`}
+                          className={`text-ui-lg font-semibold tabular-nums ${column.textClassName}`}
                           title={`${column.title}: ${value}`}
                         >
                           {formatStatusCount(value)}
@@ -498,11 +504,12 @@ export default function RekapitulasiTable({
         </table>
       </div>
 
-      <div className="min-h-0 overflow-auto lg:hidden">
-        <table className="w-full border-separate border-spacing-0 text-[13px]">
-          <thead className="sticky top-0 z-20">
+      {/* Mobile table */}
+      <div className="relative z-0 min-h-0 overflow-auto lg:hidden">
+        <table className="w-full border-separate border-spacing-0 text-ui-lg">
+          <thead className="sticky top-0 z-10">
             <tr>
-              <th className="min-w-0 border-b border-gray-200 bg-gray-50 px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+              <th className="min-w-0 border-b border-border-green bg-main-bg px-3 py-3 text-left text-ui-base font-semibold uppercase tracking-wide text-secondary-text">
                 Peserta
               </th>
 
@@ -510,8 +517,9 @@ export default function RekapitulasiTable({
                 <th
                   key={column.key}
                   title={column.title}
-                  className={`w-9 border-b border-gray-200 bg-gray-50 px-0.5 py-3 text-center text-[10px] font-semibold ${column.headerClassName} ${column.key === "belumHadir" ? "border-l" : ""
-                    }`}
+                  className={`w-9 border-b border-border-green bg-main-bg px-0.5 py-3 text-center text-ui-base font-semibold ${column.headerClassName} ${
+                    column.key === "belumHadir" ? "border-l" : ""
+                  }`}
                 >
                   {column.label}
                 </th>
@@ -526,27 +534,33 @@ export default function RekapitulasiTable({
               return (
                 <tr
                   key={item.id}
-                  className="transition-colors hover:bg-gray-50"
+                  className="transition-colors hover:bg-main-bg"
                 >
-                  <td className="max-w-0 border-b border-gray-100 px-3 py-3">
-                    <div className="truncate text-[11px] font-semibold text-gray-800">
+                  <td className="max-w-0 border-b border-border-green px-3 py-3">
+                    <div className="truncate text-ui-lg font-semibold text-primary-text">
                       {item.nama}
                     </div>
-                    <div className="mt-1 flex min-w-0 items-center gap-1 truncate text-[9px] text-gray-400">
+
+                    <div className="mt-1 flex min-w-0 items-center gap-1 truncate text-ui-sm text-secondary-text">
                       <span className="truncate">{item.desa}</span>
                       <span className="shrink-0 text-gray-300">•</span>
                       <span className="truncate">{item.kelompok}</span>
+                      <span className="shrink-0 text-gray-300">•</span>
+                      <span className="truncate">
+                        {item.asal_peserta || "Umum"}
+                      </span>
                     </div>
                   </td>
 
                   {SUMMARY_COLUMNS.map((column) => (
                     <td
                       key={column.key}
-                      className={`w-9 border-b border-gray-100 px-0.5 py-3 text-center ${column.key === "belumHadir" ? "border-l" : ""
-                        }`}
+                      className={`w-9 border-b border-border-green px-0.5 py-3 text-center ${
+                        column.key === "belumHadir" ? "border-l" : ""
+                      }`}
                     >
                       <span
-                        className={`text-[10px] font-semibold tabular-nums ${column.textClassName}`}
+                        className={`text-ui-base font-semibold tabular-nums ${column.textClassName}`}
                       >
                         {formatStatusCount(totals[column.key])}
                       </span>
@@ -559,7 +573,8 @@ export default function RekapitulasiTable({
         </table>
       </div>
 
-      <div className="shrink-0 border-t border-gray-100 bg-white">
+      {/* Pagination */}
+      <div className="relative z-0 shrink-0 border-t border-border-green bg-white">
         <Pagination
           currentPage={currentPage}
           totalPages={totalPages}

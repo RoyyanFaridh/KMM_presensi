@@ -25,9 +25,9 @@ type Props = {
 };
 
 const CONTROL_CLASS =
-  "h-9 w-full min-w-0 rounded-xl border border-[#E5EAE6] bg-white px-3 text-xs text-[#202824] placeholder:text-[#9AA39D] outline-none transition-colors focus:border-[#287A50] focus:ring-2 focus:ring-[#65B98A]/20";
+  "h-9 w-full min-w-0 rounded-xl border border-[#E5EAE6] bg-white px-3 text-ui-lg text-[#202824] placeholder:text-[#9AA39D] outline-none transition-colors focus:border-[#287A50] focus:ring-2 focus:ring-[#65B98A]/20";
 
-const LABEL_CLASS = "mb-1.5 block text-xs font-medium text-[#78827C]";
+const LABEL_CLASS = "mb-1.5 block text-ui-lg font-medium text-[#78827C]";
 
 type FilterSelectProps = {
   id: string;
@@ -103,7 +103,7 @@ function FilterSelect({
               type="button"
               onClick={() => toggleOption(option)}
               title={`Hapus ${option}`}
-              className="inline-flex max-w-full items-center gap-1 rounded-lg border border-[#65B98A]/30 bg-[#E6F2EA] px-2 py-0.5 text-xs font-medium text-[#206440] transition hover:bg-[#E6F2EA]/80"
+              className="inline-flex max-w-full items-center gap-1 rounded-lg border border-[#65B98A]/30 bg-[#E6F2EA] px-2 py-0.5 text-ui-lg font-medium text-[#206440] transition hover:bg-[#E6F2EA]/80"
             >
               <span className="max-w-37.5 truncate">{option}</span>
               <span
@@ -119,7 +119,7 @@ function FilterSelect({
             <button
               type="button"
               onClick={() => onChange([])}
-              className="px-1 text-xs text-[#9AA39D] transition hover:text-rose-600"
+              className="px-1 text-ui-lg text-[#9AA39D] transition hover:text-rose-600"
             >
               Hapus semua
             </button>
@@ -131,7 +131,7 @@ function FilterSelect({
         <button
           type="button"
           onClick={() => onChange([])}
-          className="mt-1 text-xs font-medium text-[#287A50] hover:text-[#206440]"
+          className="mt-1 text-ui-lg font-medium text-[#287A50] hover:text-[#206440]"
         >
           Reset pilihan
         </button>
@@ -251,12 +251,12 @@ export default function MonitoringFilters({
               <path d="M4 7h16M7 12h10m-7 5h4" />
             </svg>
 
-            <span className="hidden text-xs font-medium lg:inline">
+            <span className="hidden text-ui-lg font-medium lg:inline">
               Filter
             </span>
 
             {activeFilterCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#287A50] px-1 text-[10px] font-semibold text-white">
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#287A50] px-1 text-ui-base font-semibold text-white">
                 {activeFilterCount}
               </span>
             )}
@@ -277,7 +277,7 @@ export default function MonitoringFilters({
 
         {hasActiveCriteria && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EAE6] pt-2.5">
-            <p className="text-xs text-[#78827C]">
+            <p className="text-ui-lg text-[#78827C]">
               {hasActiveFilter
                 ? `${activeFilterCount} kategori filter aktif`
                 : "Pencarian aktif"}
@@ -286,7 +286,7 @@ export default function MonitoringFilters({
             <button
               type="button"
               onClick={onReset}
-              className="text-xs font-medium text-[#287A50] transition hover:text-[#206440]"
+              className="text-ui-lg font-medium text-[#287A50] transition hover:text-[#206440]"
             >
               Reset filter
             </button>
@@ -301,10 +301,10 @@ export default function MonitoringFilters({
         >
           <div className="mb-3.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-xs font-semibold text-[#202824]">
+              <h3 className="text-ui-lg font-semibold text-[#202824]">
                 Filter lanjutan
               </h3>
-              <p className="mt-0.5 text-xs text-[#78827C]">
+              <p className="mt-0.5 text-ui-lg text-[#78827C]">
                 Pilih satu atau beberapa kriteria presensi
               </p>
             </div>
@@ -319,7 +319,7 @@ export default function MonitoringFilters({
                   onJenjangChange([]);
                   onStatusChange([]);
                 }}
-                className="shrink-0 text-xs font-medium text-rose-600 transition hover:text-rose-700"
+                className="shrink-0 text-ui-lg font-medium text-rose-600 transition hover:text-rose-700"
               >
                 Hapus pilihan
               </button>
@@ -373,7 +373,7 @@ export default function MonitoringFilters({
               type="button"
               onClick={onReset}
               disabled={!hasActiveCriteria}
-              className="text-xs font-medium text-[#78827C] transition hover:text-[#202824] disabled:cursor-not-allowed disabled:text-[#9AA39D]"
+              className="text-ui-lg font-medium text-[#78827C] transition hover:text-[#202824] disabled:cursor-not-allowed disabled:text-[#9AA39D]"
             >
               Reset semua filter
             </button>
@@ -381,7 +381,7 @@ export default function MonitoringFilters({
             <button
               type="button"
               onClick={() => setShowFilter(false)}
-              className="h-8.5 rounded-xl bg-[#287A50] px-4 text-xs font-medium text-white shadow-sm transition hover:bg-[#206440]"
+              className="h-8.5 rounded-xl bg-[#287A50] px-4 text-ui-lg font-medium text-white shadow-sm transition hover:bg-[#206440]"
             >
               Selesai
             </button>

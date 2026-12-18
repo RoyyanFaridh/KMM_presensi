@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { MonitoringPeserta } from "../../../backend/presensi/types";
 
 import MonitoringStatusBadge from "./MonitoringStatusBadge";
-import Pagination from "../rekapitulasi/Pagination";
+import Pagination from "../../common/Pagination";
 
 type Props = {
   peserta: MonitoringPeserta[];
@@ -86,7 +86,7 @@ function ActionButton({
 
 function RowNumber({ index }: { index: number }) {
   return (
-    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[#F5F7F5] px-1 font-mono text-[10px] font-medium text-[#78827C] transition-colors group-hover:bg-[#E6F2EA] group-hover:text-[#206440]">
+    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[#F5F7F5] px-1 font-mono text-ui-base font-medium text-[#78827C] transition-colors group-hover:bg-[#E6F2EA] group-hover:text-[#206440]">
       {index}
     </span>
   );
@@ -140,7 +140,7 @@ function ParticipantAvatar({ nama }: { nama: string }) {
 
   return (
     <div
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E6F2EA] text-[10px] font-bold text-[#206440] ring-1 ring-[#65B98A]/30"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E6F2EA] text-ui-base font-bold text-[#206440] ring-1 ring-[#65B98A]/30"
       aria-hidden="true"
     >
       {initials || "?"}
@@ -151,7 +151,7 @@ function ParticipantAvatar({ nama }: { nama: string }) {
 function MethodBadge({ metode }: { metode: string | null }) {
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${getMetodeClassName(
+      className={`inline-flex items-center whitespace-nowrap rounded-md border px-1.5 py-0.5 text-ui-base font-medium ${getMetodeClassName(
         metode,
       )}`}
     >
@@ -162,7 +162,7 @@ function MethodBadge({ metode }: { metode: string | null }) {
 
 function TimeLabel({ waktu }: { waktu: string | null }) {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs tabular-nums text-[#78827C]">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap text-ui-lg tabular-nums text-[#78827C]">
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -238,10 +238,10 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
             <path d="m16 16 4 4" />
           </svg>
         </div>
-        <p className="text-sm font-semibold text-[#202824]">
+        <p className="text-ui-lg font-semibold text-[#202824]">
           Peserta tidak ditemukan
         </p>
-        <p className="mt-1 text-xs text-[#78827C]">
+        <p className="mt-1 text-ui-lg text-[#78827C]">
           Coba gunakan kata kunci pencarian atau filter yang berbeda.
         </p>
       </div>
@@ -270,17 +270,17 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
           </div>
 
           <div className="min-w-0">
-            <h3 className="text-xs font-semibold tracking-tight text-[#202824]">
+            <h3 className="text-ui-lg font-semibold tracking-tight text-[#202824]">
               Daftar Peserta Monitoring
             </h3>
-            <p className="text-[10px] text-[#78827C]">
+            <p className="text-ui-base text-[#78827C]">
               Data kehadiran dan presensi peserta kegiatan
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAE6] bg-[#F5F7F5] px-2.5 py-1 text-[10px] font-medium text-[#78827C]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAE6] bg-[#F5F7F5] px-2.5 py-1 text-ui-base font-medium text-[#78827C]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#287A50]" />
             {peserta.length} Peserta
           </span>
@@ -294,55 +294,61 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
             <tr className="border-b border-[#E5EAE6] bg-[#F5F7F5]">
               <th
                 scope="col"
-                className="w-12 px-3.5 py-3 text-center text-[10px] font-semibold uppercase tracking-wider text-[#78827C]"
+                className="w-12 px-3.5 py-3 text-center text-ui-base font-semibold uppercase tracking-wider text-[#78827C]"
               >
                 No.
               </th>
               <th
                 scope="col"
-                className="whitespace-nowrap px-3.5 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#78827C]"
+                className="whitespace-nowrap px-3.5 py-3 text-ui-base font-semibold uppercase tracking-wider text-[#78827C]"
               >
                 Peserta
               </th>
               <th
                 scope="col"
-                className="whitespace-nowrap px-3 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#78827C]"
+                className="whitespace-nowrap px-3 py-3 text-ui-base font-semibold uppercase tracking-wider text-[#78827C]"
+              >
+                Asal
+              </th>
+              <th
+                scope="col"
+                className="whitespace-nowrap px-3 py-3 text-ui-base font-semibold uppercase tracking-wider text-[#78827C]"
               >
                 Desa
               </th>
               <th
                 scope="col"
-                className="whitespace-nowrap px-3 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#78827C]"
+                className="whitespace-nowrap px-3 py-3 text-ui-base font-semibold uppercase tracking-wider text-[#78827C]"
               >
                 Kelompok
               </th>
               <th
                 scope="col"
-                className="whitespace-nowrap px-3 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#78827C]"
+                className="whitespace-nowrap px-3 py-3 text-ui-base font-semibold uppercase tracking-wider text-[#78827C]"
               >
                 Kelas
               </th>
               <th
                 scope="col"
-                className="whitespace-nowrap px-3 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#78827C]"
+                className="whitespace-nowrap px-3 py-3 text-ui-base font-semibold uppercase tracking-wider text-[#78827C]"
               >
                 Status
               </th>
               <th
                 scope="col"
-                className="whitespace-nowrap px-3 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#78827C]"
+                className="whitespace-nowrap px-3 py-3 text-ui-base font-semibold uppercase tracking-wider text-[#78827C]"
               >
                 Metode
               </th>
               <th
                 scope="col"
-                className="whitespace-nowrap px-3 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#78827C]"
+                className="whitespace-nowrap px-3 py-3 text-ui-base font-semibold uppercase tracking-wider text-[#78827C]"
               >
                 Waktu
               </th>
               <th
                 scope="col"
-                className="whitespace-nowrap px-3 py-3 text-center text-[10px] font-semibold uppercase tracking-wider text-[#78827C]"
+                className="whitespace-nowrap px-3 py-3 text-center text-ui-base font-semibold uppercase tracking-wider text-[#78827C]"
               >
                 Aksi
               </th>
@@ -363,25 +369,29 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
                   <div className="flex min-w-0 items-center gap-2.5">
                     <ParticipantAvatar nama={item.nama} />
                     <div className="min-w-0">
-                      <p className="max-w-55 truncate text-xs font-semibold text-[#202824]">
+                      <p className="max-w-55 truncate text-ui-lg font-semibold text-[#202824]">
                         {item.nama}
                       </p>
-                      <p className="text-[10px] text-[#78827C]">
+                      <p className="text-ui-base text-[#78827C]">
                         Peserta kegiatan
                       </p>
                     </div>
                   </div>
                 </td>
 
-                <td className="px-3 py-3 text-xs text-[#202824]">
+                <td className="px-3 py-3 text-ui-lg text-[#202824]">
+                  {item.asal_peserta || "Umum"}
+                </td>
+
+                <td className="px-3 py-3 text-ui-lg text-[#202824]">
                   {item.desa || "-"}
                 </td>
 
-                <td className="px-3 py-3 text-xs text-[#202824]">
+                <td className="px-3 py-3 text-ui-lg text-[#202824]">
                   {item.kelompok || "-"}
                 </td>
 
-                <td className="px-3 py-3 text-xs text-[#202824]">
+                <td className="px-3 py-3 text-ui-lg text-[#202824]">
                   {item.kelas || "-"}
                 </td>
 
@@ -434,10 +444,10 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
                 <div className="flex items-center gap-2.5">
                   <ParticipantAvatar nama={item.nama} />
                   <div>
-                    <span className="text-[9px] font-semibold uppercase tracking-wider text-[#287A50]">
+                    <span className="text-ui-sm font-semibold uppercase tracking-wider text-[#287A50]">
                       Peserta
                     </span>
-                    <h4 className="text-xs font-bold tracking-tight text-[#202824]">
+                    <h4 className="text-ui-lg font-bold tracking-tight text-[#202824]">
                       {item.nama}
                     </h4>
                   </div>
@@ -449,28 +459,36 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
 
               <div className="my-3 h-px w-full bg-[#E5EAE6]" />
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                     Desa
                   </p>
-                  <p className="mt-0.5 truncate text-xs font-medium text-[#202824]">
+                  <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
                     {item.desa || "-"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
+                    Asal Peserta
+                  </p>
+                  <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
+                    {item.asal_peserta || "Umum"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                     Kelompok
                   </p>
-                  <p className="mt-0.5 truncate text-xs font-medium text-[#202824]">
+                  <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
                     {item.kelompok || "-"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-[#78827C]">
+                  <p className="text-ui-sm font-semibold uppercase tracking-wider text-[#78827C]">
                     Kelas
                   </p>
-                  <p className="mt-0.5 truncate text-xs font-medium text-[#202824]">
+                  <p className="mt-0.5 truncate text-ui-lg font-medium text-[#202824]">
                     {item.kelas || "-"}
                   </p>
                 </div>
@@ -486,7 +504,7 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
                   <button
                     type="button"
                     onClick={() => onDetail(item)}
-                    className="inline-flex h-7.5 items-center gap-1 rounded-xl border border-[#E5EAE6] bg-white px-2.5 text-xs font-medium text-[#78827C] transition hover:bg-[#F5F7F5] hover:text-[#202824]"
+                    className="inline-flex h-7.5 items-center gap-1 rounded-xl border border-[#E5EAE6] bg-white px-2.5 text-ui-lg font-medium text-[#78827C] transition hover:bg-[#F5F7F5] hover:text-[#202824]"
                   >
                     <DetailIcon />
                     <span>Detail</span>
@@ -495,7 +513,7 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
                   <button
                     type="button"
                     onClick={() => onEdit(item)}
-                    className="inline-flex h-7.5 items-center gap-1 rounded-xl border border-[#65B98A]/30 bg-[#E6F2EA] px-2.5 text-xs font-semibold text-[#206440] transition hover:bg-[#E6F2EA]/80"
+                    className="inline-flex h-7.5 items-center gap-1 rounded-xl border border-[#65B98A]/30 bg-[#E6F2EA] px-2.5 text-ui-lg font-semibold text-[#206440] transition hover:bg-[#E6F2EA]/80"
                   >
                     <EditIcon />
                     <span>Edit</span>

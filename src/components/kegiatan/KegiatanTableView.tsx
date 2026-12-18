@@ -11,7 +11,7 @@ import {
 
 import DesktopTable from "./DesktopTable";
 import MobileList from "./MobileList";
-import Pagination from "./Pagination";
+import Pagination from "../common/Pagination";
 
 type Props = {
   data: Kegiatan[];

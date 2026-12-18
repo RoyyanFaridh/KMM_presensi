@@ -183,11 +183,11 @@ export default function ProfileForm({ user, profile }: Props) {
   function AccountRow({ label, value }: { label: string; value: string }) {
     return (
       <div className="flex items-start justify-between gap-6 border-b border-gray-100 py-4 last:border-0">
-        <p className="w-28 shrink-0 text-[11px] font-medium text-gray-500">
+        <p className="w-28 shrink-0 text-ui-lg font-medium text-gray-500">
           {label}
         </p>
 
-        <p className="min-w-0 flex-1 wrap-break-word text-right text-[12px] font-medium text-gray-900">
+        <p className="min-w-0 flex-1 wrap-break-word text-right text-ui-lg font-medium text-gray-900">
           {value || "-"}
         </p>
       </div>
@@ -198,15 +198,15 @@ export default function ProfileForm({ user, profile }: Props) {
     <main className="flex min-h-[calc(100vh-0px)] items-start bg-gray-50 px-4 py-6 md:h-screen md:overflow-hidden md:px-6 md:py-8">
       <div className="mx-auto w-full max-w-3xl">
         <div className="mb-5">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-teal-600">
+          <p className="text-ui-sm font-semibold uppercase tracking-[0.14em] text-teal-600">
             Pengaturan
           </p>
 
-          <h1 className="mt-1 text-lg font-semibold tracking-tight text-gray-900">
+          <h1 className="mt-1 text-ui-lg font-semibold tracking-tight text-gray-900">
             Profil Admin
           </h1>
 
-          <p className="mt-1 text-[11px] leading-5 text-gray-500">
+          <p className="mt-1 text-ui-lg leading-5 text-gray-500">
             Kelola informasi akun dan password admin.
           </p>
         </div>
@@ -215,11 +215,11 @@ export default function ProfileForm({ user, profile }: Props) {
           <div className="border-b border-gray-100 px-5 py-4">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-[11px] font-semibold tracking-tight text-gray-800">
+                <h2 className="text-ui-lg font-semibold tracking-tight text-gray-800">
                   Informasi Akun
                 </h2>
 
-                <p className="mt-0.5 text-[9px] leading-3.5 text-gray-400">
+                <p className="mt-0.5 text-ui-sm leading-3.5 text-gray-400">
                   Informasi akun yang terdaftar pada sistem GENARA.
                 </p>
               </div>
@@ -254,11 +254,11 @@ export default function ProfileForm({ user, profile }: Props) {
           <div className="border-t border-gray-100 bg-gray-50/70 px-5 py-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[11px] font-medium text-gray-700">
+                <p className="text-ui-lg font-medium text-gray-700">
                   Keamanan Akun
                 </p>
 
-                <p className="mt-0.5 text-[10px] text-gray-400">
+                <p className="mt-0.5 text-ui-base text-gray-400">
                   Perbarui password secara berkala untuk menjaga keamanan akun.
                 </p>
               </div>
@@ -266,7 +266,7 @@ export default function ProfileForm({ user, profile }: Props) {
               <button
                 type="button"
                 onClick={openPasswordModal}
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 text-[11px] font-semibold text-white transition hover:bg-teal-700 active:bg-teal-800"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 text-ui-lg font-semibold text-white transition hover:bg-teal-700 active:bg-teal-800"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -289,7 +289,7 @@ export default function ProfileForm({ user, profile }: Props) {
 
           {passwordMessage && (
             <div className="border-t border-gray-100 px-5 py-3">
-              <div className="flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2.5 text-[10px] font-medium text-green-700">
+              <div className="flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2.5 text-ui-base font-medium text-green-700">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   width="14"
@@ -340,11 +340,11 @@ export default function ProfileForm({ user, profile }: Props) {
                 </div>
 
                 <div className="min-w-0">
-                  <h2 className="text-[11px] font-semibold tracking-tight text-gray-800">
+                  <h2 className="text-ui-lg font-semibold tracking-tight text-gray-800">
                     Ganti Password
                   </h2>
 
-                  <p className="text-[9px] leading-3.5 text-gray-400">
+                  <p className="text-ui-sm leading-3.5 text-gray-400">
                     Masukkan password lama sebelum membuat password baru
                   </p>
                 </div>
@@ -379,7 +379,7 @@ export default function ProfileForm({ user, profile }: Props) {
               className="space-y-4 px-5 py-5"
             >
               {passwordError && (
-                <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-[10px] leading-4 text-red-600">
+                <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-ui-base leading-4 text-red-600">
                   {passwordError}
                 </div>
               )}
@@ -387,7 +387,7 @@ export default function ProfileForm({ user, profile }: Props) {
               <div>
                 <label
                   htmlFor="passwordLama"
-                  className="mb-1.5 block text-[11px] font-medium text-gray-700"
+                  className="mb-1.5 block text-ui-lg font-medium text-gray-700"
                 >
                   Password Lama
                 </label>
@@ -400,7 +400,7 @@ export default function ProfileForm({ user, profile }: Props) {
                     onChange={(event) => setPasswordLama(event.target.value)}
                     disabled={passwordLoading}
                     autoComplete="current-password"
-                    className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 pr-10 text-[11px] text-gray-900 outline-none transition placeholder:text-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 disabled:bg-gray-50"
+                    className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 pr-10 text-ui-lg text-gray-900 outline-none transition placeholder:text-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 disabled:bg-gray-50"
                     placeholder="Masukkan password lama"
                   />
 
@@ -419,7 +419,7 @@ export default function ProfileForm({ user, profile }: Props) {
               <div>
                 <label
                   htmlFor="passwordBaru"
-                  className="mb-1.5 block text-[11px] font-medium text-gray-700"
+                  className="mb-1.5 block text-ui-lg font-medium text-gray-700"
                 >
                   Password Baru
                 </label>
@@ -432,7 +432,7 @@ export default function ProfileForm({ user, profile }: Props) {
                     onChange={(event) => setPasswordBaru(event.target.value)}
                     disabled={passwordLoading}
                     autoComplete="new-password"
-                    className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 pr-10 text-[11px] text-gray-900 outline-none transition placeholder:text-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 disabled:bg-gray-50"
+                    className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 pr-10 text-ui-lg text-gray-900 outline-none transition placeholder:text-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 disabled:bg-gray-50"
                     placeholder="Masukkan password baru"
                   />
 
@@ -447,7 +447,7 @@ export default function ProfileForm({ user, profile }: Props) {
                   />
                 </div>
 
-                <p className="mt-1.5 text-[9px] text-gray-400">
+                <p className="mt-1.5 text-ui-sm text-gray-400">
                   Minimal 6 karakter.
                 </p>
               </div>
@@ -455,7 +455,7 @@ export default function ProfileForm({ user, profile }: Props) {
               <div>
                 <label
                   htmlFor="konfirmasiPassword"
-                  className="mb-1.5 block text-[11px] font-medium text-gray-700"
+                  className="mb-1.5 block text-ui-lg font-medium text-gray-700"
                 >
                   Konfirmasi Password Baru
                 </label>
@@ -470,7 +470,7 @@ export default function ProfileForm({ user, profile }: Props) {
                     }
                     disabled={passwordLoading}
                     autoComplete="new-password"
-                    className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 pr-10 text-[11px] text-gray-900 outline-none transition placeholder:text-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 disabled:bg-gray-50"
+                    className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 pr-10 text-ui-lg text-gray-900 outline-none transition placeholder:text-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 disabled:bg-gray-50"
                     placeholder="Ulangi password baru"
                   />
 
@@ -491,7 +491,7 @@ export default function ProfileForm({ user, profile }: Props) {
                   type="button"
                   onClick={closePasswordModal}
                   disabled={passwordLoading}
-                  className="h-9 rounded-lg border border-gray-200 px-4 text-[11px] font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="h-9 rounded-lg border border-gray-200 px-4 text-ui-lg font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Batal
                 </button>
@@ -499,7 +499,7 @@ export default function ProfileForm({ user, profile }: Props) {
                 <button
                   type="submit"
                   disabled={passwordLoading}
-                  className="h-9 rounded-lg bg-teal-700 px-4 text-[11px] font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="h-9 rounded-lg bg-teal-700 px-4 text-ui-lg font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {passwordLoading ? "Memproses..." : "Simpan Password"}
                 </button>

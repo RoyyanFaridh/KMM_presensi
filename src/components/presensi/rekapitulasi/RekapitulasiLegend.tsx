@@ -28,7 +28,7 @@ const LEGEND_ITEMS = [
 export default function RekapitulasiLegend({ className = "" }: Props) {
   return (
     <div
-      className={`flex flex-wrap items-center gap-x-3 gap-y-2 text-[9px] text-gray-600 ${className}`}
+      className={`flex flex-wrap items-center gap-x-3 gap-y-2 text-ui-sm text-gray-600 ${className}`}
       aria-label="Keterangan status kehadiran"
     >
       {LEGEND_ITEMS.map((item) => (
@@ -53,7 +53,7 @@ export default function RekapitulasiLegend({ className = "" }: Props) {
       </span>
 
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-gray-400">
-        <span className="inline-flex h-2 w-2 shrink-0 items-center justify-center text-[9px]">
+        <span className="inline-flex h-2 w-2 shrink-0 items-center justify-center text-ui-sm">
           -
         </span>
         Tidak Berlaku

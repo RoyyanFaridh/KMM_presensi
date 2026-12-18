@@ -1,41 +1,160 @@
+
 @import "tailwindcss";
+
+/* =========================================================
+   ROOT VARIABLES
+   CSS variables untuk kebutuhan styling native dan inline.
+========================================================= */
 
 :root {
   --background: #F5F7F5;
   --foreground: #202824;
 
-  /* GENARA Charcoal & Green Palette Tokens */
+  /* Brand & Surface */
   --charcoal: #181C1B;
   --dark-surface: #262D29;
   --primary-green: #287A50;
   --hover-green: #206440;
   --accent-green: #65B98A;
   --light-green: #E6F2EA;
+
+  /* General UI */
   --main-bg: #F5F7F5;
   --card-bg: #FFFFFF;
   --primary-text: #202824;
   --secondary-text: #78827C;
   --border-green: #E5EAE6;
+
+  /* Sidebar */
+  --sidebar-muted: #A0ABA5;
+  --sidebar-section: #6B7570;
+  --sidebar-subtle: #8E9892;
+  --sidebar-text: #CAD3CE;
+  --sidebar-border: #333C37;
+
+  /* Typography */
+  --text-ui-xs: 9px;
+  --text-ui-sm: 10px;
+  --text-ui-base: 11px;
+  --text-ui-lg: 12px;
+
+  /* Semantic Status */
+  --status-success: #287A50;
+  --status-success-bg: #E6F2EA;
+
+  --status-warning: #D97706;
+  --status-warning-bg: #FEF3C7;
+
+  --status-danger: #DC2626;
+  --status-danger-bg: #FEF2F2;
+
+  --status-info: #2563EB;
+  --status-info-bg: #EFF6FF;
 }
 
+/* =========================================================
+   TAILWIND THEME
+   Semua token di sini menghasilkan utility class Tailwind.
+========================================================= */
+
 @theme {
+  /* Font */
+  --font-sans: var(--font-poppins), system-ui, -apple-system, sans-serif;
+
+  /* Brand & Surface */
   --color-charcoal: #181C1B;
   --color-dark-surface: #262D29;
   --color-primary-green: #287A50;
   --color-hover-green: #206440;
   --color-accent-green: #65B98A;
   --color-light-green: #E6F2EA;
+
+  /* General UI */
   --color-main-bg: #F5F7F5;
   --color-card-bg: #FFFFFF;
   --color-primary-text: #202824;
   --color-secondary-text: #78827C;
   --color-border-green: #E5EAE6;
-  --font-sans: var(--font-poppins), system-ui, -apple-system, sans-serif;
+
+  /* Sidebar */
+  --color-sidebar-muted: #A0ABA5;
+  --color-sidebar-section: #6B7570;
+  --color-sidebar-subtle: #8E9892;
+  --color-sidebar-text: #CAD3CE;
+  --color-sidebar-border: #333C37;
+
+  /* Semantic Status */
+  --color-status-success: #287A50;
+  --color-status-success-bg: #E6F2EA;
+
+  --color-status-warning: #D97706;
+  --color-status-warning-bg: #FEF3C7;
+
+  --color-status-danger: #DC2626;
+  --color-status-danger-bg: #FEF2F2;
+
+  --color-status-info: #2563EB;
+  --color-status-info-bg: #EFF6FF;
+
+  /* Custom Typography */
+  --text-ui-xs: 9px;
+  --text-ui-sm: 10px;
+  --text-ui-base: 11px;
+  --text-ui-lg: 12px;
+
+  /* Custom Container Width */
+  --container-8xl: 90rem;
+  --container-9xl: 96rem;
+}
+
+/* =========================================================
+   GLOBAL BASE STYLES
+========================================================= */
+
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: #F5F7F5;
-  color: #202824;
-  font-family: var(--font-poppins), system-ui, -apple-system, sans-serif;
   min-height: 100vh;
+  background-color: var(--main-bg);
+  color: var(--primary-text);
+  font-family: var(--font-poppins), system-ui, -apple-system, sans-serif;
+}
+
+/* =========================================================
+   SIKEMA TYPOGRAPHY
+   Digunakan khusus pada halaman fitur admin Sikema.
+   Dashboard dan halaman publik tidak terpengaruh.
+========================================================= */
+
+.sikema-ui-match .text-ui-xs {
+  font-size: var(--text-ui-xs);
+  line-height: 1.35;
+}
+
+.sikema-ui-match .text-ui-sm {
+  font-size: var(--text-ui-sm);
+  line-height: 1.4;
+}
+
+.sikema-ui-match .text-ui-base {
+  font-size: var(--text-ui-base);
+  line-height: 1.45;
+}
+
+.sikema-ui-match .text-ui-lg {
+  font-size: var(--text-ui-lg);
+  line-height: 1.5;
+}
+
+/* =========================================================
+   ACCESSIBILITY
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

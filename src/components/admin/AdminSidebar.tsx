@@ -1,73 +1,49 @@
-
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import LogoutButton from "./LogoutButton";
 import { createClient } from "../../backend/supabase/client";
+import { Avatar, BrandLogo, IconButton } from "../common";
+import {
+  CalendarIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  CloseIcon,
+  DashboardIcon,
+  MenuIcon,
+  PresensiIcon,
+  ProfileIcon,
+  UsersIcon,
+} from "../common/icons";
 
-const menuItems = [
+type Account = {
+  nama: string;
+  email: string;
+  desa: string | null;
+};
+
+const MENU_ITEMS = [
   {
     label: "Dashboard",
     href: "/admin",
-    icon: (
-      <svg
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="h-4 w-4"
-        aria-hidden="true"
-      >
-        <rect x="3" y="3" width="5" height="5" rx="1" />
-        <rect x="12" y="3" width="5" height="5" rx="1" />
-        <rect x="3" y="12" width="5" height="5" rx="1" />
-        <rect x="12" y="12" width="5" height="5" rx="1" />
-      </svg>
-    ),
+    icon: <DashboardIcon className="h-4 w-4 shrink-0" />,
   },
   {
-    label: "Generus",
+    label: "Muda-Mudi",
     href: "/admin/mudamudi",
-    icon: (
-      <svg
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="h-4 w-4"
-        aria-hidden="true"
-      >
-        <circle cx="10" cy="6" r="3" />
-        <path
-          d="M4.5 17c.5-3 2.4-4.5 5.5-4.5s5 1.5 5.5 4.5"
-          strokeLinecap="round"
-        />
-      </svg>
-    ),
+    icon: <UsersIcon className="h-4 w-4 shrink-0" />,
   },
   {
     label: "Kegiatan",
     href: "/admin/kegiatan",
-    icon: (
-      <svg
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="h-4 w-4"
-        aria-hidden="true"
-      >
-        <rect x="3" y="4.5" width="14" height="12" rx="1.5" />
-        <path d="M6.5 3v3M13.5 3v3M3 8h14" strokeLinecap="round" />
-      </svg>
-    ),
+    icon: <CalendarIcon className="h-4 w-4 shrink-0" />,
   },
 ];
 
-const presensiSubmenu = [
+const PRESENSI_SUBMENU = [
   {
     label: "Monitoring",
     href: "/admin/presensi/monitoring",
@@ -78,167 +54,76 @@ const presensiSubmenu = [
   },
 ];
 
-type Account = {
-  nama: string;
-  email: string;
-  desa: string | null;
+const SIDEBAR_STYLES = {
+  background: "bg-[#181C1B]",
+  border: "border-[#262D29]",
+  active: "bg-[#287A50] text-white",
+  inactive: "text-[#A0ABA5] hover:bg-[#262D29] hover:text-white",
+  muted: "text-[#8E9892]",
+  section: "text-[#6B7570]",
 };
 
-function ChevronIcon({ open }: { open: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      className={[
-        "h-4 w-4 shrink-0 text-[#78827C]",
-        "transition-transform duration-200",
-        open ? "rotate-180 text-[#65B98A]" : "",
-      ].join(" ")}
-      aria-hidden="true"
-    >
-      <path
-        d="m5.5 7.5 4.5 4.5 4.5-4.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+const BASE_ITEM_CLASS =
+  "group relative flex h-10 w-full items-center rounded-xl text-[12px] font-medium transition-[background-color,color] duration-200 ease-out";
 
-function PresensiIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <path d="M5 3.5h7l3 3v10H5z" strokeLinejoin="round" />
-      <path d="M12 3.5V7h3M7.5 10h5M7.5 13h5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ProfileIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <circle cx="10" cy="6.5" r="2.75" />
-      <path
-        d="M4.5 17c.55-3.05 2.4-4.75 5.5-4.75s4.95 1.7 5.5 4.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function HistoryIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <path
-        d="M3.5 10a6.5 6.5 0 1 0 1.9-4.6L3.5 7.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M3.5 3.5v4h4M10 6.5v3.8l2.5 1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function LogoutIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <path
-        d="M8 3.5H4.5A1.5 1.5 0 0 0 3 5v10a1.5 1.5 0 0 0 1.5 1.5H8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M11 6.5 14.5 10 11 13.5M7.5 10h7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function MenuLinks({ onNavigate }: { onNavigate?: () => void }) {
+function MenuLinks({
+  collapsed = false,
+  onNavigate,
+  onInteract,
+}: {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+  onInteract?: () => void;
+}) {
   const pathname = usePathname();
 
   const presensiActive = pathname.startsWith("/admin/presensi");
-
   const [presensiOpen, setPresensiOpen] = useState(presensiActive);
 
   useEffect(() => {
-    if (presensiActive) {
-      setPresensiOpen(true);
-    }
+    if (presensiActive) setPresensiOpen(true);
   }, [presensiActive]);
 
-  function isActive(href: string) {
-    return href === "/admin"
-      ? pathname === "/admin"
-      : pathname.startsWith(href);
-  }
+  const isActive = (href: string) =>
+    href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
+
+  const handleNavigate = () => {
+    onInteract?.();
+    onNavigate?.();
+  };
+
+  const handlePresensiClick = () => {
+    onInteract?.();
+    setPresensiOpen((current) => !current);
+  };
+
+  const itemClass = (active: boolean) =>
+    [
+      BASE_ITEM_CLASS,
+      collapsed ? "justify-center px-0" : "gap-3 px-3",
+      active ? SIDEBAR_STYLES.active : SIDEBAR_STYLES.inactive,
+    ].join(" ");
 
   return (
     <div className="space-y-1">
-      {menuItems.map((item) => {
+      {MENU_ITEMS.map((item) => {
         const active = isActive(item.href);
 
         return (
           <Link
             key={item.href}
             href={item.href}
-            onClick={onNavigate}
-            className={[
-              "group flex items-center gap-3 rounded-xl px-3 py-2.5",
-              "text-[12px] font-medium transition-all duration-150",
-              active
-                ? "bg-[#287A50] text-white shadow-xs"
-                : "text-[#A0ABA5] hover:bg-[#262D29] hover:text-white",
-            ].join(" ")}
+            onClick={handleNavigate}
+            title={collapsed ? item.label : undefined}
+            aria-label={collapsed ? item.label : undefined}
+            aria-current={active ? "page" : undefined}
+            className={itemClass(active)}
           >
-            <span
-              className={[
-                "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
-                "transition-colors",
-                active
-                  ? "bg-white/15 text-white"
-                  : "text-[#78827C] group-hover:text-white",
-              ].join(" ")}
-            >
-              {item.icon}
-            </span>
+            {item.icon}
 
-            <span>{item.label}</span>
+            {!collapsed && (
+              <span className="min-w-0 truncate">{item.label}</span>
+            )}
           </Link>
         );
       })}
@@ -246,49 +131,49 @@ function MenuLinks({ onNavigate }: { onNavigate?: () => void }) {
       <div>
         <button
           type="button"
-          onClick={() => setPresensiOpen((current) => !current)}
+          onClick={handlePresensiClick}
+          title={collapsed ? "Presensi" : undefined}
+          aria-label={collapsed ? "Presensi" : undefined}
           aria-expanded={presensiOpen}
-          className={[
-            "group flex w-full items-center gap-3 rounded-xl px-3 py-2.5",
-            "text-[12px] font-medium transition-all duration-150",
-            presensiActive
-              ? "bg-[#287A50] text-white shadow-xs"
-              : "text-[#A0ABA5] hover:bg-[#262D29] hover:text-white",
-          ].join(" ")}
+          aria-controls="admin-presensi-submenu"
+          className={itemClass(presensiActive)}
         >
-          <span
-            className={[
-              "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
-              "transition-colors",
-              presensiActive
-                ? "bg-white/15 text-white"
-                : "text-[#78827C] group-hover:text-white",
-            ].join(" ")}
-          >
-            <PresensiIcon />
-          </span>
+          <PresensiIcon className="h-4 w-4 shrink-0" />
 
-          <span className="flex-1 text-left">Presensi</span>
+          {!collapsed && (
+            <>
+              <span className="flex-1 text-left">Presensi</span>
 
-          <ChevronIcon open={presensiOpen} />
+              <ChevronDownIcon
+                className={`h-4 w-4 shrink-0 transition-transform duration-300 ${
+                  presensiOpen
+                    ? "rotate-180 text-accent-green"
+                    : "text-secondary-text"
+                }`}
+              />
+            </>
+          )}
         </button>
 
-        {presensiOpen && (
-          <div className="ml-5 mt-1.5 space-y-1 border-l border-[#262D29] pl-3">
-            {presensiSubmenu.map((item) => {
+        {presensiOpen && !collapsed && (
+          <div
+            id="admin-presensi-submenu"
+            className="ml-5 mt-1.5 space-y-1 border-l border-dark-surface pl-3"
+          >
+            {PRESENSI_SUBMENU.map((item) => {
               const active = pathname === item.href;
 
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  onClick={onNavigate}
+                  onClick={handleNavigate}
+                  aria-current={active ? "page" : undefined}
                   className={[
-                    "block rounded-lg px-3 py-2 text-[11px] font-medium",
-                    "transition-colors",
+                    "block rounded-lg px-3 py-2 text-ui-base font-medium transition-colors duration-200",
                     active
-                      ? "bg-[#262D29] text-[#65B98A] font-semibold"
-                      : "text-[#8E9892] hover:bg-[#262D29] hover:text-white",
+                      ? "bg-[#287A50] font-semibold text-white"
+                      : "text-sidebar-subtle hover:bg-charcoal hover:text-white",
                   ].join(" ")}
                 >
                   {item.label}
@@ -302,41 +187,19 @@ function MenuLinks({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function Brand() {
-  return (
-    <div className="flex items-center gap-3">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#287A50] text-[11px] font-bold tracking-tight text-white shadow-sm ring-1 ring-white/10">
-        GN
-      </div>
-
-      <div className="min-w-0">
-        <h1 className="truncate text-[14px] font-bold tracking-tight text-white">
-          GENARA
-        </h1>
-
-        <p className="truncate text-[9px] font-medium leading-4 text-[#8E9892]">
-          Generus Administrasi
-        </p>
-
-        <p className="truncate text-[9px] font-medium leading-3 text-[#8E9892]">
-          dan Presensi
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function AccountSection({
   account,
+  collapsed = false,
   onNavigate,
+  onInteract,
 }: {
   account: Account;
+  collapsed?: boolean;
   onNavigate?: () => void;
+  onInteract?: () => void;
 }) {
   const pathname = usePathname();
-
   const [accountOpen, setAccountOpen] = useState(false);
-
   const accountRef = useRef<HTMLDivElement>(null);
 
   const profileActive = pathname.startsWith("/admin/profil");
@@ -344,21 +207,10 @@ function AccountSection({
 
   const accountLabel =
     account.nama.trim() ||
-    (account.desa === null ? "Admin Daerah" : `Admin ${account.desa}`);
-
-  const initials =
-    accountLabel
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((word) => word[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase() || "AD";
+    (account.desa ? `Admin ${account.desa}` : "Admin SIKEMA");
 
   useEffect(() => {
-    if (!accountOpen) {
-      return;
-    }
+    if (!accountOpen) return;
 
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -369,86 +221,92 @@ function AccountSection({
       }
     }
 
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setAccountOpen(false);
+    }
+
     document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
 
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
     };
   }, [accountOpen]);
 
-  function handleNavigate() {
+  const handleNavigate = useCallback(() => {
     setAccountOpen(false);
+    onInteract?.();
     onNavigate?.();
-  }
+  }, [onNavigate, onInteract]);
+
+  const accountMenuItems = [
+    {
+      label: "Profil",
+      href: "/admin/profil",
+      icon: <ProfileIcon className="h-4 w-4" />,
+      active: profileActive,
+    },
+    {
+      label: "Riwayat Aktivitas",
+      href: "/admin/riwayat",
+      icon: <CalendarIcon className="h-4 w-4" />,
+      active: historyActive,
+    },
+  ];
 
   return (
-    <div ref={accountRef} className="relative border-t border-[#262D29] p-3">
-      <p className="mb-2 px-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#6B7570]">
-        Akun
-      </p>
+    <div
+      ref={accountRef}
+      className={[
+        "relative shrink-0 border-t border-dark-surface",
+        collapsed ? "p-2" : "p-3",
+      ].join(" ")}
+    >
+      {!collapsed && (
+        <p className="mb-2 px-2 text-ui-xs font-semibold uppercase tracking-[0.14em] text-sidebar-section">
+          Akun
+        </p>
+      )}
 
       {accountOpen && (
         <div
           className={[
-            "absolute z-60",
-            "bottom-3 left-full ml-2",
-            "w-48",
-            "md:bottom-3 md:left-full md:ml-2",
-            "max-md:bottom-full max-md:left-3 max-md:right-3 max-md:mb-2 max-md:w-auto max-md:ml-0",
+            "absolute z-60 w-52",
+            collapsed ? "bottom-2 left-full ml-2" : "bottom-3 left-full ml-2",
+            "max-md:bottom-full max-md:left-3 max-md:right-3 max-md:mb-2 max-md:ml-0 max-md:w-auto",
           ].join(" ")}
         >
-          <div className="overflow-hidden rounded-xl border border-[#333C37] bg-[#262D29] p-1.5 shadow-2xl shadow-black/40">
-            <Link
-              href="/admin/profil"
-              onClick={handleNavigate}
-              className={[
-                "group flex w-full items-center gap-2.5 rounded-lg",
-                "px-2.5 py-2",
-                "text-[11px] font-medium transition-colors",
-                profileActive
-                  ? "bg-[#287A50] text-white"
-                  : "text-[#CAD3CE] hover:bg-[#181C1B] hover:text-white",
-              ].join(" ")}
-            >
-              <span
+          <div className="overflow-hidden rounded-xl border border-sidebar-border bg-dark-surface p-1.5 shadow-2xl shadow-black/40">
+            {accountMenuItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={handleNavigate}
+                aria-current={item.active ? "page" : undefined}
                 className={[
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
-                  profileActive
-                    ? "bg-white/20 text-white"
-                    : "bg-[#181C1B] text-[#78827C] group-hover:text-white",
+                  "group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-ui-base font-medium transition-colors",
+                  item.active
+                    ? "bg-[#287A50] text-white"
+                    : "text-sidebar-text hover:bg-charcoal hover:text-white",
                 ].join(" ")}
               >
-                <ProfileIcon />
-              </span>
+                <span
+                  className={[
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
+                    item.active
+                      ? "bg-white/20 text-white"
+                      : "bg-charcoal text-secondary-text group-hover:text-white",
+                  ].join(" ")}
+                >
+                  {item.icon}
+                </span>
 
-              <span>Profil</span>
-            </Link>
+                <span>{item.label}</span>
+              </Link>
+            ))}
 
-            <Link
-              href="/admin/riwayat"
-              onClick={handleNavigate}
-              className={[
-                "group flex w-full items-center gap-2.5 rounded-lg",
-                "px-2.5 py-2",
-                "text-[11px] font-medium transition-colors",
-                historyActive
-                  ? "bg-[#287A50] text-white"
-                  : "text-[#CAD3CE] hover:bg-[#181C1B] hover:text-white",
-              ].join(" ")}
-            >
-              <span
-                className={[
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
-                  historyActive
-                    ? "bg-white/20 text-white"
-                    : "bg-[#181C1B] text-[#78827C] group-hover:text-white",
-                ].join(" ")}
-              >
-                <HistoryIcon />
-              </span>
-
-              <span>Riwayat Aktivitas</span>
-            </Link>
+            <div className="my-1.5 border-t border-sidebar-border" />
 
             <LogoutButton
               onCloseMenu={() => {
@@ -462,30 +320,49 @@ function AccountSection({
 
       <button
         type="button"
-        onClick={() => setAccountOpen((current) => !current)}
+        onClick={() => {
+          onInteract?.();
+          setAccountOpen((current) => !current);
+        }}
+        title={collapsed ? accountLabel : undefined}
+        aria-label="Menu akun administrator"
         aria-expanded={accountOpen}
-        aria-haspopup="menu"
+        aria-haspopup="true"
         className={[
-          "group flex w-full items-center gap-3 rounded-xl",
-          "px-2.5 py-2.5 text-left transition-colors",
-          accountOpen ? "bg-[#262D29]" : "hover:bg-[#262D29]",
+          "group flex w-full items-center rounded-xl text-left transition-colors duration-200",
+          collapsed
+            ? "mx-auto h-10 w-10 justify-center p-0"
+            : "gap-3 px-2.5 py-2.5",
+          accountOpen ? "bg-dark-surface" : "hover:bg-dark-surface",
         ].join(" ")}
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#287A50] text-[10px] font-bold text-white shadow-xs">
-          {initials}
-        </div>
+        <Avatar
+          name={accountLabel}
+          size="sm"
+          className="bg-[#287A50] text-white"
+        />
 
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-semibold text-white">
-            {accountLabel}
-          </p>
+        {!collapsed && (
+          <>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-ui-base font-semibold text-white">
+                {accountLabel}
+              </p>
 
-          <p className="mt-0.5 truncate text-[9px] text-[#8E9892]">
-            {account.email || "Akun administrator"}
-          </p>
-        </div>
+              <p className="mt-0.5 truncate text-ui-xs text-sidebar-subtle">
+                {account.email || "Akun administrator"}
+              </p>
+            </div>
 
-        <ChevronIcon open={accountOpen} />
+            <ChevronDownIcon
+              className={`h-4 w-4 shrink-0 transition-transform duration-300 ${
+                accountOpen
+                  ? "rotate-180 text-accent-green"
+                  : "text-secondary-text"
+              }`}
+            />
+          </>
+        )}
       </button>
     </div>
   );
@@ -493,38 +370,97 @@ function AccountSection({
 
 function SidebarContent({
   account,
+  collapsed = false,
+  onToggleCollapse,
   onNavigate,
+  onInteract,
 }: {
   account: Account;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   onNavigate?: () => void;
+  onInteract?: () => void;
 }) {
   return (
-    <div className="flex h-full flex-col bg-[#181C1B]">
-      <div className="border-b border-[#262D29] px-4 py-4">
-        <Brand />
+    <div className="flex h-full min-h-0 w-full flex-col bg-charcoal">
+      {/* Header */}
+      <div
+        className={[
+          "flex h-18.25 shrink-0 items-center border-b border-dark-surface transition-[padding] duration-300",
+          collapsed ? "justify-center px-2" : "justify-between gap-2 px-4",
+        ].join(" ")}
+      >
+        {collapsed ? (
+          <div
+            aria-label="SIKEMA"
+            title="SIKEMA"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#287A50] text-sm font-bold text-white"
+          >
+            S
+          </div>
+        ) : (
+          <div className="min-w-0">
+            <BrandLogo size="md" variant="dark" />
+          </div>
+        )}
+
+        {!collapsed && onToggleCollapse && (
+          <IconButton
+            label="Ciutkan sidebar"
+            size="sm"
+            variant="ghost"
+            onClick={onToggleCollapse}
+            className="shrink-0 text-sidebar-subtle hover:bg-dark-surface hover:text-white"
+          >
+            <ChevronLeftIcon className="h-4 w-4" />
+          </IconButton>
+        )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-5">
-        <p className="mb-2 px-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#6B7570]">
-          Menu Utama
-        </p>
+      {/* Main Navigation */}
+      <nav
+        aria-label="Navigasi admin"
+        className={[
+          "min-h-0 flex-1 overflow-y-auto overflow-x-hidden transition-[padding] duration-300",
+          collapsed ? "px-2 py-5" : "px-3 py-5",
+        ].join(" ")}
+      >
+        {!collapsed && (
+          <p className="mb-2 px-2 text-ui-xs font-semibold uppercase tracking-[0.14em] text-sidebar-section">
+            Menu Utama
+          </p>
+        )}
 
-        <MenuLinks onNavigate={onNavigate} />
+        <MenuLinks
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+          onInteract={onInteract}
+        />
       </nav>
 
-      <AccountSection account={account} onNavigate={onNavigate} />
+      {/* Account */}
+      <AccountSection
+        account={account}
+        collapsed={collapsed}
+        onNavigate={onNavigate}
+        onInteract={onInteract}
+      />
     </div>
   );
 }
 
 export default function AdminSidebar() {
   const [isOpen, setIsOpen] = useState(false);
+  const [isPinnedOpen, setIsPinnedOpen] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
 
   const [account, setAccount] = useState<Account>({
     nama: "",
     email: "",
     desa: null,
   });
+
+  const isExpanded = isPinnedOpen || isHovered;
 
   useEffect(() => {
     let mounted = true;
@@ -536,9 +472,7 @@ export default function AdminSidebar() {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (!user || !mounted) {
-        return;
-      }
+      if (!user || !mounted) return;
 
       const { data: profile } = await supabase
         .from("admin_profiles")
@@ -546,9 +480,7 @@ export default function AdminSidebar() {
         .eq("id", user.id)
         .single();
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       setAccount({
         nama: profile?.nama ?? "",
@@ -564,80 +496,123 @@ export default function AdminSidebar() {
     };
   }, []);
 
-  function closeMobileMenu() {
+  const closeMobileMenu = useCallback(() => {
     setIsOpen(false);
-  }
+  }, []);
+
+  const pinSidebarOpen = useCallback(() => {
+    setIsPinnedOpen(true);
+    setIsHovered(false);
+  }, []);
+
+  const collapseSidebar = useCallback(() => {
+    setIsPinnedOpen(false);
+    setIsHovered(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") closeMobileMenu();
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen, closeMobileMenu]);
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center border-b border-[#262D29] bg-[#181C1B] px-4 md:hidden">
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          aria-label="Buka menu"
-          className="relative z-50 flex h-8 w-8 items-center justify-center rounded-lg text-white transition hover:bg-[#262D29] active:bg-[#2D3530]"
-        >
-          <svg
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            className="h-5 w-5"
-            aria-hidden="true"
+      {/* Mobile Topbar */}
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-dark-surface bg-charcoal px-4 md:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconButton
+            label="Buka menu navigasi"
+            size="sm"
+            variant="ghost"
+            onClick={() => setIsOpen(true)}
+            className="text-white hover:bg-dark-surface"
           >
-            <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" strokeLinecap="round" />
-          </svg>
-        </button>
+            <MenuIcon className="h-5 w-5" />
+          </IconButton>
 
-        <div className="ml-2.5 min-w-0">
-          <p className="truncate text-[12px] font-bold text-white">
-            GENARA
-          </p>
-
-          <p className="truncate text-[9px] text-[#8E9892]">
-            Generus Administrasi & Presensi
-          </p>
+          <BrandLogo size="sm" variant="dark" />
         </div>
       </header>
 
-      <aside className="hidden h-screen w-60 shrink-0 flex-col border-r border-[#262D29] bg-[#181C1B] md:flex">
-        <SidebarContent account={account} />
+      {/* Desktop Sidebar */}
+      <aside
+        aria-label="Sidebar administrator"
+        className={[
+          "sticky top-0 z-30 hidden h-screen shrink-0 overflow-visible border-r border-dark-surface bg-charcoal md:block",
+          "transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          isPinnedOpen ? "w-60" : "w-14",
+        ].join(" ")}
+      >
+        <div
+          onMouseEnter={() => {
+            if (!isPinnedOpen) setIsHovered(true);
+          }}
+          onMouseLeave={() => {
+            if (!isPinnedOpen) setIsHovered(false);
+          }}
+          className={[
+            "top-0 h-full overflow-visible",
+            "transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+            isPinnedOpen
+              ? "relative z-30 w-60"
+              : isHovered
+                ? "absolute left-0 z-50 w-60 shadow-[12px_0_32px_rgba(0,0,0,0.28)]"
+                : "absolute left-0 z-30 w-14",
+          ].join(" ")}
+        >
+          <SidebarContent
+            account={account}
+            collapsed={!isExpanded}
+            onToggleCollapse={isPinnedOpen ? collapseSidebar : undefined}
+            onInteract={pinSidebarOpen}
+          />
+        </div>
       </aside>
 
+      {/* Mobile Drawer */}
       {isOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <button
             type="button"
-            aria-label="Tutup menu"
+            aria-label="Tutup menu navigasi"
             onClick={closeMobileMenu}
             className="absolute inset-0 bg-black/60 backdrop-blur-xs"
           />
 
-          <aside className="relative flex h-full w-72 flex-col bg-[#181C1B] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#262D29] px-4 py-4">
-              <Brand />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu navigasi admin"
+            className="relative flex h-full w-72 max-w-[85vw] flex-col bg-charcoal shadow-2xl"
+          >
+            <div className="flex h-18.25 shrink-0 items-center justify-between border-b border-dark-surface px-4">
+              <BrandLogo size="md" variant="dark" />
 
-              <button
-                type="button"
+              <IconButton
+                label="Tutup menu"
+                size="sm"
+                variant="ghost"
                 onClick={closeMobileMenu}
-                aria-label="Tutup menu"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#8E9892] transition hover:bg-[#262D29] hover:text-white"
+                className="text-sidebar-subtle hover:bg-dark-surface hover:text-white"
               >
-                <svg
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  className="h-4 w-4"
-                  aria-hidden="true"
-                >
-                  <path d="m5 5 10 10M15 5 5 15" strokeLinecap="round" />
-                </svg>
-              </button>
+                <CloseIcon className="h-4 w-4" />
+              </IconButton>
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-3 py-5">
-              <p className="mb-2 px-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#6B7570]">
+            <nav
+              aria-label="Navigasi admin"
+              className="min-h-0 flex-1 overflow-y-auto px-3 py-5"
+            >
+              <p className="mb-2 px-2 text-ui-xs font-semibold uppercase tracking-[0.14em] text-sidebar-section">
                 Menu Utama
               </p>
 

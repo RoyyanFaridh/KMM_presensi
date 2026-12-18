@@ -375,13 +375,20 @@ export function ScannerManual({
 
   return (
     <div>
+      <style jsx global>{`
+        #${QR_REGION_ID} video {
+          transform: none !important;
+          -webkit-transform: none !important;
+        }
+      `}</style>
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-2.5 sm:px-5">
         <div className="min-w-0">
-          <h2 className="text-xs font-semibold text-gray-800">
+          <h2 className="text-ui-lg font-semibold text-gray-800">
             Kamera Scanner
           </h2>
 
-          <p className="mt-0.5 text-[10px] text-gray-400">
+          <p className="mt-0.5 text-ui-base text-gray-400">
             Arahkan QR personal Generus ke kamera.
           </p>
         </div>
@@ -391,11 +398,10 @@ export function ScannerManual({
             type="button"
             onClick={onToggleSound}
             aria-pressed={soundEnabled}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-medium transition-colors ${
-              soundEnabled
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-ui-base font-medium transition-colors ${soundEnabled
                 ? "border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100"
                 : "border-gray-200 bg-white text-gray-500 hover:bg-gray-50 hover:text-gray-700"
-            }`}
+              }`}
             title={
               soundEnabled
                 ? "Matikan suara notifikasi"
@@ -452,13 +458,12 @@ export function ScannerManual({
             {soundEnabled ? "Suara aktif" : "Aktifkan suara"}
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5 text-[10px]">
+          <div className="flex shrink-0 items-center gap-1.5 text-ui-base">
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isScanning
+              className={`h-1.5 w-1.5 rounded-full ${isScanning
                   ? "animate-pulse bg-emerald-500"
                   : "bg-gray-300"
-              }`}
+                }`}
             />
 
             <span
@@ -493,7 +498,7 @@ export function ScannerManual({
               <div className="text-center text-white">
                 <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-white" />
 
-                <p className="mt-3 text-[11px] font-medium sm:text-xs">
+                <p className="mt-3 text-ui-lg font-medium sm:text-ui-lg">
                   Menyiapkan kamera
                 </p>
               </div>
@@ -518,11 +523,11 @@ export function ScannerManual({
                   />
                 </svg>
 
-                <p className="mt-3 text-xs font-semibold">
+                <p className="mt-3 text-ui-lg font-semibold">
                   Pilih Kegiatan Terlebih Dahulu
                 </p>
 
-                <p className="mt-1 text-[10px] text-gray-400">
+                <p className="mt-1 text-ui-base text-gray-400">
                   Kamera akan aktif setelah kegiatan dipilih.
                 </p>
               </div>
@@ -549,11 +554,11 @@ export function ScannerManual({
                   </svg>
                 </div>
 
-                <p className="mt-3 text-xs font-semibold">
+                <p className="mt-3 text-ui-lg font-semibold">
                   Kamera Bermasalah
                 </p>
 
-                <p className="mt-1 text-[10px] leading-relaxed text-gray-400">
+                <p className="mt-1 text-ui-base leading-relaxed text-gray-400">
                   {activeError}
                 </p>
 
@@ -563,7 +568,7 @@ export function ScannerManual({
                     onRetry();
                     void startScanner(true);
                   }}
-                  className="mt-4 rounded-lg bg-teal-600 px-4 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-teal-700 active:bg-teal-800"
+                  className="mt-4 rounded-lg bg-teal-600 px-4 py-2 text-ui-lg font-semibold text-white transition-colors hover:bg-teal-700 active:bg-teal-800"
                 >
                   Coba Lagi
                 </button>
@@ -573,7 +578,7 @@ export function ScannerManual({
         </div>
 
         {!activeError && kegiatanReady && (
-          <p className="mt-3 w-full text-center text-[10px] leading-4 text-gray-400">
+          <p className="mt-3 w-full text-center text-ui-base leading-4 text-gray-400">
             Posisikan QR di dalam kotak. Scanner tetap aktif
             untuk peserta berikutnya.
           </p>

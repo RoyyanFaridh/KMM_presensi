@@ -1,4 +1,3 @@
-
 "use server";
 
 import { requireAdmin } from "../auth/admin";
@@ -13,6 +12,7 @@ import type {
   RekapitulasiStatus,
 } from "./types";
 
+type AsalPeserta = "Umum" | "Pondok";
 type FilterValue = string | string[];
 
 type GetRekapitulasiParams = {
@@ -34,6 +34,7 @@ type KegiatanRekap = {
   jam_mulai: string;
   jam_selesai: string;
   lokasi: string;
+  asal_peserta: AsalPeserta[] | null;
   desa: string[] | null;
   kelompok: string[] | null;
   kelas: string[] | null;
@@ -45,6 +46,7 @@ type KegiatanRekap = {
 type MudamudiRekap = {
   id: number;
   nama: string;
+  asal_peserta: AsalPeserta;
   desa: string;
   kelompok: string;
   kelas: string;
@@ -57,6 +59,7 @@ type SnapshotRekap = {
   kegiatan_id: number;
   mudamudi_id: number;
   nama_snapshot: string | null;
+  asal_peserta_snapshot: AsalPeserta | null;
   desa_snapshot: string | null;
   kelompok_snapshot: string | null;
   kelas_snapshot: string | null;
@@ -136,9 +139,11 @@ function mapKegiatan(item: KegiatanRekap): RekapitulasiKegiatan {
     jam_mulai: item.jam_mulai,
     jam_selesai: item.jam_selesai,
     lokasi: item.lokasi,
+    asal_peserta: item.asal_peserta,
     desa: item.desa,
     kelompok: item.kelompok,
     kelas: item.kelas,
+    jenjang: item.jenjang,
     jenis_kelamin: item.jenis_kelamin,
   };
 }
@@ -154,22 +159,15 @@ function matchesFilters(
     desaFilters.length === 0 || desaFilters.includes(mudamudi.desa);
 
   const matchesKelompok =
-    kelompokFilters.length === 0 ||
-    kelompokFilters.includes(mudamudi.kelompok);
+    kelompokFilters.length === 0 || kelompokFilters.includes(mudamudi.kelompok);
 
   const matchesKelas =
     kelasFilters.length === 0 || kelasFilters.includes(mudamudi.kelas);
 
   const matchesSearch =
-    !keyword ||
-    mudamudi.nama.toLowerCase().includes(keyword.toLowerCase());
+    !keyword || mudamudi.nama.toLowerCase().includes(keyword.toLowerCase());
 
-  return (
-    matchesDesa &&
-    matchesKelompok &&
-    matchesKelas &&
-    matchesSearch
-  );
+  return matchesDesa && matchesKelompok && matchesKelas && matchesSearch;
 }
 
 async function fetchAllMudamudi(
@@ -182,7 +180,7 @@ async function fetchAllMudamudi(
     const { data, error } = await supabase
       .from("mudamudi")
       .select(
-        "id, nama, desa, kelompok, kelas, jenjang, jenis_kelamin, deleted_at",
+        "id, nama, asal_peserta, desa, kelompok, kelas, jenjang, jenis_kelamin, deleted_at",
       )
       .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
@@ -244,10 +242,11 @@ export async function getRekapitulasiPresensi({
     );
   }
 
+  // 1. Ambil kegiatan beserta seluruh kriteria target.
   let kegiatanQuery = supabase
     .from("kegiatan")
     .select(
-      "id, nama, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, lokasi, desa, kelompok, kelas, jenjang, jenis_kelamin, target_frozen_at",
+      "id, nama, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, lokasi, asal_peserta, desa, kelompok, kelas, jenjang, jenis_kelamin, target_frozen_at",
     )
     .order("tanggal_mulai", { ascending: false })
     .order("jam_mulai", { ascending: false });
@@ -275,6 +274,7 @@ export async function getRekapitulasiPresensi({
     }
 
     const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
+
     const endDate = new Date(Date.UTC(year, month, 1))
       .toISOString()
       .slice(0, 10);
@@ -319,13 +319,14 @@ export async function getRekapitulasiPresensi({
     canAccessKegiatan(kegiatan, admin.desa, admin.isSuperAdmin),
   );
 
-  // Freeze kegiatan yang sudah selesai tetapi belum dibekukan snapshot-nya
+  // 2. Bekukan snapshot kegiatan yang sudah berakhir.
   for (const item of kegiatanData) {
     if (item.target_frozen_at === null && item.tanggal_selesai) {
       const didFreeze = await freezeKegiatanSnapshotIfNeeded({
         id: item.id,
         tanggal_selesai: item.tanggal_selesai,
         jam_selesai: item.jam_selesai,
+        asal_peserta: item.asal_peserta,
         desa: item.desa,
         kelompok: item.kelompok,
         kelas: item.kelas,
@@ -340,6 +341,7 @@ export async function getRekapitulasiPresensi({
     }
   }
 
+  // 3. Ambil snapshot dari seluruh kegiatan yang sudah dibekukan.
   const kegiatanFrozenIds = kegiatanData
     .filter((item) => item.target_frozen_at !== null)
     .map((item) => item.id);
@@ -350,7 +352,7 @@ export async function getRekapitulasiPresensi({
     const snapshotResult = await supabase
       .from("kegiatan_mudamudi")
       .select(
-        "kegiatan_id, mudamudi_id, nama_snapshot, desa_snapshot, kelompok_snapshot, kelas_snapshot, jenjang_snapshot, jenis_kelamin_snapshot",
+        "kegiatan_id, mudamudi_id, nama_snapshot, asal_peserta_snapshot, desa_snapshot, kelompok_snapshot, kelas_snapshot, jenjang_snapshot, jenis_kelamin_snapshot",
       )
       .in("kegiatan_id", kegiatanFrozenIds);
 
@@ -370,12 +372,14 @@ export async function getRekapitulasiPresensi({
     snapshotData = (snapshotResult.data ?? []) as SnapshotRekap[];
   }
 
+  // 4. Buat pemetaan seluruh data Muda-Mudi.
   const mudamudiMap = new Map<number, MudamudiRekap>();
 
   for (const item of mudamudiResult.data ?? []) {
     mudamudiMap.set(item.id, item);
   }
 
+  // 5. Tentukan snapshot terbaru untuk setiap Muda-Mudi.
   const snapshotByMudamudi = new Map<number, SnapshotRekap>();
 
   const kegiatanFrozenOrder = [...kegiatanData]
@@ -402,26 +406,30 @@ export async function getRekapitulasiPresensi({
     snapshotData.map((item) => item.mudamudi_id),
   );
 
+  // 6. Gabungkan data aktif dengan data snapshot.
   const mudamudiData: MudamudiRekap[] = [];
 
   for (const [id, mudamudi] of mudamudiMap.entries()) {
     const snapshot = snapshotByMudamudi.get(id);
 
+    // Muda-Mudi yang sudah dihapus tetap ditampilkan jika
+    // masih tercatat dalam snapshot kegiatan.
     if (mudamudi.deleted_at !== null && !pesertaSnapshotIds.has(id)) {
       continue;
     }
 
     const effectiveMudamudi: MudamudiRekap = snapshot
       ? {
-        ...mudamudi,
-        nama: snapshot.nama_snapshot ?? mudamudi.nama,
-        desa: snapshot.desa_snapshot ?? mudamudi.desa,
-        kelompok: snapshot.kelompok_snapshot ?? mudamudi.kelompok,
-        kelas: snapshot.kelas_snapshot ?? mudamudi.kelas,
-        jenjang: snapshot.jenjang_snapshot ?? mudamudi.jenjang,
-        jenis_kelamin:
-          snapshot.jenis_kelamin_snapshot ?? mudamudi.jenis_kelamin,
-      }
+          ...mudamudi,
+          nama: snapshot.nama_snapshot ?? mudamudi.nama,
+          asal_peserta: snapshot.asal_peserta_snapshot ?? mudamudi.asal_peserta,
+          desa: snapshot.desa_snapshot ?? mudamudi.desa,
+          kelompok: snapshot.kelompok_snapshot ?? mudamudi.kelompok,
+          kelas: snapshot.kelas_snapshot ?? mudamudi.kelas,
+          jenjang: snapshot.jenjang_snapshot ?? mudamudi.jenjang,
+          jenis_kelamin:
+            snapshot.jenis_kelamin_snapshot ?? mudamudi.jenis_kelamin,
+        }
       : mudamudi;
 
     if (
@@ -439,7 +447,9 @@ export async function getRekapitulasiPresensi({
 
   mudamudiData.sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 
+  // 7. Pagination peserta.
   const totalItems = mudamudiData.length;
+
   const totalPages =
     totalItems === 0 ? 0 : Math.ceil(totalItems / safeItemsPerPage);
 
@@ -447,11 +457,13 @@ export async function getRekapitulasiPresensi({
 
   const from = (currentPage - 1) * safeItemsPerPage;
   const to = from + safeItemsPerPage;
+
   const mudamudiDataPaginated = mudamudiData.slice(from, to);
 
   const mudamudiIds = mudamudiDataPaginated.map((item) => item.id);
   const kegiatanIds = kegiatanData.map((item) => item.id);
 
+  // 8. Ambil presensi untuk peserta dan kegiatan pada halaman aktif.
   let presensiData: PresensiRekap[] = [];
 
   if (mudamudiIds.length > 0 && kegiatanIds.length > 0) {
@@ -484,6 +496,7 @@ export async function getRekapitulasiPresensi({
     presensiMap.set(`${item.kegiatan_id}:${item.mudamudi_id}`, item);
   }
 
+  // 9. Buat pemetaan peserta sasaran berdasarkan snapshot.
   const snapshotTargetMap = new Map<number, Set<number>>();
 
   for (const snapshot of snapshotData) {
@@ -494,16 +507,19 @@ export async function getRekapitulasiPresensi({
     snapshotTargetMap.get(snapshot.kegiatan_id)!.add(snapshot.mudamudi_id);
   }
 
+  // 10. Susun data kehadiran.
   const kehadiran = kegiatanData.flatMap((kegiatan) =>
     mudamudiDataPaginated.map((mudamudi) => {
       const key = `${kegiatan.id}:${mudamudi.id}`;
       const presensi = presensiMap.get(key);
 
+      // Kegiatan yang sudah dibekukan menggunakan daftar snapshot.
+      // Kegiatan aktif menggunakan target terbaru, termasuk asal_peserta.
       const targeted =
         kegiatan.target_frozen_at !== null
-          ? snapshotTargetMap.get(kegiatan.id)?.has(mudamudi.id) ?? false
+          ? (snapshotTargetMap.get(kegiatan.id)?.has(mudamudi.id) ?? false)
           : mudamudi.deleted_at === null &&
-          isMudamudiTargeted(kegiatan, mudamudi);
+            isMudamudiTargeted(kegiatan, mudamudi);
 
       if (!targeted) {
         return {
@@ -527,13 +543,16 @@ export async function getRekapitulasiPresensi({
     }),
   );
 
+  // 11. Susun hasil akhir.
   const result: RekapitulasiPresensi = {
     mudamudi: mudamudiDataPaginated.map((item) => ({
       id: item.id,
       nama: item.nama,
+      asal_peserta: item.asal_peserta,
       desa: item.desa,
       kelompok: item.kelompok,
       kelas: item.kelas,
+      jenjang: item.jenjang,
       jenis_kelamin: item.jenis_kelamin,
     })),
     kegiatan: kegiatanData.map(mapKegiatan),
@@ -558,7 +577,7 @@ export async function getRekapitulasiKegiatanExportOptions() {
   const { data, error } = await supabase
     .from("kegiatan")
     .select(
-      "id, nama, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, lokasi, desa, kelompok, kelas, jenjang, jenis_kelamin, target_frozen_at",
+      "id, nama, tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai, lokasi, asal_peserta, desa, kelompok, kelas, jenjang, jenis_kelamin, target_frozen_at",
     )
     .order("tanggal_mulai", { ascending: false })
     .order("jam_mulai", { ascending: false });
@@ -566,7 +585,9 @@ export async function getRekapitulasiKegiatanExportOptions() {
   if (error) {
     console.error("Gagal mengambil opsi kegiatan ekspor:", error);
 
-    return { error: "Gagal mengambil pilihan kegiatan ekspor." };
+    return {
+      error: "Gagal mengambil pilihan kegiatan ekspor.",
+    };
   }
 
   const kegiatan = ((data ?? []) as KegiatanRekap[])

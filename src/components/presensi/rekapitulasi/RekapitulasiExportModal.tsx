@@ -2,7 +2,15 @@
 
 import { useMemo, useState } from "react";
 
-import FilterCheckboxGroup from "../../mudamudi/FilterCheckboxGroup";
+import {
+  ModalWrapper,
+  Button,
+  IconButton,
+  CheckboxGroup,
+  CloseIcon,
+  InfoIcon,
+  DownloadIcon,
+} from "../../common";
 
 import {
   DESA_OPTIONS,
@@ -37,10 +45,10 @@ type Props = {
 };
 
 const INPUT_CLASS =
-  "mt-1.5 h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-[10px] text-gray-700 outline-none transition placeholder:text-gray-400 hover:border-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-50 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400";
+  "mt-1.5 h-9 w-full rounded-lg border border-border-green bg-white px-3 text-ui-base text-primary-text outline-none transition placeholder:text-secondary-text hover:border-accent-green focus:border-primary-green focus:ring-2 focus:ring-light-green disabled:cursor-not-allowed disabled:bg-main-bg disabled:text-secondary-text";
 
 const LABEL_CLASS =
-  "block text-[9px] font-semibold tracking-wide text-gray-500";
+  "block text-ui-sm font-semibold tracking-wide text-secondary-text";
 
 function formatBulan(tanggal: string) {
   return new Intl.DateTimeFormat("id-ID", {
@@ -48,6 +56,13 @@ function formatBulan(tanggal: string) {
     year: "numeric",
     timeZone: "Asia/Jakarta",
   }).format(new Date(`${tanggal}T00:00:00+07:00`));
+}
+
+function toCheckboxOptions(options: readonly string[]) {
+  return options.map((option) => ({
+    value: option,
+    label: option,
+  }));
 }
 
 export default function RekapitulasiExportModal({
@@ -126,6 +141,8 @@ export default function RekapitulasiExportModal({
   }
 
   async function handleExport() {
+    if (loading) return;
+
     setLoading(true);
     setError("");
 
@@ -146,108 +163,68 @@ export default function RekapitulasiExportModal({
     }
   }
 
+  function handleClose() {
+    if (!loading) onClose();
+  }
+
+  const desaCheckboxOptions = toCheckboxOptions(DESA_OPTIONS);
+  const kelompokCheckboxOptions = toCheckboxOptions(kelompokOptions);
+  const kelasCheckboxOptions = toCheckboxOptions(KELAS_OPTIONS);
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-gray-950/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !loading) {
-          onClose();
-        }
-      }}
+    <ModalWrapper
+      onClose={handleClose}
+      ariaLabel="Ekspor Rekapitulasi"
+      size="lg"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="export-modal-title"
-        className="my-auto flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-gray-100 bg-white shadow-2xl sm:max-h-[90dvh] sm:max-w-lg sm:rounded-2xl"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-4 py-3.5 sm:px-5">
+      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden">
+        {/* Header */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-green px-4 py-3.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.7}
-                className="h-4 w-4"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"
-                />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M14 3.75v4h4M8.5 13h7m-7 3.5h7"
-                />
-              </svg>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-light-green text-primary-green">
+              <DownloadIcon className="h-4 w-4" />
             </div>
 
             <div className="min-w-0">
-              <h2
-                id="export-modal-title"
-                className="text-[10px] font-semibold text-gray-800"
-              >
+              <h2 className="text-sm font-semibold text-primary-text">
                 Ekspor Rekapitulasi
               </h2>
-              <p className="mt-0.5 text-[9px] text-gray-400">
+              <p className="mt-0.5 text-ui-sm text-secondary-text">
                 Pilih data untuk diunduh dalam format Excel.
               </p>
             </div>
           </div>
 
-          <button
+          <IconButton
             type="button"
-            onClick={onClose}
+            label="Tutup modal"
+            variant="neutral"
+            size="md"
+            onClick={handleClose}
             disabled={loading}
-            aria-label="Tutup modal"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.8}
-              className="h-3.5 w-3.5"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="m6 6 12 12M18 6 6 18"
-              />
-            </svg>
-          </button>
+            <CloseIcon className="h-4 w-4" />
+          </IconButton>
         </div>
 
+        {/* Content */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
-          <div className="flex items-start gap-2 rounded-lg border border-teal-100 bg-teal-50/60 px-3 py-2.5">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.8}
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 11v5m0-8h.01" />
-            </svg>
+          <div className="flex items-start gap-2 rounded-xl border border-status-info/20 bg-status-info-bg px-3 py-2.5">
+            <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-status-info" />
 
-            <p className="text-[9px] leading-4 text-teal-900">
+            <p className="text-ui-sm leading-4 text-primary-text">
               Semua peserta yang sesuai filter akan diekspor, termasuk data di
               halaman tabel lainnya.
             </p>
           </div>
 
-          <div>
+          {/* Periode dan kegiatan */}
+          <section>
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h3 className="text-[10px] font-semibold text-gray-800">
+              <h3 className="text-ui-base font-semibold text-primary-text">
                 Periode dan kegiatan
               </h3>
-              <span className="text-[8px] text-gray-400">Opsional</span>
+              <span className="text-ui-xs text-secondary-text">Opsional</span>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -255,6 +232,7 @@ export default function RekapitulasiExportModal({
                 <label htmlFor="export-bulan" className={LABEL_CLASS}>
                   Periode
                 </label>
+
                 <select
                   id="export-bulan"
                   value={filters.bulan}
@@ -280,6 +258,7 @@ export default function RekapitulasiExportModal({
                 <label htmlFor="export-kegiatan" className={LABEL_CLASS}>
                   Kegiatan
                 </label>
+
                 <select
                   id="export-kegiatan"
                   value={filters.kegiatanId}
@@ -298,14 +277,16 @@ export default function RekapitulasiExportModal({
                 </select>
               </div>
             </div>
-          </div>
+          </section>
 
-          <div className="border-t border-gray-100 pt-3">
+          {/* Cakupan peserta */}
+          <section className="border-t border-border-green pt-3">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 className="text-[10px] font-semibold text-gray-800">
+              <h3 className="text-ui-base font-semibold text-primary-text">
                 Cakupan peserta
               </h3>
-              <span className="text-[9px] text-gray-400">
+
+              <span className="text-ui-sm text-secondary-text">
                 {activeFilterCount > 0
                   ? `${activeFilterCount} pilihan aktif`
                   : "Semua peserta"}
@@ -314,10 +295,10 @@ export default function RekapitulasiExportModal({
 
             <div className="space-y-4">
               {adminDesa === null ? (
-                <FilterCheckboxGroup
+                <CheckboxGroup
                   label="Desa"
-                  options={[...DESA_OPTIONS]}
-                  selected={filters.desa}
+                  options={desaCheckboxOptions}
+                  values={filters.desa}
                   onChange={(desa) => {
                     const nextKelompokOptions = new Set<string>(
                       desa.flatMap((item) => [
@@ -334,116 +315,84 @@ export default function RekapitulasiExportModal({
                       ),
                     });
                   }}
+                  className="space-y-1"
                 />
               ) : (
                 <div>
                   <p className={LABEL_CLASS}>Desa</p>
-                  <div className="mt-1.5 flex min-h-9 items-center rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-[10px] text-gray-600">
+                  <div className="mt-1.5 flex min-h-9 items-center rounded-xl border border-border-green bg-main-bg px-3 py-2 text-ui-base text-primary-text">
                     <span className="truncate">{adminDesa}</span>
                   </div>
                 </div>
               )}
 
-              <FilterCheckboxGroup
+              <CheckboxGroup
                 label="Kelompok"
-                options={[...kelompokOptions]}
-                selected={filters.kelompok}
+                options={kelompokCheckboxOptions}
+                values={filters.kelompok}
                 onChange={(kelompok) => updateFilters({ kelompok })}
+                className="space-y-1"
               />
 
-              <FilterCheckboxGroup
+              <CheckboxGroup
                 label="Kelas"
-                options={[...KELAS_OPTIONS]}
-                selected={filters.kelas}
+                options={kelasCheckboxOptions}
+                values={filters.kelas}
                 onChange={(kelas) => updateFilters({ kelas })}
+                className="space-y-1"
               />
             </div>
-          </div>
+          </section>
 
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[10px] leading-4 text-red-700"
+              className="rounded-xl border border-status-danger/20 bg-status-danger-bg px-3 py-2.5 text-ui-base leading-4 text-status-danger"
             >
               {error}
             </div>
           )}
         </div>
 
-        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-gray-100 bg-gray-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <button
+        {/* Footer */}
+        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border-green bg-main-bg/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={handleReset}
             disabled={loading}
-            className="inline-flex h-9 items-center justify-center rounded-lg px-3 text-[10px] font-medium text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-50 sm:justify-start"
           >
             Reset filter
-          </button>
+          </Button>
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-            <button
+            <Button
               type="button"
-              onClick={onClose}
+              variant="secondary"
+              size="md"
+              onClick={handleClose}
               disabled={loading}
-              className="inline-flex h-9 items-center justify-center rounded-lg border border-gray-200 bg-white px-4 text-[10px] font-semibold text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Batal
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="md"
               onClick={handleExport}
               disabled={loading}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 text-[10px] font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+              isLoading={loading}
+              leftIcon={
+                !loading ? <DownloadIcon className="h-4 w-4" /> : undefined
+              }
             >
-              {loading ? (
-                <>
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    className="h-3.5 w-3.5 animate-spin"
-                    aria-hidden="true"
-                  >
-                    <circle
-                      cx="12"
-                      cy="12"
-                      r="9"
-                      stroke="currentColor"
-                      strokeWidth="3"
-                      className="opacity-25"
-                    />
-                    <path
-                      d="M21 12a9 9 0 0 0-9-9"
-                      stroke="currentColor"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  Memproses...
-                </>
-              ) : (
-                <>
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.8}
-                    className="h-3.5 w-3.5"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"
-                    />
-                  </svg>
-                  Unduh Excel
-                </>
-              )}
-            </button>
+              {loading ? "Memproses..." : "Unduh Excel"}
+            </Button>
           </div>
         </div>
       </div>
-    </div>
+    </ModalWrapper>
   );
 }

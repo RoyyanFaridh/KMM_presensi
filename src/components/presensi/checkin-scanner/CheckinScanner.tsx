@@ -97,14 +97,14 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
           {error ? (
             <div className="rounded-xl border border-red-200 bg-red-50 p-4 sm:p-5">
               <div className="flex items-start gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-100 text-xs font-bold text-red-600">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-100 text-ui-lg font-bold text-red-600">
                   !
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-red-800 sm:text-xs">
+                  <p className="text-ui-lg font-semibold text-red-800 sm:text-ui-lg">
                     Scanner tidak dapat digunakan
                   </p>
-                  <p className="mt-1 text-[10px] leading-4 text-red-700 sm:text-xs sm:leading-5">
+                  <p className="mt-1 text-ui-base leading-4 text-red-700 sm:text-ui-lg sm:leading-5">
                     {error}
                   </p>
                 </div>
@@ -114,7 +114,7 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
             <div className={CARD_CLASS}>
               <div className="flex items-center justify-center gap-3 px-4 py-16 text-gray-500 sm:py-20">
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-200 border-t-teal-600" />
-                <span className="text-[10px] sm:text-xs">
+                <span className="text-ui-base sm:text-ui-lg">
                   Memuat kegiatan...
                 </span>
               </div>

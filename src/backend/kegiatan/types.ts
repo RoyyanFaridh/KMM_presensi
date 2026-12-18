@@ -1,3 +1,5 @@
+export type AsalPeserta = "Umum" | "Pondok";
+
 export type Kegiatan = {
   id: number;
   nama: string;
@@ -8,6 +10,7 @@ export type Kegiatan = {
   lokasi: string;
   desa: string[] | null;
   kelompok: string[] | null;
+  asal_peserta: AsalPeserta[];
   kelas: string[] | null;
   jenjang: string[] | null;
   jenis_kelamin: string | null;
@@ -34,6 +37,7 @@ export type FieldErrors = {
   lokasi?: string;
   desa?: string;
   kelompok?: string;
+  asal_peserta?: string;
   kelas?: string;
   jenjang?: string;
   jenis_kelamin?: string;
