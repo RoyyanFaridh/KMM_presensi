@@ -1,163 +1,182 @@
-
 "use client";
 
 import { useState } from "react";
 
+import { Button, SearchInput, IconButton, CloseIcon } from "../../common";
+
 type Props = {
   search: string;
   onSearchChange: (value: string) => void;
+
   selectedDesa: string[];
   onDesaChange: (value: string[]) => void;
   desaOptions: string[];
+
   selectedKelompok: string[];
   onKelompokChange: (value: string[]) => void;
   kelompokOptions: string[];
+
   selectedKelas: string[];
   onKelasChange: (value: string[]) => void;
   kelasOptions: string[];
+
   selectedJenjang: string[];
   onJenjangChange: (value: string[]) => void;
   jenjangOptions: string[];
+
+  selectedAsalPeserta: string[];
+  onAsalPesertaChange: (value: string[]) => void;
+  asalPesertaOptions: string[];
+
   selectedStatus: string[];
   onStatusChange: (value: string[]) => void;
   statusOptions: string[];
+
   onReset: () => void;
 };
 
-const CONTROL_CLASS =
-  "h-9 w-full min-w-0 rounded-xl border border-[#E5EAE6] bg-white px-3 text-ui-lg text-[#202824] placeholder:text-[#9AA39D] outline-none transition-colors focus:border-[#287A50] focus:ring-2 focus:ring-[#65B98A]/20";
-
-const LABEL_CLASS = "mb-1.5 block text-ui-lg font-medium text-[#78827C]";
-
-type FilterSelectProps = {
-  id: string;
+type FilterSectionProps = {
   label: string;
   options: string[];
   selected: string[];
   onChange: (value: string[]) => void;
 };
 
-function FilterSelect({
-  id,
+const FILTER_ICON = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M4 6h16M7 12h10m-7 6h4" />
+  </svg>
+);
+
+const CHECKBOX_CLASS = "h-3.5 w-3.5 shrink-0 rounded accent-primary-green";
+
+const OPTION_CLASS =
+  "flex min-w-0 cursor-pointer items-center gap-2 text-ui-lg text-secondary-text";
+
+const SECTION_CLASS =
+  "min-w-0 border-t border-border-green pt-3 first:border-t-0 first:pt-0";
+
+const SECTION_TITLE_CLASS = "mb-2 text-ui-lg font-semibold text-primary-text";
+
+const OPTION_GRID_CLASS = "grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3";
+
+function toggleArrayValue(
+  value: string,
+  current: string[],
+  setter: (values: string[]) => void,
+) {
+  setter(
+    current.includes(value)
+      ? current.filter((item) => item !== value)
+      : [...current, value],
+  );
+}
+
+function FilterSection({
   label,
   options,
   selected,
   onChange,
-}: FilterSelectProps) {
-  const [value, setValue] = useState("");
-
-  const allSelected =
-    options.length > 0 && selected.length === options.length;
-
-  function toggleOption(option: string) {
-    const next = selected.includes(option)
-      ? selected.filter((item) => item !== option)
-      : [...selected, option];
-
-    onChange(next);
-  }
-
-  function handleSelectChange(nextValue: string) {
-    setValue(nextValue);
-
-    if (!nextValue) return;
-
-    toggleOption(nextValue);
-    setValue("");
-  }
-
+}: FilterSectionProps) {
   return (
-    <div className="min-w-0">
-      <label htmlFor={id} className={LABEL_CLASS}>
-        {label}
-      </label>
+    <section className={SECTION_CLASS}>
+      <p className={SECTION_TITLE_CLASS}>{label}</p>
 
-      <div className="relative">
-        <select
-          id={id}
-          value={value}
-          onChange={(event) => handleSelectChange(event.target.value)}
-          className={`${CONTROL_CLASS} pr-7`}
-        >
-          <option value="">
-            {selected.length === 0
-              ? `Semua ${label.toLowerCase()}`
-              : `Tambah ${label.toLowerCase()}`}
-          </option>
+      {options.length === 0 ? (
+        <p className="text-ui-sm text-secondary-text">
+          Tidak ada pilihan tersedia.
+        </p>
+      ) : (
+        <div className={OPTION_GRID_CLASS}>
+          {options.map((option) => (
+            <label key={option} className={OPTION_CLASS}>
+              <input
+                type="checkbox"
+                checked={selected.includes(option)}
+                onChange={() => toggleArrayValue(option, selected, onChange)}
+                className={CHECKBOX_CLASS}
+              />
 
-          {options
-            .filter((option) => !selected.includes(option))
-            .map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-        </select>
-      </div>
-
-      {selected.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap gap-1">
-          {selected.map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => toggleOption(option)}
-              title={`Hapus ${option}`}
-              className="inline-flex max-w-full items-center gap-1 rounded-lg border border-[#65B98A]/30 bg-[#E6F2EA] px-2 py-0.5 text-ui-lg font-medium text-[#206440] transition hover:bg-[#E6F2EA]/80"
-            >
-              <span className="max-w-37.5 truncate">{option}</span>
-              <span
-                aria-hidden="true"
-                className="shrink-0 font-bold text-[#287A50]"
-              >
-                ×
-              </span>
-            </button>
+              <span className="min-w-0 truncate">{option}</span>
+            </label>
           ))}
-
-          {selected.length > 1 && (
-            <button
-              type="button"
-              onClick={() => onChange([])}
-              className="px-1 text-ui-lg text-[#9AA39D] transition hover:text-rose-600"
-            >
-              Hapus semua
-            </button>
-          )}
         </div>
       )}
+    </section>
+  );
+}
 
-      {allSelected && (
-        <button
-          type="button"
-          onClick={() => onChange([])}
-          className="mt-1 text-ui-lg font-medium text-[#287A50] hover:text-[#206440]"
+function FilterChips({
+  label,
+  values,
+  onRemove,
+}: {
+  label: string;
+  values: string[];
+  onRemove: (value: string) => void;
+}) {
+  return (
+    <>
+      {values.map((value) => (
+        <span
+          key={`${label}-${value}`}
+          className="inline-flex max-w-full items-center gap-1 rounded-lg border border-border-green bg-light-green px-2 py-0.5 text-ui-sm font-medium text-hover-green"
         >
-          Reset pilihan
-        </button>
-      )}
-    </div>
+          <span className="min-w-0 truncate">
+            {label}: {value}
+          </span>
+
+          <IconButton
+            label={`Hapus filter ${label} ${value}`}
+            variant="ghost"
+            size="sm"
+            onClick={() => onRemove(value)}
+            className="h-4! w-4! shrink-0 rounded! p-0!"
+          >
+            <CloseIcon />
+          </IconButton>
+        </span>
+      ))}
+    </>
   );
 }
 
 export default function MonitoringFilters({
   search,
   onSearchChange,
+
   selectedDesa,
   onDesaChange,
   desaOptions,
+
   selectedKelompok,
   onKelompokChange,
   kelompokOptions,
+
   selectedKelas,
   onKelasChange,
   kelasOptions,
+
   selectedJenjang,
   onJenjangChange,
   jenjangOptions,
+
+  selectedAsalPeserta,
+  onAsalPesertaChange,
+  asalPesertaOptions,
+
   selectedStatus,
   onStatusChange,
   statusOptions,
+
   onReset,
 }: Props) {
   const [showFilter, setShowFilter] = useState(false);
@@ -167,6 +186,7 @@ export default function MonitoringFilters({
     selectedKelompok,
     selectedKelas,
     selectedJenjang,
+    selectedAsalPeserta,
     selectedStatus,
   ].filter((selected) => selected.length > 0).length;
 
@@ -174,220 +194,265 @@ export default function MonitoringFilters({
   const hasActiveSearch = search.trim().length > 0;
   const hasActiveCriteria = hasActiveFilter || hasActiveSearch;
 
+  const filterButtonActive = showFilter || hasActiveFilter;
+
+  function handleRemove(
+    value: string,
+    current: string[],
+    setter: (values: string[]) => void,
+  ) {
+    setter(current.filter((item) => item !== value));
+  }
+
   return (
-    <section className="mb-4 space-y-3">
-      <div className="rounded-2xl border border-[#E5EAE6] bg-white p-3.5 shadow-sm sm:p-4">
-        <div className="grid grid-cols-[minmax(0,1fr)_36px] items-end gap-x-3 gap-y-3 lg:grid-cols-[minmax(180px,1fr)_auto]">
-          <div className="min-w-0">
-            <label htmlFor="monitoring-search" className={LABEL_CLASS}>
-              Cari Generus
-            </label>
+    <div className="min-w-0 space-y-2">
+      {/* Search dan tombol filter */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
+        <SearchInput
+          inputSize="md"
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          onClear={() => onSearchChange("")}
+          placeholder="Cari nama Generus..."
+          aria-label="Cari nama Generus"
+          className="h-10 min-w-0 rounded-xl pl-9 pr-9 text-ui-lg"
+        />
 
-            <div className="relative">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9AA39D]"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="7" />
-                <path d="m16 16 4 4" />
-              </svg>
-
-              <input
-                id="monitoring-search"
-                type="text"
-                value={search}
-                onChange={(event) => onSearchChange(event.target.value)}
-                placeholder="Cari nama Generus..."
-                className={`${CONTROL_CLASS} pl-9 pr-8`}
-              />
-
-              {search.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onSearchChange("")}
-                  aria-label="Hapus pencarian"
-                  className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[#9AA39D] transition hover:bg-[#F5F7F5] hover:text-[#202824]"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    className="h-3 w-3"
-                  >
-                    <path d="M18 6 6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              )}
-            </div>
-          </div>
-
-          <button
+        {/* Mobile */}
+        <div className="sm:hidden">
+          <IconButton
             type="button"
-            onClick={() => setShowFilter((current) => !current)}
-            aria-label={
-              showFilter ? "Tutup filter lanjutan" : "Buka filter lanjutan"
-            }
+            label="Filter monitoring"
+            variant={filterButtonActive ? "primary" : "neutral"}
+            size="lg"
+            bordered
+            onClick={() => setShowFilter((prev) => !prev)}
             aria-expanded={showFilter}
             aria-controls="monitoring-filter-panel"
-            title="Filter lanjutan"
-            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors lg:h-9 lg:w-auto lg:min-w-28 lg:gap-2 lg:px-3 ${showFilter || hasActiveFilter
-                ? "border-[#287A50] bg-[#E6F2EA] font-medium text-[#287A50]"
-                : "border-[#E5EAE6] bg-white text-[#78827C] hover:bg-[#F5F7F5] hover:text-[#202824]"
-              }`}
+            className={filterButtonActive ? "ring-2 ring-accent-green/20" : ""}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="h-4 w-4 shrink-0"
-              aria-hidden="true"
-            >
-              <path d="M4 7h16M7 12h10m-7 5h4" />
-            </svg>
+            {FILTER_ICON}
+          </IconButton>
+        </div>
 
-            <span className="hidden text-ui-lg font-medium lg:inline">
-              Filter
-            </span>
+        {/* Desktop */}
+        <div className="hidden sm:block">
+          <Button
+            type="button"
+            variant={filterButtonActive ? "secondary" : "outline"}
+            size="lg"
+            onClick={() => setShowFilter((prev) => !prev)}
+            aria-expanded={showFilter}
+            aria-controls="monitoring-filter-panel"
+            leftIcon={
+              <span className="flex h-4 w-4 items-center justify-center">
+                {FILTER_ICON}
+              </span>
+            }
+            className={[
+              "h-10 gap-1.5 rounded-xl px-3.5 text-ui-lg font-semibold",
+              filterButtonActive ? "ring-2 ring-accent-green/20" : "",
+            ].join(" ")}
+          >
+            <span>Filter</span>
 
             {activeFilterCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#287A50] px-1 text-ui-base font-semibold text-white">
+              <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary-green px-1 text-ui-base font-bold text-white">
                 {activeFilterCount}
               </span>
             )}
-
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className={`hidden h-3.5 w-3.5 shrink-0 transition-transform lg:inline ${showFilter ? "rotate-180" : ""
-                }`}
-              aria-hidden="true"
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
+          </Button>
         </div>
-
-        {hasActiveCriteria && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EAE6] pt-2.5">
-            <p className="text-ui-lg text-[#78827C]">
-              {hasActiveFilter
-                ? `${activeFilterCount} kategori filter aktif`
-                : "Pencarian aktif"}
-            </p>
-
-            <button
-              type="button"
-              onClick={onReset}
-              className="text-ui-lg font-medium text-[#287A50] transition hover:text-[#206440]"
-            >
-              Reset filter
-            </button>
-          </div>
-        )}
       </div>
 
+      {/* Filter aktif */}
+      {hasActiveCriteria && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <span className="mr-1 text-ui-sm font-medium text-secondary-text">
+            Filter aktif:
+          </span>
+
+          {hasActiveSearch && (
+            <span className="inline-flex max-w-full items-center gap-1 rounded-lg border border-border-green bg-light-green px-2 py-0.5 text-ui-sm font-medium text-hover-green">
+              <span className="min-w-0 truncate">
+                Cari: &ldquo;{search}&rdquo;
+              </span>
+
+              <IconButton
+                label="Hapus pencarian"
+                variant="ghost"
+                size="sm"
+                onClick={() => onSearchChange("")}
+                className="h-4! w-4! shrink-0 rounded! p-0!"
+              >
+                <CloseIcon />
+              </IconButton>
+            </span>
+          )}
+
+          <FilterChips
+            label="Desa"
+            values={selectedDesa}
+            onRemove={(value) =>
+              handleRemove(value, selectedDesa, onDesaChange)
+            }
+          />
+
+          <FilterChips
+            label="Kelompok"
+            values={selectedKelompok}
+            onRemove={(value) =>
+              handleRemove(value, selectedKelompok, onKelompokChange)
+            }
+          />
+
+          <FilterChips
+            label="Kelas"
+            values={selectedKelas}
+            onRemove={(value) =>
+              handleRemove(value, selectedKelas, onKelasChange)
+            }
+          />
+
+          <FilterChips
+            label="Jenjang"
+            values={selectedJenjang}
+            onRemove={(value) =>
+              handleRemove(value, selectedJenjang, onJenjangChange)
+            }
+          />
+
+          <FilterChips
+            label="Asal Peserta"
+            values={selectedAsalPeserta}
+            onRemove={(value) =>
+              handleRemove(value, selectedAsalPeserta, onAsalPesertaChange)
+            }
+          />
+
+          <FilterChips
+            label="Status"
+            values={selectedStatus}
+            onRemove={(value) =>
+              handleRemove(value, selectedStatus, onStatusChange)
+            }
+          />
+
+          <Button
+            type="button"
+            variant="danger-outline"
+            size="sm"
+            onClick={onReset}
+            className="ml-1 h-7 rounded-lg px-2.5"
+          >
+            Reset Semua
+          </Button>
+        </div>
+      )}
+
+      {/* Panel filter */}
       {showFilter && (
         <div
           id="monitoring-filter-panel"
-          className="rounded-2xl border border-[#E5EAE6] bg-white p-4 shadow-sm"
+          className="mt-2.5 flex max-h-[48vh] min-w-0 flex-col overflow-hidden rounded-2xl border border-border-green bg-card-bg shadow-lg shadow-black/5"
         >
-          <div className="mb-3.5 flex items-center justify-between gap-2">
+          {/* Header */}
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-green px-4 py-2.5">
             <div className="min-w-0">
-              <h3 className="text-ui-lg font-semibold text-[#202824]">
-                Filter lanjutan
+              <h3 className="text-ui-lg font-bold text-primary-text">
+                Filter Monitoring
               </h3>
-              <p className="mt-0.5 text-ui-lg text-[#78827C]">
-                Pilih satu atau beberapa kriteria presensi
+
+              <p className="mt-0.5 text-ui-sm text-secondary-text">
+                Pilih satu atau beberapa kriteria filter.
               </p>
             </div>
 
-            {hasActiveFilter && (
-              <button
-                type="button"
-                onClick={() => {
-                  onDesaChange([]);
-                  onKelompokChange([]);
-                  onKelasChange([]);
-                  onJenjangChange([]);
-                  onStatusChange([]);
-                }}
-                className="shrink-0 text-ui-lg font-medium text-rose-600 transition hover:text-rose-700"
-              >
-                Hapus pilihan
-              </button>
-            )}
+            <IconButton
+              label="Tutup filter"
+              variant="neutral"
+              size="sm"
+              onClick={() => setShowFilter(false)}
+            >
+              <CloseIcon />
+            </IconButton>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5 lg:gap-4">
-            <FilterSelect
-              id="monitoring-desa"
-              label="Desa"
-              options={desaOptions}
-              selected={selectedDesa}
-              onChange={onDesaChange}
-            />
+          {/* Filter options */}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-3">
+                <FilterSection
+                  label="Desa"
+                  options={desaOptions}
+                  selected={selectedDesa}
+                  onChange={onDesaChange}
+                />
 
-            <FilterSelect
-              id="monitoring-kelompok"
-              label="Kelompok"
-              options={kelompokOptions}
-              selected={selectedKelompok}
-              onChange={onKelompokChange}
-            />
+                <FilterSection
+                  label="Kelompok"
+                  options={kelompokOptions}
+                  selected={selectedKelompok}
+                  onChange={onKelompokChange}
+                />
 
-            <FilterSelect
-              id="monitoring-kelas"
-              label="Kelas"
-              options={kelasOptions}
-              selected={selectedKelas}
-              onChange={onKelasChange}
-            />
+                <FilterSection
+                  label="Kelas"
+                  options={kelasOptions}
+                  selected={selectedKelas}
+                  onChange={onKelasChange}
+                />
+              </div>
 
-            <FilterSelect
-              id="monitoring-jenjang"
-              label="Jenjang"
-              options={jenjangOptions}
-              selected={selectedJenjang}
-              onChange={onJenjangChange}
-            />
+              <div className="min-w-0 space-y-3 border-t border-border-green pt-3 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+                <FilterSection
+                  label="Jenjang"
+                  options={jenjangOptions}
+                  selected={selectedJenjang}
+                  onChange={onJenjangChange}
+                />
 
-            <FilterSelect
-              id="monitoring-status"
-              label="Status Presensi"
-              options={statusOptions}
-              selected={selectedStatus}
-              onChange={onStatusChange}
-            />
+                <FilterSection
+                  label="Asal Peserta"
+                  options={asalPesertaOptions}
+                  selected={selectedAsalPeserta}
+                  onChange={onAsalPesertaChange}
+                />
+
+                <FilterSection
+                  label="Status Presensi"
+                  options={statusOptions}
+                  selected={selectedStatus}
+                  onChange={onStatusChange}
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#E5EAE6] pt-3">
-            <button
+          {/* Footer */}
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border-green bg-card-bg px-4 py-2.5">
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               onClick={onReset}
               disabled={!hasActiveCriteria}
-              className="text-ui-lg font-medium text-[#78827C] transition hover:text-[#202824] disabled:cursor-not-allowed disabled:text-[#9AA39D]"
+              className="px-2 text-secondary-text underline underline-offset-2"
             >
-              Reset semua filter
-            </button>
+              Reset filter
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => setShowFilter(false)}
-              className="h-8.5 rounded-xl bg-[#287A50] px-4 text-ui-lg font-medium text-white shadow-sm transition hover:bg-[#206440]"
             >
               Selesai
-            </button>
+            </Button>
           </div>
         </div>
       )}
-    </section>
+    </div>
   );
 }

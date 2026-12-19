@@ -5,6 +5,7 @@ type Props = {
   variant?: "dark" | "light";
   className?: string;
   showSubtitle?: boolean;
+  iconOnly?: boolean;
 };
 
 const ICON_SIZES = {
@@ -30,11 +31,16 @@ export function BrandLogo({
   variant = "light",
   className = "",
   showSubtitle = true,
+  iconOnly = false,
 }: Props) {
   const isDark = variant === "dark";
 
   return (
-    <div className={`flex min-w-0 items-center gap-3 ${className}`}>
+    <div
+      className={`flex min-w-0 items-center ${
+        iconOnly ? "justify-center" : "gap-3"
+      } ${className}`}
+    >
       <div
         aria-hidden="true"
         className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg shadow-xs ring-1 ${ICON_SIZES[size]}`}
@@ -51,25 +57,27 @@ export function BrandLogo({
         />
       </div>
 
-      <div className="min-w-0">
-        <span
-          className={`block truncate ${TITLE_SIZES[size]} ${
-            isDark ? "text-white" : "text-primary-text"
-          }`}
-        >
-          Genara
-        </span>
-
-        {showSubtitle && (
+      {!iconOnly && (
+        <div className="min-w-0">
           <span
-            className={`block truncate font-medium ${SUBTITLE_SIZES[size]} ${
-              isDark ? "text-sidebar-subtle" : "text-secondary-text"
+            className={`block truncate ${TITLE_SIZES[size]} ${
+              isDark ? "text-white" : "text-primary-text"
             }`}
           >
-            Generus Kegiatan dan Administrasi
+            Genara
           </span>
-        )}
-      </div>
+
+          {showSubtitle && (
+            <span
+              className={`block truncate font-medium ${SUBTITLE_SIZES[size]} ${
+                isDark ? "text-sidebar-subtle" : "text-secondary-text"
+              }`}
+            >
+              Generus Administrasi dan Presensi
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

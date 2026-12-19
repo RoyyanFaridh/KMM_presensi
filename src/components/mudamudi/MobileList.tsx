@@ -36,7 +36,7 @@ function DetailItem({
 }) {
   return (
     <div className="min-w-0 rounded-lg bg-main-bg px-2.5 py-1.5">
-      <p className="mb-0.5 text-ui-xs font-semibold uppercase tracking-[0.05em] text-secondary-text">
+      <p className="mb-0.5 text-ui-xs font-semibold uppercase tracking-wider text-secondary-text">
         {label}
       </p>
 

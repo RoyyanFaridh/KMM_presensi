@@ -29,17 +29,9 @@ import {
   AlertCircleIcon,
 } from "../../common";
 
-function getMonthValue(tanggal: string) {
-  return tanggal.slice(0, 7);
-}
-
-function formatBulan(tanggal: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Jakarta",
-  }).format(new Date(`${tanggal}T00:00:00+07:00`));
-}
+type Props = {
+  adminDesa: string | null;
+};
 
 type RekapitulasiResult = {
   data: RekapitulasiPresensi;
@@ -52,8 +44,15 @@ type RekapitulasiResult = {
   error?: string;
 };
 
-type Props = {
-  adminDesa: string | null;
+type RekapitulasiParams = {
+  page: number;
+  itemsPerPage: number;
+  search: string;
+  bulan?: string;
+  kegiatanId?: number;
+  desa?: string;
+  kelompok?: string;
+  kelas?: string;
 };
 
 const EMPTY_DATA: RekapitulasiPresensi = {
@@ -71,8 +70,53 @@ const EMPTY_EXPORT_FILTERS: ExportFilters = {
   search: "",
 };
 
+const SEARCH_DEBOUNCE_MS = 400;
+
+function getMonthValue(tanggal: string): string {
+  return tanggal.slice(0, 7);
+}
+
+function formatBulan(tanggal: string): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(`${tanggal}T00:00:00+07:00`));
+}
+
+function sortKegiatanByDate<T extends { tanggal_mulai: string }>(
+  kegiatan: T[],
+): T[] {
+  return [...kegiatan].sort(
+    (a, b) =>
+      new Date(`${b.tanggal_mulai}T00:00:00+07:00`).getTime() -
+      new Date(`${a.tanggal_mulai}T00:00:00+07:00`).getTime(),
+  );
+}
+
+function createBulanOptions(
+  kegiatan: RekapitulasiKegiatan[],
+): { value: string; label: string }[] {
+  const bulan = new Map<string, string>();
+
+  kegiatan.forEach((item) => {
+    const value = getMonthValue(item.tanggal_mulai);
+
+    if (!bulan.has(value)) {
+      bulan.set(value, formatBulan(item.tanggal_mulai));
+    }
+  });
+
+  return Array.from(bulan.entries())
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([value, label]) => ({ value, label }));
+}
+
 export default function RekapitulasiPage({ adminDesa }: Props) {
   const [data, setData] = useState<RekapitulasiPresensi>(EMPTY_DATA);
+  const [allExportKegiatan, setAllExportKegiatan] = useState<
+    RekapitulasiKegiatan[]
+  >([]);
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -85,20 +129,16 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(25);
-
   const [totalItems, setTotalItems] = useState(0);
+
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [error, setError] = useState("");
 
-  const [allExportKegiatan, setAllExportKegiatan] = useState<
-    RekapitulasiKegiatan[]
-  >([]);
+  const [error, setError] = useState("");
 
   const [showExportModal, setShowExportModal] = useState(false);
   const [exportFilters, setExportFilters] =
     useState<ExportFilters>(EMPTY_EXPORT_FILTERS);
-  const [exportLoading, setExportLoading] = useState(false);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -114,7 +154,7 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
         setCurrentPage(1);
         setSearch(nextSearch);
       }
-    }, 400);
+    }, SEARCH_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timeout);
   }, [searchInput, search]);
@@ -126,22 +166,26 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
       setLoading(true);
       setError("");
 
+      const params: RekapitulasiParams = {
+        page: currentPage,
+        itemsPerPage,
+        search,
+        bulan: selectedBulan || undefined,
+        kegiatanId: selectedKegiatan ? Number(selectedKegiatan) : undefined,
+        desa: selectedDesa || undefined,
+        kelompok: selectedKelompok || undefined,
+        kelas: selectedKelas || undefined,
+      };
+
       try {
-        const result = (await getRekapitulasiPresensi({
-          page: currentPage,
-          itemsPerPage,
-          search,
-          bulan: selectedBulan || undefined,
-          kegiatanId: selectedKegiatan ? Number(selectedKegiatan) : undefined,
-          desa: selectedDesa || undefined,
-          kelompok: selectedKelompok || undefined,
-          kelas: selectedKelas || undefined,
-        })) as RekapitulasiResult;
+        const result = (await getRekapitulasiPresensi(
+          params,
+        )) as RekapitulasiResult;
 
         if (cancelled) return;
 
-        if ("error" in result) {
-          setError(result.error ?? "Gagal memuat data rekapitulasi.");
+        if (result.error) {
+          setError(result.error);
           return;
         }
 
@@ -210,31 +254,43 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
     };
   }, []);
 
-  const bulanOptions = useMemo(() => {
-    const bulan = new Map<string, string>();
-
-    data.kegiatan.forEach((kegiatan) => {
-      const value = getMonthValue(kegiatan.tanggal_mulai);
-
-      if (!bulan.has(value)) {
-        bulan.set(value, formatBulan(kegiatan.tanggal_mulai));
-      }
-    });
-
-    return Array.from(bulan.entries())
-      .sort(([a], [b]) => b.localeCompare(a))
-      .map(([value, label]) => ({ value, label }));
-  }, [data.kegiatan]);
-
-  const kegiatanOptions = useMemo(
-    () =>
-      [...data.kegiatan].sort(
-        (a, b) =>
-          new Date(`${b.tanggal_mulai}T00:00:00+07:00`).getTime() -
-          new Date(`${a.tanggal_mulai}T00:00:00+07:00`).getTime(),
-      ),
+  const bulanOptions = useMemo(
+    () => createBulanOptions(data.kegiatan),
     [data.kegiatan],
   );
+
+  const kegiatanOptions = useMemo(
+    () => sortKegiatanByDate(data.kegiatan),
+    [data.kegiatan],
+  );
+
+  const filteredKegiatan = useMemo(
+    () =>
+      kegiatanOptions.filter(
+        (kegiatan) =>
+          !selectedKegiatan || kegiatan.id.toString() === selectedKegiatan,
+      ),
+    [kegiatanOptions, selectedKegiatan],
+  );
+
+  const exportBulanOptions = useMemo(
+    () => createBulanOptions(allExportKegiatan),
+    [allExportKegiatan],
+  );
+
+  const exportKegiatanOptions = useMemo(
+    () =>
+      sortKegiatanByDate(
+        allExportKegiatan.filter(
+          (kegiatan) =>
+            !exportFilters.bulan ||
+            getMonthValue(kegiatan.tanggal_mulai) === exportFilters.bulan,
+        ),
+      ),
+    [allExportKegiatan, exportFilters.bulan],
+  );
+
+  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
 
   useEffect(() => {
     if (
@@ -247,47 +303,6 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
       setSelectedKegiatan("");
     }
   }, [kegiatanOptions, selectedKegiatan]);
-
-  const filteredKegiatan = useMemo(
-    () =>
-      kegiatanOptions.filter(
-        (kegiatan) =>
-          !selectedKegiatan || kegiatan.id.toString() === selectedKegiatan,
-      ),
-    [kegiatanOptions, selectedKegiatan],
-  );
-
-  const exportBulanOptions = useMemo(() => {
-    const bulan = new Map<string, string>();
-
-    allExportKegiatan.forEach((kegiatan) => {
-      const value = getMonthValue(kegiatan.tanggal_mulai);
-
-      if (!bulan.has(value)) {
-        bulan.set(value, formatBulan(kegiatan.tanggal_mulai));
-      }
-    });
-
-    return Array.from(bulan.entries())
-      .sort(([a], [b]) => b.localeCompare(a))
-      .map(([value, label]) => ({ value, label }));
-  }, [allExportKegiatan]);
-
-  const exportKegiatanOptions = useMemo(
-    () =>
-      [...allExportKegiatan]
-        .filter(
-          (kegiatan) =>
-            !exportFilters.bulan ||
-            getMonthValue(kegiatan.tanggal_mulai) === exportFilters.bulan,
-        )
-        .sort(
-          (a, b) =>
-            new Date(`${b.tanggal_mulai}T00:00:00+07:00`).getTime() -
-            new Date(`${a.tanggal_mulai}T00:00:00+07:00`).getTime(),
-        ),
-    [allExportKegiatan, exportFilters.bulan],
-  );
 
   useEffect(() => {
     if (
@@ -303,6 +318,28 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
     }
   }, [exportKegiatanOptions, exportFilters.kegiatanId]);
 
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  function updateFilter<T>(setter: (value: T) => void, value: T) {
+    setCurrentPage(1);
+    setter(value);
+  }
+
+  function handleDesaChange(value: string) {
+    setCurrentPage(1);
+    setSelectedDesa(value);
+    setSelectedKelompok("");
+  }
+
+  function handleItemsPerPageChange(value: number) {
+    setCurrentPage(1);
+    setItemsPerPage(value);
+  }
+
   function openExportModal() {
     setExportFilters({
       bulan: selectedBulan,
@@ -317,75 +354,36 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
   }
 
   function closeExportModal() {
-    if (exportLoading) return;
     setShowExportModal(false);
   }
 
   async function handleExportExcel(filters: ExportFilters) {
-    setExportLoading(true);
+    const exportParams = {
+      bulan: filters.bulan || undefined,
+      kegiatanId: filters.kegiatanId ? Number(filters.kegiatanId) : undefined,
+      desa:
+        adminDesa !== null
+          ? [adminDesa]
+          : filters.desa.length > 0
+            ? filters.desa
+            : undefined,
+      kelompok: filters.kelompok.length > 0 ? filters.kelompok : undefined,
+      kelas: filters.kelas.length > 0 ? filters.kelas : undefined,
+      search: filters.search.trim() || undefined,
+    };
 
-    try {
-      const exportParams = {
-        bulan: filters.bulan || undefined,
-        kegiatanId: filters.kegiatanId ? Number(filters.kegiatanId) : undefined,
-        desa:
-          adminDesa !== null
-            ? [adminDesa]
-            : filters.desa.length > 0
-              ? filters.desa
-              : undefined,
-        kelompok: filters.kelompok.length > 0 ? filters.kelompok : undefined,
-        kelas: filters.kelas.length > 0 ? filters.kelas : undefined,
-        search: filters.search.trim() || undefined,
-      };
+    const result = await getRekapitulasiPresensiExport(exportParams);
 
-      const result = await getRekapitulasiPresensiExport(exportParams);
-
-      if ("error" in result) {
-        throw new Error(result.error);
-      }
-
-      await exportRekapitulasiExcel({
-        data: result.data,
-        filters: exportParams,
-      });
-
-      setShowExportModal(false);
-    } finally {
-      setExportLoading(false);
-    }
-  }
-
-  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
-
-  useEffect(() => {
-    if (!showExportModal) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !exportLoading) {
-        setShowExportModal(false);
-      }
+    if ("error" in result) {
+      throw new Error(result.error);
     }
 
-    window.addEventListener("keydown", handleKeyDown);
+    await exportRekapitulasiExcel({
+      data: result.data,
+      filters: exportParams,
+    });
 
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showExportModal, exportLoading]);
-
-  function updateFilter<T>(setter: (value: T) => void, value: T) {
-    setCurrentPage(1);
-    setter(value);
-  }
-
-  function handleItemsPerPageChange(value: number) {
-    setCurrentPage(1);
-    setItemsPerPage(value);
+    setShowExportModal(false);
   }
 
   return (
@@ -435,16 +433,12 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
         onSearchChange={setSearchInput}
         onMonthChange={(value) => updateFilter(setSelectedBulan, value)}
         onKegiatanChange={(value) => updateFilter(setSelectedKegiatan, value)}
-        onDesaChange={(value) => {
-          setCurrentPage(1);
-          setSelectedDesa(value);
-          setSelectedKelompok("");
-        }}
+        onDesaChange={handleDesaChange}
         onKelompokChange={(value) => updateFilter(setSelectedKelompok, value)}
         onKelasChange={(value) => updateFilter(setSelectedKelas, value)}
       />
 
-      <div className="flex min-h-100 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border-green bg-card-bg shadow-sm">
+      <div className="flex min-h-100 min-w-0 flex-1 flex-col overflow-hidden">
         {loading && hasLoaded && (
           <div
             role="status"
@@ -455,7 +449,7 @@ export default function RekapitulasiPage({ adminDesa }: Props) {
           </div>
         )}
 
-        <div className="min-h-0 flex-1" aria-busy={loading}>
+        <div className="flex min-h-0 flex-1 flex-col" aria-busy={loading}>
           <RekapitulasiTable
             loading={loading && !hasLoaded}
             mudaMudi={data.mudamudi}

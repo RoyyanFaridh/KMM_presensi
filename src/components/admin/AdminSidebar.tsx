@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import LogoutButton from "./LogoutButton";
 import { createClient } from "../../backend/supabase/client";
+
 import { Avatar, BrandLogo, IconButton } from "../common";
+
 import {
   CalendarIcon,
   ChevronDownIcon,
@@ -55,16 +57,12 @@ const PRESENSI_SUBMENU = [
 ];
 
 const SIDEBAR_STYLES = {
-  background: "bg-[#181C1B]",
-  border: "border-[#262D29]",
-  active: "bg-[#287A50] text-white",
-  inactive: "text-[#A0ABA5] hover:bg-[#262D29] hover:text-white",
-  muted: "text-[#8E9892]",
-  section: "text-[#6B7570]",
+  active: "bg-primary-green text-white",
+  inactive: "text-sidebar-subtle hover:bg-dark-surface hover:text-white",
 };
 
 const BASE_ITEM_CLASS =
-  "group relative flex h-10 w-full items-center rounded-xl text-[12px] font-medium transition-[background-color,color] duration-200 ease-out";
+  "group relative flex h-10 w-full items-center rounded-xl text-ui-sm font-medium transition-[background-color,color] duration-200 ease-out";
 
 function MenuLinks({
   collapsed = false,
@@ -78,10 +76,13 @@ function MenuLinks({
   const pathname = usePathname();
 
   const presensiActive = pathname.startsWith("/admin/presensi");
+
   const [presensiOpen, setPresensiOpen] = useState(presensiActive);
 
   useEffect(() => {
-    if (presensiActive) setPresensiOpen(true);
+    if (presensiActive) {
+      setPresensiOpen(true);
+    }
   }, [presensiActive]);
 
   const isActive = (href: string) =>
@@ -145,11 +146,12 @@ function MenuLinks({
               <span className="flex-1 text-left">Presensi</span>
 
               <ChevronDownIcon
-                className={`h-4 w-4 shrink-0 transition-transform duration-300 ${
+                className={[
+                  "h-4 w-4 shrink-0 transition-transform duration-300",
                   presensiOpen
                     ? "rotate-180 text-accent-green"
-                    : "text-secondary-text"
-                }`}
+                    : "text-sidebar-subtle",
+                ].join(" ")}
               />
             </>
           )}
@@ -170,10 +172,10 @@ function MenuLinks({
                   onClick={handleNavigate}
                   aria-current={active ? "page" : undefined}
                   className={[
-                    "block rounded-lg px-3 py-2 text-ui-base font-medium transition-colors duration-200",
+                    "block rounded-lg px-3 py-2 text-ui-sm font-medium transition-colors duration-200",
                     active
-                      ? "bg-[#287A50] font-semibold text-white"
-                      : "text-sidebar-subtle hover:bg-charcoal hover:text-white",
+                      ? "bg-primary-green font-semibold text-white"
+                      : "text-sidebar-subtle hover:bg-dark-surface hover:text-white",
                   ].join(" ")}
                 >
                   {item.label}
@@ -199,7 +201,9 @@ function AccountSection({
   onInteract?: () => void;
 }) {
   const pathname = usePathname();
+
   const [accountOpen, setAccountOpen] = useState(false);
+
   const accountRef = useRef<HTMLDivElement>(null);
 
   const profileActive = pathname.startsWith("/admin/profil");
@@ -207,7 +211,7 @@ function AccountSection({
 
   const accountLabel =
     account.nama.trim() ||
-    (account.desa ? `Admin ${account.desa}` : "Admin SIKEMA");
+    (account.desa ? `Admin ${account.desa}` : "Admin GENARA");
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -222,7 +226,9 @@ function AccountSection({
     }
 
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setAccountOpen(false);
+      if (event.key === "Escape") {
+        setAccountOpen(false);
+      }
     }
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -285,9 +291,9 @@ function AccountSection({
                 onClick={handleNavigate}
                 aria-current={item.active ? "page" : undefined}
                 className={[
-                  "group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-ui-base font-medium transition-colors",
+                  "group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-ui-sm font-medium transition-colors",
                   item.active
-                    ? "bg-[#287A50] text-white"
+                    ? "bg-primary-green text-white"
                     : "text-sidebar-text hover:bg-charcoal hover:text-white",
                 ].join(" ")}
               >
@@ -296,7 +302,7 @@ function AccountSection({
                     "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
                     item.active
                       ? "bg-white/20 text-white"
-                      : "bg-charcoal text-secondary-text group-hover:text-white",
+                      : "bg-charcoal text-sidebar-subtle group-hover:text-white",
                   ].join(" ")}
                 >
                   {item.icon}
@@ -339,13 +345,13 @@ function AccountSection({
         <Avatar
           name={accountLabel}
           size="sm"
-          className="bg-[#287A50] text-white"
+          className="bg-primary-green text-white"
         />
 
         {!collapsed && (
           <>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-ui-base font-semibold text-white">
+              <p className="truncate text-ui-sm font-semibold text-white">
                 {accountLabel}
               </p>
 
@@ -355,11 +361,12 @@ function AccountSection({
             </div>
 
             <ChevronDownIcon
-              className={`h-4 w-4 shrink-0 transition-transform duration-300 ${
+              className={[
+                "h-4 w-4 shrink-0 transition-transform duration-300",
                 accountOpen
                   ? "rotate-180 text-accent-green"
-                  : "text-secondary-text"
-              }`}
+                  : "text-sidebar-subtle",
+              ].join(" ")}
             />
           </>
         )}
@@ -386,23 +393,23 @@ function SidebarContent({
       {/* Header */}
       <div
         className={[
-          "flex h-18.25 shrink-0 items-center border-b border-dark-surface transition-[padding] duration-300",
-          collapsed ? "justify-center px-2" : "justify-between gap-2 px-4",
+          "relative flex h-18.25 shrink-0 items-center border-b border-dark-surface transition-[padding] duration-300",
+          collapsed ? "justify-center px-0" : "justify-between gap-2 px-4",
         ].join(" ")}
       >
-        {collapsed ? (
-          <div
-            aria-label="SIKEMA"
-            title="SIKEMA"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#287A50] text-sm font-bold text-white"
-          >
-            S
-          </div>
-        ) : (
-          <div className="min-w-0">
-            <BrandLogo size="md" variant="dark" />
-          </div>
-        )}
+        <div
+          className={[
+            "flex shrink-0 items-center",
+            collapsed ? "absolute left-1/2 -translate-x-1/2" : "min-w-0",
+          ].join(" ")}
+          title={collapsed ? "Genara" : undefined}
+        >
+          <BrandLogo
+            size={collapsed ? "sm" : "md"}
+            variant="dark"
+            iconOnly={collapsed}
+          />
+        </div>
 
         {!collapsed && onToggleCollapse && (
           <IconButton
@@ -489,7 +496,7 @@ export default function AdminSidebar() {
       });
     }
 
-    loadAccount();
+    void loadAccount();
 
     return () => {
       mounted = false;
@@ -514,7 +521,9 @@ export default function AdminSidebar() {
     if (!isOpen) return;
 
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") closeMobileMenu();
+      if (event.key === "Escape") {
+        closeMobileMenu();
+      }
     }
 
     document.addEventListener("keydown", handleEscape);
@@ -554,10 +563,14 @@ export default function AdminSidebar() {
       >
         <div
           onMouseEnter={() => {
-            if (!isPinnedOpen) setIsHovered(true);
+            if (!isPinnedOpen) {
+              setIsHovered(true);
+            }
           }}
           onMouseLeave={() => {
-            if (!isPinnedOpen) setIsHovered(false);
+            if (!isPinnedOpen) {
+              setIsHovered(false);
+            }
           }}
           className={[
             "top-0 h-full overflow-visible",

@@ -20,6 +20,8 @@ import {
 
 import type { RekapitulasiKegiatan } from "../../../backend/presensi/types";
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+
 export type ExportFilters = {
   bulan: string;
   kegiatanId: string;
@@ -44,13 +46,26 @@ type Props = {
   onExport: (filters: ExportFilters) => Promise<void>;
 };
 
+// ─── Constants ────────────────────────────────────────────────────────────────
+
 const INPUT_CLASS =
   "mt-1.5 h-9 w-full rounded-lg border border-border-green bg-white px-3 text-ui-base text-primary-text outline-none transition placeholder:text-secondary-text hover:border-accent-green focus:border-primary-green focus:ring-2 focus:ring-light-green disabled:cursor-not-allowed disabled:bg-main-bg disabled:text-secondary-text";
 
 const LABEL_CLASS =
   "block text-ui-sm font-semibold tracking-wide text-secondary-text";
 
-function formatBulan(tanggal: string) {
+const EMPTY_FILTERS: ExportFilters = {
+  bulan: "",
+  kegiatanId: "",
+  desa: [],
+  kelompok: [],
+  kelas: [],
+  search: "",
+};
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function formatBulan(tanggal: string): string {
   return new Intl.DateTimeFormat("id-ID", {
     month: "long",
     year: "numeric",
@@ -65,6 +80,8 @@ function toCheckboxOptions(options: readonly string[]) {
   }));
 }
 
+// ─── Component ────────────────────────────────────────────────────────────────
+
 export default function RekapitulasiExportModal({
   adminDesa,
   filters,
@@ -77,12 +94,12 @@ export default function RekapitulasiExportModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const kelompokOptions = useMemo(() => {
-    const kelompokByDesa = KELOMPOK_BY_DESA;
+  // ─── Derived Data ─────────────────────────────────────────────────────────
 
+  const kelompokOptions = useMemo(() => {
     if (adminDesa) {
       return [
-        ...(kelompokByDesa[adminDesa as keyof typeof kelompokByDesa] ?? []),
+        ...(KELOMPOK_BY_DESA[adminDesa as keyof typeof KELOMPOK_BY_DESA] ?? []),
       ];
     }
 
@@ -90,13 +107,13 @@ export default function RekapitulasiExportModal({
       return Array.from(
         new Set(
           filters.desa.flatMap((desa) => [
-            ...(kelompokByDesa[desa as keyof typeof kelompokByDesa] ?? []),
+            ...(KELOMPOK_BY_DESA[desa as keyof typeof KELOMPOK_BY_DESA] ?? []),
           ]),
         ),
       );
     }
 
-    return Array.from(new Set(Object.values(kelompokByDesa).flat()));
+    return Array.from(new Set(Object.values(KELOMPOK_BY_DESA).flat()));
   }, [adminDesa, filters.desa]);
 
   const filteredKegiatan = useMemo(
@@ -122,22 +139,54 @@ export default function RekapitulasiExportModal({
     filters.kelompok.length +
     filters.kelas.length;
 
+  const desaCheckboxOptions = useMemo(
+    () => toCheckboxOptions(DESA_OPTIONS),
+    [],
+  );
+
+  const kelompokCheckboxOptions = useMemo(
+    () => toCheckboxOptions(kelompokOptions),
+    [kelompokOptions],
+  );
+
+  const kelasCheckboxOptions = useMemo(
+    () => toCheckboxOptions(KELAS_OPTIONS),
+    [],
+  );
+
+  // ─── Handlers ─────────────────────────────────────────────────────────────
+
   function updateFilters(partial: Partial<ExportFilters>) {
-    onFiltersChange({ ...filters, ...partial });
+    onFiltersChange({
+      ...filters,
+      ...partial,
+    });
+
     setError("");
   }
 
   function handleReset() {
     onFiltersChange({
-      bulan: "",
-      kegiatanId: "",
-      desa: [],
-      kelompok: [],
-      kelas: [],
-      search: "",
+      ...EMPTY_FILTERS,
+      desa: adminDesa ? [adminDesa] : [],
     });
 
     setError("");
+  }
+
+  function handleDesaChange(desa: string[]) {
+    const nextKelompokOptions = new Set<string>(
+      desa.flatMap((item) => [
+        ...(KELOMPOK_BY_DESA[item as keyof typeof KELOMPOK_BY_DESA] ?? []),
+      ]),
+    );
+
+    updateFilters({
+      desa,
+      kelompok: filters.kelompok.filter((kelompok) =>
+        nextKelompokOptions.has(kelompok),
+      ),
+    });
   }
 
   async function handleExport() {
@@ -153,6 +202,8 @@ export default function RekapitulasiExportModal({
         search: "",
       });
     } catch (err) {
+      console.error("Gagal mengekspor rekapitulasi:", err);
+
       setError(
         err instanceof Error
           ? err.message
@@ -164,12 +215,11 @@ export default function RekapitulasiExportModal({
   }
 
   function handleClose() {
-    if (!loading) onClose();
+    if (loading) return;
+    onClose();
   }
 
-  const desaCheckboxOptions = toCheckboxOptions(DESA_OPTIONS);
-  const kelompokCheckboxOptions = toCheckboxOptions(kelompokOptions);
-  const kelasCheckboxOptions = toCheckboxOptions(KELAS_OPTIONS);
+  // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
     <ModalWrapper
@@ -189,6 +239,7 @@ export default function RekapitulasiExportModal({
               <h2 className="text-sm font-semibold text-primary-text">
                 Ekspor Rekapitulasi
               </h2>
+
               <p className="mt-0.5 text-ui-sm text-secondary-text">
                 Pilih data untuk diunduh dalam format Excel.
               </p>
@@ -209,6 +260,7 @@ export default function RekapitulasiExportModal({
 
         {/* Content */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+          {/* Informasi */}
           <div className="flex items-start gap-2 rounded-xl border border-status-info/20 bg-status-info-bg px-3 py-2.5">
             <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-status-info" />
 
@@ -224,6 +276,7 @@ export default function RekapitulasiExportModal({
               <h3 className="text-ui-base font-semibold text-primary-text">
                 Periode dan kegiatan
               </h3>
+
               <span className="text-ui-xs text-secondary-text">Opsional</span>
             </div>
 
@@ -246,6 +299,7 @@ export default function RekapitulasiExportModal({
                   className={INPUT_CLASS}
                 >
                   <option value="">Semua periode</option>
+
                   {bulanOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
@@ -263,12 +317,15 @@ export default function RekapitulasiExportModal({
                   id="export-kegiatan"
                   value={filters.kegiatanId}
                   onChange={(event) =>
-                    updateFilters({ kegiatanId: event.target.value })
+                    updateFilters({
+                      kegiatanId: event.target.value,
+                    })
                   }
                   disabled={loading}
                   className={INPUT_CLASS}
                 >
                   <option value="">Semua kegiatan</option>
+
                   {filteredKegiatan.map((kegiatan) => (
                     <option key={kegiatan.id} value={String(kegiatan.id)}>
                       {kegiatan.nama} ({formatBulan(kegiatan.tanggal_mulai)})
@@ -294,38 +351,26 @@ export default function RekapitulasiExportModal({
             </div>
 
             <div className="space-y-4">
+              {/* Desa */}
               {adminDesa === null ? (
                 <CheckboxGroup
                   label="Desa"
                   options={desaCheckboxOptions}
                   values={filters.desa}
-                  onChange={(desa) => {
-                    const nextKelompokOptions = new Set<string>(
-                      desa.flatMap((item) => [
-                        ...(KELOMPOK_BY_DESA[
-                          item as keyof typeof KELOMPOK_BY_DESA
-                        ] ?? []),
-                      ]),
-                    );
-
-                    updateFilters({
-                      desa,
-                      kelompok: filters.kelompok.filter((kelompok) =>
-                        nextKelompokOptions.has(kelompok),
-                      ),
-                    });
-                  }}
+                  onChange={handleDesaChange}
                   className="space-y-1"
                 />
               ) : (
                 <div>
                   <p className={LABEL_CLASS}>Desa</p>
+
                   <div className="mt-1.5 flex min-h-9 items-center rounded-xl border border-border-green bg-main-bg px-3 py-2 text-ui-base text-primary-text">
                     <span className="truncate">{adminDesa}</span>
                   </div>
                 </div>
               )}
 
+              {/* Kelompok */}
               <CheckboxGroup
                 label="Kelompok"
                 options={kelompokCheckboxOptions}
@@ -334,6 +379,7 @@ export default function RekapitulasiExportModal({
                 className="space-y-1"
               />
 
+              {/* Kelas */}
               <CheckboxGroup
                 label="Kelas"
                 options={kelasCheckboxOptions}
@@ -344,12 +390,13 @@ export default function RekapitulasiExportModal({
             </div>
           </section>
 
+          {/* Error */}
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-status-danger/20 bg-status-danger-bg px-3 py-2.5 text-ui-base leading-4 text-status-danger"
+              className="flex items-start gap-2 rounded-xl border border-status-danger/20 bg-status-danger-bg px-3 py-2.5 text-ui-base leading-4 text-status-danger"
             >
-              {error}
+              <span className="min-w-0">{error}</span>
             </div>
           )}
         </div>

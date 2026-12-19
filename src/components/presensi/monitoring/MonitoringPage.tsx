@@ -23,7 +23,13 @@ import MonitoringDetailModal from "./MonitoringDetailModal";
 import MonitoringEditModal from "./MonitoringEditModal";
 import BeritaAcaraModal from "./BeritaAcaraModal";
 
-import { PageContainer, PageHeader, Button, DownloadIcon } from "../../common";
+import {
+  PageContainer,
+  PageHeader,
+  Button,
+  DownloadIcon,
+  AlertTriangleIcon,
+} from "../../common";
 
 type Props = {
   kegiatan: Kegiatan[];
@@ -133,6 +139,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
   const [selectedKelompok, setSelectedKelompok] = useState<string[]>([]);
   const [selectedKelas, setSelectedKelas] = useState<string[]>([]);
   const [selectedJenjang, setSelectedJenjang] = useState<string[]>([]);
+  const [selectedAsalPeserta, setSelectedAsalPeserta] = useState<string[]>([]);
   const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
 
   const [showBeritaAcara, setShowBeritaAcara] = useState(false);
@@ -156,6 +163,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
     setSelectedKelompok([]);
     setSelectedKelas([]);
     setSelectedJenjang([]);
+    setSelectedAsalPeserta([]);
     setSelectedStatus([]);
   }
 
@@ -355,6 +363,14 @@ export default function MonitoringPage({ kegiatan }: Props) {
     );
   }, [data]);
 
+  const asalPesertaOptions = useMemo(() => {
+    if (!data) return [];
+
+    return getUniqueSortedValues(
+      data.peserta.map((peserta) => peserta.asal_peserta),
+    );
+  }, [data]);
+
   const filteredPeserta = useMemo(() => {
     if (!data) return [];
 
@@ -381,6 +397,11 @@ export default function MonitoringPage({ kegiatan }: Props) {
         selectedJenjang.length === 0 ||
         (peserta.jenjang != null && selectedJenjang.includes(peserta.jenjang));
 
+      const cocokAsalPeserta =
+        selectedAsalPeserta.length === 0 ||
+        (peserta.asal_peserta != null &&
+          selectedAsalPeserta.includes(peserta.asal_peserta));
+
       const cocokStatus =
         selectedStatus.length === 0 ||
         selectedStatus.includes(getPesertaStatus(peserta));
@@ -391,6 +412,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
         cocokKelompok &&
         cocokKelas &&
         cocokJenjang &&
+        cocokAsalPeserta &&
         cocokStatus
       );
     });
@@ -401,6 +423,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
     selectedKelompok,
     selectedKelas,
     selectedJenjang,
+    selectedAsalPeserta,
     selectedStatus,
   ]);
 
@@ -441,18 +464,20 @@ export default function MonitoringPage({ kegiatan }: Props) {
         onSelect={handleSelectKegiatan}
       />
 
+      {/* Loading */}
       {loading && !data && (
         <div className="rounded-2xl border border-border-green bg-white p-6 text-center shadow-xs">
           <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
-          <p className="mt-3 text-ui-lg text-secondary-text">
+          <p className="mt-3 text-ui-sm text-secondary-text">
             Memuat data monitoring...
           </p>
         </div>
       )}
 
+      {/* Error */}
       {!loading && error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
-          <p className="text-ui-lg font-medium text-red-700">{error}</p>
+          <p className="text-ui-sm font-medium text-red-700">{error}</p>
 
           {selectedKegiatanId !== null && (
             <Button
@@ -468,29 +493,32 @@ export default function MonitoringPage({ kegiatan }: Props) {
         </div>
       )}
 
+      {/* Belum memilih kegiatan */}
       {!loading && !error && !data && kegiatan.length > 0 && (
         <div className="rounded-2xl border border-dashed border-border-green bg-white px-4 py-8 text-center shadow-xs">
-          <p className="text-ui-lg font-medium text-primary-text">
+          <p className="text-ui-sm font-medium text-primary-text">
             Pilih kegiatan untuk melihat monitoring.
           </p>
-          <p className="mt-1 text-ui-lg text-secondary-text">
+          <p className="mt-1 text-ui-xs text-secondary-text">
             Data presensi akan ditampilkan setelah kegiatan dipilih.
           </p>
         </div>
       )}
 
+      {/* Belum ada kegiatan */}
       {!loading && !error && kegiatan.length === 0 && (
         <div className="rounded-2xl border border-dashed border-border-green bg-white px-4 py-8 text-center shadow-xs">
-          <p className="text-ui-lg font-medium text-primary-text">
+          <p className="text-ui-sm font-medium text-primary-text">
             Belum ada kegiatan yang tersedia.
           </p>
-          <p className="mt-1 text-ui-lg text-secondary-text">
+          <p className="mt-1 text-ui-xs text-secondary-text">
             Tambahkan kegiatan terlebih dahulu untuk melakukan monitoring
             presensi.
           </p>
         </div>
       )}
 
+      {/* Data monitoring */}
       {data && (
         <>
           <MonitoringSummary
@@ -505,19 +533,25 @@ export default function MonitoringPage({ kegiatan }: Props) {
             jenjangSasaran={data.kegiatan.jenjang}
           />
 
+          {/* Peringatan Alpa */}
           {data.totalAlpa > 0 && (
-            <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
-              <p className="text-ui-lg font-medium text-red-800">
-                Terdapat {data.totalAlpa} peserta dengan status Alpa.
-              </p>
-              <p className="mt-0.5 text-ui-lg text-red-700">
-                Status Alpa dapat diberikan secara manual oleh admin atau secara
-                otomatis oleh sistem setelah kegiatan berakhir apabila peserta
-                belum melakukan presensi.
+            <div
+              role="status"
+              className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3"
+            >
+              <AlertTriangleIcon className="h-4 w-4 shrink-0 text-red-600" />
+
+              <p className="min-w-0 text-ui-sm text-red-800">
+                Terdapat{" "}
+                <span className="font-semibold tabular-nums">
+                  {data.totalAlpa} peserta
+                </span>{" "}
+                berstatus Alpa. Silakan periksa status kehadirannya.
               </p>
             </div>
           )}
 
+          {/* Filter dan tabel monitoring */}
           <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-border-green bg-white shadow-xs">
             <div className="flex min-w-0 items-center gap-3 border-b border-border-green p-3 sm:p-4">
               <div className="min-w-0 flex-1">
@@ -536,6 +570,9 @@ export default function MonitoringPage({ kegiatan }: Props) {
                   selectedJenjang={selectedJenjang}
                   onJenjangChange={setSelectedJenjang}
                   jenjangOptions={jenjangOptions}
+                  selectedAsalPeserta={selectedAsalPeserta}
+                  onAsalPesertaChange={setSelectedAsalPeserta}
+                  asalPesertaOptions={asalPesertaOptions}
                   selectedStatus={selectedStatus}
                   onStatusChange={setSelectedStatus}
                   statusOptions={STATUS_OPTIONS}
@@ -552,13 +589,14 @@ export default function MonitoringPage({ kegiatan }: Props) {
               />
             ) : (
               <div className="px-4 py-10 text-center">
-                <p className="text-ui-lg font-medium text-primary-text">
+                <p className="text-ui-sm font-medium text-primary-text">
                   Peserta tidak ditemukan
                 </p>
-                <p className="mt-1 text-ui-lg text-secondary-text">
+                <p className="mt-1 text-ui-xs text-secondary-text">
                   Tidak ada peserta yang sesuai dengan pencarian atau filter
                   yang dipilih.
                 </p>
+
                 <Button
                   type="button"
                   variant="outline"
@@ -574,11 +612,13 @@ export default function MonitoringPage({ kegiatan }: Props) {
         </>
       )}
 
+      {/* Modal detail peserta */}
       <MonitoringDetailModal
         peserta={detailPeserta}
         onClose={() => setDetailPeserta(null)}
       />
 
+      {/* Modal edit status */}
       <MonitoringEditModal
         peserta={editPeserta}
         loading={editLoading}
@@ -587,6 +627,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
         onSave={handleSaveStatus}
       />
 
+      {/* Modal berita acara */}
       {showBeritaAcara && selectedKegiatan && data && (
         <BeritaAcaraModal
           kegiatan={selectedKegiatan}

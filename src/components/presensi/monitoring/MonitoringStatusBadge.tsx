@@ -40,7 +40,7 @@ const STATUS_CONFIG: Record<
 export default function MonitoringStatusBadge({ status }: Props) {
   if (!status) {
     return (
-      <span className="inline-flex items-center rounded-full border border-[#E5EAE6] bg-[#F5F7F5] px-2 py-0.5 text-ui-base font-medium text-[#78827C]">
+      <span className="inline-flex items-center rounded-full border border-border-green bg-main-bg px-2 py-0.5 text-ui-base font-medium text-secondary-text">
         Belum Hadir
       </span>
     );

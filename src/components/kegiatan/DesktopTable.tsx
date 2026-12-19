@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import {
   formatJam,
   formatTanggal,
@@ -44,6 +46,54 @@ const HEADER_CELL =
   "!px-3.5 !py-3 !text-left !text-ui-sm !font-semibold !uppercase !tracking-[0.07em] !text-secondary-text";
 
 const BODY_CELL = "!px-3.5 !py-4 !align-middle";
+
+function getScanWindow(
+  kegiatan: Kegiatan,
+  now: number,
+): { enabled: boolean; reason: string } {
+  const { tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai } = kegiatan;
+
+  if (!tanggal_mulai || !tanggal_selesai || !jam_mulai || !jam_selesai) {
+    return {
+      enabled: false,
+      reason: "Waktu kegiatan belum lengkap",
+    };
+  }
+
+  const start = new Date(
+    `${tanggal_mulai}T${jam_mulai.slice(0, 5)}:00+07:00`,
+  ).getTime();
+
+  const end = new Date(
+    `${tanggal_selesai}T${jam_selesai.slice(0, 5)}:00+07:00`,
+  ).getTime();
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    return {
+      enabled: false,
+      reason: "Waktu kegiatan tidak valid",
+    };
+  }
+
+  if (now < start - 30 * 60 * 1000) {
+    return {
+      enabled: false,
+      reason: "Scan QR dibuka 30 menit sebelum kegiatan dimulai",
+    };
+  }
+
+  if (now >= end) {
+    return {
+      enabled: false,
+      reason: "Kegiatan sudah selesai",
+    };
+  }
+
+  return {
+    enabled: true,
+    reason: "Scan QR tersedia",
+  };
+}
 
 function RowNumber({ value }: { value: number }) {
   return (
@@ -103,6 +153,16 @@ export default function DesktopTable({
   onDelete,
   onScanQR,
 }: Props) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setNow(Date.now());
+    }, 15000);
+
+    return () => window.clearInterval(interval);
+  }, []);
+
   const columns: DataTableColumn<Kegiatan>[] = [
     {
       key: "nomor",
@@ -277,22 +337,20 @@ export default function DesktopTable({
       headerClassName: `${HEADER_CELL} !w-[14%] !text-right`,
       className: `${BODY_CELL} !w-[14%] !px-3`,
       cell: (item) => {
-        const itemStatus = getKegiatanStatus(
-          item.tanggal_mulai,
-          item.tanggal_selesai,
-          item.jam_mulai,
-          item.jam_selesai,
-        );
-
-        const scanQRAvailable = itemStatus === "sedang_berlangsung";
+        const scanWindow = getScanWindow(item, now);
 
         return (
           <div className="flex items-center justify-end gap-1">
             <ScanButton
-              label={`Scan QR untuk ${item.nama}`}
-              disabled={!scanQRAvailable}
+              label={
+                scanWindow.enabled
+                  ? `Scan QR untuk ${item.nama}`
+                  : scanWindow.reason
+              }
+              disabled={!scanWindow.enabled}
               onClick={() => {
-                if (scanQRAvailable) onScanQR(item);
+                if (!getScanWindow(item, Date.now()).enabled) return;
+                onScanQR(item);
               }}
             />
 
@@ -340,6 +398,7 @@ export default function DesktopTable({
             <h2 className="text-ui-base font-semibold tracking-tight text-primary-text">
               Daftar Kegiatan
             </h2>
+
             <p className="mt-0.5 text-ui-sm leading-3.5 text-secondary-text">
               Informasi jadwal dan pengelolaan presensi
             </p>
