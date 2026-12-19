@@ -26,6 +26,7 @@ import {
   EditIcon,
   DeleteIcon,
   SortIcon,
+  ResultCount,
 } from "../common";
 
 import type { DataTableColumn } from "../common";
@@ -345,10 +346,7 @@ export default function DesktopTable({
           </div>
         </div>
 
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-green bg-main-bg px-2.5 py-1 text-ui-sm font-medium text-secondary-text">
-          <span className="h-1.5 w-1.5 rounded-full bg-primary-green" />
-          {data.length} kegiatan
-        </span>
+        <ResultCount count={data.length} label="Kegiatan" />
       </div>
 
       {/* Reusable DataTable */}
@@ -366,24 +364,6 @@ export default function DesktopTable({
         className="rounded-none! border-0! shadow-none!"
         tableClassName="!min-w-245 table-fixed"
       />
-
-      {/* Footer */}
-      {data.length > 0 && (
-        <footer className="flex min-h-10 items-center justify-between gap-3 border-t border-border-green bg-main-bg px-4 py-2.5">
-          <p className="text-ui-sm text-secondary-text">
-            Menampilkan{" "}
-            <span className="font-semibold tabular-nums text-primary-text">
-              {data.length}
-            </span>{" "}
-            kegiatan
-          </p>
-
-          <p className="inline-flex items-center gap-1.5 text-ui-sm text-secondary-text">
-            <SortIcon direction="none" className="h-3.5 w-3.5" />
-            Klik judul kolom untuk mengurutkan
-          </p>
-        </footer>
-      )}
     </section>
   );
 }

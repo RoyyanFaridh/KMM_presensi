@@ -1,13 +1,20 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+
+import { PageContainer, EmptyState } from "../../../components/common";
+
 import { getKegiatanById } from "../../../backend/presensi/public";
 import { formatRentangTanggal } from "../../../backend/kegiatan/format";
-import type { CheckinScannerProps, Kegiatan, ScannerMode, Tone } from "./types";
-import { CARD_CLASS, TONES, FAILURE_FALLBACK } from "./constants";
+
+import type { CheckinScannerProps, Kegiatan, ScannerMode } from "./types";
+
+import { CARD_CLASS } from "./constants";
 import { getFailureMeta, getStatusMeta } from "./utils";
+
 import { useScanSound } from "./hooks/useScanSound";
 import { useCheckinProcessor } from "./hooks/useCheckinProcessor";
+
 import { PageHeader } from "./components/PageHeader";
 import { KegiatanInfoCard } from "./components/KegiatanInfoCard";
 import { ScannerTabs } from "./components/ScannerTabs";
@@ -20,36 +27,31 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<ScannerMode>("manual");
 
-  const {
-    soundEnabled,
-    enableScanSound,
-    disableScanSound,
-    playScanSound,
-  } = useScanSound();
+  const { soundEnabled, enableScanSound, disableScanSound, playScanSound } =
+    useScanSound();
 
-  const handleToggleSound = useCallback(() => {
-    if (soundEnabled) {
-      disableScanSound();
-    } else {
-      void enableScanSound();
-    }
-  }, [soundEnabled, disableScanSound, enableScanSound]);
-
-  const {
-    result,
-    isProcessing,
-    processQR,
-  } = useCheckinProcessor({
+  const { result, isProcessing, processQR } = useCheckinProcessor({
     kegiatanId,
     onPlaySound: playScanSound,
   });
 
+  const handleToggleSound = useCallback(() => {
+    if (soundEnabled) {
+      disableScanSound();
+      return;
+    }
+
+    void enableScanSound();
+  }, [soundEnabled, disableScanSound, enableScanSound]);
+
   const loadKegiatan = useCallback(async () => {
     try {
       setError(null);
+
       const data = await getKegiatanById(kegiatanId);
 
       if (!data) {
+        setKegiatan(null);
         setError("Kegiatan tidak ditemukan atau telah ditutup.");
         return;
       }
@@ -57,6 +59,7 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
       setKegiatan(data as Kegiatan);
     } catch (err) {
       console.error("[CheckinScanner] Error loading kegiatan:", err);
+      setKegiatan(null);
       setError("Gagal memuat data kegiatan.");
     }
   }, [kegiatanId]);
@@ -67,6 +70,7 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
 
   const jadwalKegiatan = useMemo(() => {
     if (!kegiatan) return "";
+
     return `${formatRentangTanggal(
       kegiatan.tanggal_mulai,
       kegiatan.tanggal_selesai,
@@ -75,110 +79,96 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
 
   const sasaranKegiatan = useMemo(() => {
     if (!kegiatan) return null;
+
     return Array.isArray(kegiatan.desa) && kegiatan.desa.length > 0
       ? kegiatan.desa.join(", ")
       : null;
   }, [kegiatan]);
 
   const successMeta = useMemo(() => {
-    return result && result.success ? getStatusMeta(result.status) : null;
+    if (!result?.success) return null;
+
+    return getStatusMeta(result.status);
   }, [result]);
 
   const failureMeta = useMemo(() => {
-    return result && !result.success ? getFailureMeta(result.type) : null;
+    if (!result || result.success) return null;
+
+    return getFailureMeta(result.type);
   }, [result]);
 
-  if (!kegiatan) {
-    return (
-      <main className="min-h-dvh bg-gray-50">
-        <div className="mx-auto w-full px-4 py-5 sm:px-6 md:px-7 lg:px-8">
-          <PageHeader />
+  return (
+    <main className="min-h-dvh bg-main-bg">
+      <PageContainer className="gap-4">
+        <PageHeader />
 
-          {error ? (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4 sm:p-5">
-              <div className="flex items-start gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-100 text-ui-lg font-bold text-red-600">
-                  !
-                </div>
-                <div className="min-w-0">
-                  <p className="text-ui-lg font-semibold text-red-800 sm:text-ui-lg">
-                    Scanner tidak dapat digunakan
-                  </p>
-                  <p className="mt-1 text-ui-base leading-4 text-red-700 sm:text-ui-lg sm:leading-5">
-                    {error}
-                  </p>
-                </div>
-              </div>
-            </div>
+        {!kegiatan ? (
+          error ? (
+            <EmptyState
+              title="Scanner tidak dapat digunakan"
+              description={error}
+              className="py-12"
+            />
           ) : (
-            <div className={CARD_CLASS}>
-              <div className="flex items-center justify-center gap-3 px-4 py-16 text-gray-500 sm:py-20">
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-200 border-t-teal-600" />
-                <span className="text-ui-base sm:text-ui-lg">
+            <section
+              className={`${CARD_CLASS} flex items-center justify-center`}
+              aria-live="polite"
+              aria-busy="true"
+            >
+              <div className="flex items-center gap-3 px-4 py-16 text-secondary-text sm:py-20">
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
+                <span className="text-ui-sm font-medium">
                   Memuat kegiatan...
                 </span>
               </div>
-            </div>
-          )}
-        </div>
-      </main>
-    );
-  }
+            </section>
+          )
+        ) : (
+          <div className="space-y-4">
+            <KegiatanInfoCard kegiatan={kegiatan} />
 
-  return (
-    <main className="min-h-dvh bg-gray-50">
-      <div className="mx-auto w-full px-4 py-5 sm:px-6 md:px-7 lg:px-8">
-        <PageHeader />
-
-        <div className="space-y-4">
-          {/* Ringkasan informasi kegiatan */}
-          <KegiatanInfoCard kegiatan={kegiatan} />
-
-          {/* Scanner Section with Tabs */}
-          <section className={`overflow-hidden ${CARD_CLASS} relative`}>
-            {/* Tabs Header */}
-            <ScannerTabs
-              activeMode={mode}
-              onModeChange={(newMode) => setMode(newMode)}
-              disabled={isProcessing}
-            />
-
-            {/* Mode Content */}
-            {mode === "manual" ? (
-              <ScannerManual
-                onScan={async (text) => {
-                  await processQR(text);
-                }}
-                isProcessing={isProcessing}
-                soundEnabled={soundEnabled}
-                onToggleSound={handleToggleSound}
-                kegiatanReady={Boolean(kegiatan)}
-                scannerError={error}
-                onRetry={loadKegiatan}
+            <section className={`relative overflow-hidden ${CARD_CLASS}`}>
+              <ScannerTabs
+                activeMode={mode}
+                onModeChange={setMode}
+                disabled={isProcessing}
               />
-            ) : (
-              <ScannerAlat
-                onScan={async (text) => {
-                  return await processQR(text);
-                }}
-                isProcessing={isProcessing}
-                soundEnabled={soundEnabled}
-                onToggleSound={handleToggleSound}
-                kegiatanReady={Boolean(kegiatan)}
-              />
-            )}
 
-            {/* Shared Scan Result Overlay */}
-            <ScannerResultModal
-              result={result}
-              failureMeta={failureMeta}
-              successMeta={successMeta}
-              jadwalKegiatan={jadwalKegiatan}
-              sasaranKegiatan={sasaranKegiatan}
-            />
-          </section>
-        </div>
-      </div>
+              {mode === "manual" ? (
+                <ScannerManual
+                  onScan={async (text) => {
+                    await processQR(text);
+                  }}
+                  isProcessing={isProcessing}
+                  soundEnabled={soundEnabled}
+                  onToggleSound={handleToggleSound}
+                  kegiatanReady={Boolean(kegiatan)}
+                  scannerError={error}
+                  onRetry={loadKegiatan}
+                />
+              ) : (
+                <ScannerAlat
+                  onScan={async (text) => {
+                    return await processQR(text);
+                  }}
+                  isProcessing={isProcessing}
+                  soundEnabled={soundEnabled}
+                  onToggleSound={handleToggleSound}
+                  kegiatanReady={Boolean(kegiatan)}
+                />
+              )}
+
+              <ScannerResultModal
+                result={result}
+                failureMeta={failureMeta}
+                successMeta={successMeta}
+                jadwalKegiatan={jadwalKegiatan}
+                sasaranKegiatan={sasaranKegiatan}
+              />
+            </section>
+          </div>
+        )}
+      </PageContainer>
     </main>
   );
 }

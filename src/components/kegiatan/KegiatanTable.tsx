@@ -33,6 +33,7 @@ import {
   PageContainer,
   PageHeader,
   PlusIcon,
+  ResultCount,
 } from "../common";
 
 type FormContext = {
@@ -307,6 +308,7 @@ export default function KegiatanTable({ initialData }: Props) {
                   variant="primary"
                   size="lg"
                   disabled={loading || !formContext}
+                  className="border-primary-green! bg-primary-green! text-white! hover:bg-hover-green!"
                 >
                   <PlusIcon className="h-4 w-4" />
                 </IconButton>
@@ -336,6 +338,7 @@ export default function KegiatanTable({ initialData }: Props) {
             </p>
           )}
 
+          {/* Pencarian dan filter */}
           <SearchFilterBar
             search={search}
             setSearch={setSearch}
@@ -347,6 +350,7 @@ export default function KegiatanTable({ initialData }: Props) {
             onReset={handleReset}
           />
 
+          {/* Tabel dan daftar kegiatan */}
           <KegiatanTableView
             data={filteredData}
             sort={sortConfig}

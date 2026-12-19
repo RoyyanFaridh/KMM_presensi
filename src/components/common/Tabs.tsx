@@ -131,7 +131,7 @@ export function Tabs({
               className={[
                 "flex shrink-0 items-center gap-1.5",
                 "border-b-2 px-4 py-2.5",
-                "text-[11px] font-medium",
+                "text-ui-base font-medium",
                 "transition-colors duration-150",
                 "motion-reduce:transition-none",
                 "focus-visible:outline-none focus-visible:ring-2",

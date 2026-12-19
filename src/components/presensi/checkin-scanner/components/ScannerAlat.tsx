@@ -1,12 +1,6 @@
-
 "use client";
 
-import React, {
-  useEffect,
-  useRef,
-  useState,
-  useCallback,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface ScannerAlatProps {
   onScan: (decodedText: string) => Promise<boolean>;
@@ -30,63 +24,32 @@ export function ScannerAlat({
 }: ScannerAlatProps) {
   const [rawBuffer, setRawBuffer] = useState("");
   const [lastScannedText, setLastScannedText] = useState("");
-  const [isFocused, setIsFocused] = useState(false);
   const [scanCount, setScanCount] = useState(0);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
 
-  const inputRef = useRef<HTMLInputElement | null>(null);
   const bufferRef = useRef("");
-  const isProcessingRef = useRef(false);
-  const lastScanRef = useRef("");
+  const isProcessingRef = useRef(isProcessing);
+  const onScanRef = useRef(onScan);
+
+  const bufferTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resultTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    isProcessingRef.current = isProcessing;
-  }, [isProcessing]);
+  isProcessingRef.current = isProcessing;
+  onScanRef.current = onScan;
 
-  const ensureFocus = useCallback(() => {
-    if (!kegiatanReady || isProcessingRef.current) return;
+  // ─── Clear buffer ──────────────────────────────────────────────────────────
 
-    if (inputRef.current && document.activeElement !== inputRef.current) {
-      inputRef.current.focus({ preventScroll: true });
+  const clearBuffer = useCallback(() => {
+    bufferRef.current = "";
+    setRawBuffer("");
+
+    if (bufferTimeoutRef.current) {
+      clearTimeout(bufferTimeoutRef.current);
+      bufferTimeoutRef.current = null;
     }
-  }, [kegiatanReady]);
-
-  useEffect(() => {
-    if (!kegiatanReady) {
-      setIsFocused(false);
-      return;
-    }
-
-    const focusTimer = window.setTimeout(() => {
-      ensureFocus();
-    }, 100);
-
-    const handleWindowFocus = () => {
-      window.setTimeout(ensureFocus, 100);
-    };
-
-    window.addEventListener("focus", handleWindowFocus);
-
-    return () => {
-      window.clearTimeout(focusTimer);
-      window.removeEventListener("focus", handleWindowFocus);
-    };
-  }, [kegiatanReady, ensureFocus]);
-
-  useEffect(() => {
-    if (kegiatanReady && !isProcessing) {
-      ensureFocus();
-    }
-  }, [kegiatanReady, isProcessing, ensureFocus]);
-
-  useEffect(() => {
-    return () => {
-      if (resultTimeoutRef.current) {
-        clearTimeout(resultTimeoutRef.current);
-      }
-    };
   }, []);
+
+  // ─── Show scan result ──────────────────────────────────────────────────────
 
   const showResult = useCallback((result: ScanResult) => {
     if (resultTimeoutRef.current) {
@@ -97,8 +60,11 @@ export function ScannerAlat({
 
     resultTimeoutRef.current = setTimeout(() => {
       setScanResult(null);
+      resultTimeoutRef.current = null;
     }, 4000);
   }, []);
+
+  // ─── Process scanned QR ────────────────────────────────────────────────────
 
   const handleProcessScan = useCallback(
     async (code: string) => {
@@ -109,19 +75,13 @@ export function ScannerAlat({
       }
 
       isProcessingRef.current = true;
-      lastScanRef.current = trimmed;
+      clearBuffer();
 
-      bufferRef.current = "";
-      setRawBuffer("");
       setLastScannedText(trimmed);
       setScanCount((prev) => prev + 1);
 
-      if (inputRef.current) {
-        inputRef.current.value = "";
-      }
-
       try {
-        const success = await onScan(trimmed);
+        const success = await onScanRef.current(trimmed);
 
         showResult({
           type: success ? "success" : "error",
@@ -129,130 +89,166 @@ export function ScannerAlat({
             ? "Presensi berhasil diproses."
             : "Presensi gagal diproses. Periksa notifikasi atau alasan penolakan.",
         });
-      } catch {
+      } catch (error) {
+        console.error("[ScannerAlat] Scan processing error:", error);
+
         showResult({
           type: "error",
           message: "Terjadi kesalahan saat memproses presensi.",
         });
       } finally {
         isProcessingRef.current = false;
-        bufferRef.current = "";
-
-        if (inputRef.current) {
-          inputRef.current.value = "";
-        }
-
-        setRawBuffer("");
-
-        window.setTimeout(() => {
-          ensureFocus();
-        }, 100);
+        clearBuffer();
       }
     },
-    [onScan, kegiatanReady, showResult, ensureFocus]
+    [kegiatanReady, clearBuffer, showResult],
   );
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        e.stopPropagation();
+  // ─── Global keyboard listener ──────────────────────────────────────────────
 
-        const fullCode = bufferRef.current || inputRef.current?.value || "";
+  useEffect(() => {
+    if (!kegiatanReady) {
+      clearBuffer();
+      return;
+    }
 
-        bufferRef.current = "";
-        setRawBuffer("");
+    const isEditableElement = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
 
-        if (inputRef.current) {
-          inputRef.current.value = "";
-        }
+      return Boolean(
+        target.closest(
+          [
+            "input",
+            "textarea",
+            "select",
+            '[contenteditable="true"]',
+            '[role="textbox"]',
+          ].join(","),
+        ),
+      );
+    };
 
-        if (fullCode.trim()) {
-          void handleProcessScan(fullCode);
-        }
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      // Jangan mengambil alih ketikan pengguna pada kolom formulir.
+      if (isEditableElement(event.target)) return;
 
+      // Abaikan shortcut browser atau kombinasi tombol.
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+      if (isProcessingRef.current) return;
+
+      if (event.key === "Enter") {
+        if (!bufferRef.current) return;
+
+        event.preventDefault();
+
+        const scannedCode = bufferRef.current;
+        clearBuffer();
+
+        void handleProcessScan(scannedCode);
         return;
       }
 
-      if (isProcessingRef.current || !kegiatanReady) {
-        return;
-      }
+      if (event.key === "Backspace") {
+        if (!bufferRef.current) return;
 
-      if (e.key === "Backspace") {
+        event.preventDefault();
+
         bufferRef.current = bufferRef.current.slice(0, -1);
         setRawBuffer(bufferRef.current);
         return;
       }
 
-      if (e.key.length !== 1) {
-        return;
+      // Hanya menerima karakter biasa dari scanner.
+      if (event.key.length !== 1) return;
+
+      event.preventDefault();
+
+      bufferRef.current += event.key;
+      setRawBuffer(bufferRef.current);
+
+      // Bersihkan buffer jika scanner berhenti mengirim karakter.
+      if (bufferTimeoutRef.current) {
+        clearTimeout(bufferTimeoutRef.current);
       }
 
-      bufferRef.current += e.key;
-      setRawBuffer(bufferRef.current);
-    },
-    [handleProcessScan, kegiatanReady]
-  );
+      bufferTimeoutRef.current = setTimeout(() => {
+        clearBuffer();
+      }, 1500);
+    };
+
+    document.addEventListener("keydown", handleGlobalKeyDown, true);
+
+    return () => {
+      document.removeEventListener("keydown", handleGlobalKeyDown, true);
+      clearBuffer();
+    };
+  }, [kegiatanReady, handleProcessScan, clearBuffer]);
+
+  // ─── Sync processing state ─────────────────────────────────────────────────
+
+  useEffect(() => {
+    isProcessingRef.current = isProcessing;
+  }, [isProcessing]);
+
+  // ─── Cleanup ───────────────────────────────────────────────────────────────
+
+  useEffect(() => {
+    return () => {
+      if (bufferTimeoutRef.current) {
+        clearTimeout(bufferTimeoutRef.current);
+      }
+
+      if (resultTimeoutRef.current) {
+        clearTimeout(resultTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // ─── Status ────────────────────────────────────────────────────────────────
 
   const statusText = !kegiatanReady
     ? "Pilih kegiatan terlebih dahulu"
     : isProcessing
       ? "Memproses presensi..."
-      : isFocused
-        ? "Scanner alat siap"
-        : "Mengaktifkan scanner...";
+      : "Menunggu pemindaian";
 
   const statusColor = !kegiatanReady
     ? "bg-gray-400"
     : isProcessing
       ? "bg-amber-500"
-      : isFocused
-        ? "bg-emerald-500"
-        : "bg-gray-400";
+      : "bg-emerald-500";
 
   return (
-    <div
-      onClick={ensureFocus}
-      className="cursor-pointer select-none"
-    >
-      <input
-        ref={inputRef}
-        type="text"
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        onKeyDown={handleKeyDown}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
-        className="fixed left-0 top-0 h-px w-px opacity-0 pointer-events-none"
-        tabIndex={-1}
-        aria-hidden="true"
-      />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-2.5 sm:px-5">
+    <div className="min-w-0">
+      {/* Header */}
+      <div className="flex flex-col gap-3 border-b border-border-green px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="min-w-0">
-          <h2 className="text-ui-lg font-semibold text-gray-800">
+          <h2 className="text-ui-lg font-semibold text-primary-text">
             Scanner Alat
           </h2>
-          <p className="mt-0.5 text-ui-base text-gray-400">
+
+          <p className="mt-0.5 text-ui-sm text-secondary-text">
             Pemindaian QR menggunakan perangkat USB / Bluetooth HID.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {/* Sound toggle */}
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleSound();
-            }}
+            onClick={onToggleSound}
             aria-pressed={soundEnabled}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-ui-base font-medium transition-colors ${soundEnabled
-                ? "border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100"
-                : "border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
-              }`}
-            title={soundEnabled ? "Matikan suara" : "Aktifkan suara"}
+            title={
+              soundEnabled
+                ? "Matikan suara notifikasi"
+                : "Aktifkan suara notifikasi"
+            }
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-ui-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/30 ${
+              soundEnabled
+                ? "border-accent-green/30 bg-main-bg text-primary-green hover:bg-accent-green/10"
+                : "border-border-green bg-white text-secondary-text hover:bg-main-bg hover:text-primary-text"
+            }`}
           >
             {soundEnabled ? (
               <svg
@@ -260,7 +256,7 @@ export function ScannerAlat({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
-                className="h-3.5 w-3.5"
+                className="h-4 w-4 shrink-0"
                 aria-hidden="true"
               >
                 <path
@@ -285,7 +281,7 @@ export function ScannerAlat({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
-                className="h-3.5 w-3.5"
+                className="h-4 w-4 shrink-0"
                 aria-hidden="true"
               >
                 <path
@@ -300,21 +296,25 @@ export function ScannerAlat({
                 />
               </svg>
             )}
+
             {soundEnabled ? "Suara aktif" : "Aktifkan suara"}
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5 text-ui-base">
+          {/* Scanner status */}
+          <div className="inline-flex shrink-0 items-center gap-1.5 text-ui-xs">
             <span
-              className={`h-1.5 w-1.5 rounded-full ${statusColor} ${isProcessing ? "animate-pulse" : ""
-                }`}
+              className={`h-2 w-2 rounded-full ${statusColor} ${
+                isProcessing ? "animate-pulse" : ""
+              }`}
             />
+
             <span
               className={
                 isProcessing
-                  ? "text-amber-600"
-                  : kegiatanReady && isFocused
+                  ? "font-medium text-amber-600"
+                  : kegiatanReady
                     ? "text-emerald-600"
-                    : "text-gray-400"
+                    : "text-secondary-text"
               }
             >
               {statusText}
@@ -323,17 +323,21 @@ export function ScannerAlat({
         </div>
       </div>
 
+      {/* Scanner content */}
       <div className="p-3 sm:p-4 md:p-5">
         <div className="mx-auto w-full max-w-3xl space-y-4">
-          <div className="rounded-xl border border-gray-200 bg-white p-5 sm:p-7">
+          {/* Main scanner card */}
+          <div className="rounded-2xl border border-border-green bg-white p-5 sm:p-7">
             <div className="flex flex-col items-center justify-center text-center">
+              {/* Scanner icon */}
               <div
-                className={`mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border transition-colors ${isProcessing
+                className={`mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border transition-colors ${
+                  isProcessing
                     ? "border-amber-200 bg-amber-50 text-amber-600"
                     : kegiatanReady
-                      ? "border-teal-100 bg-teal-50 text-teal-700"
-                      : "border-gray-200 bg-gray-50 text-gray-400"
-                  }`}
+                      ? "border-accent-green/20 bg-main-bg text-primary-green"
+                      : "border-border-green bg-gray-50 text-gray-400"
+                }`}
               >
                 {isProcessing ? (
                   <svg
@@ -380,7 +384,7 @@ export function ScannerAlat({
                 )}
               </div>
 
-              <h3 className="text-ui-lg font-semibold text-gray-800">
+              <h3 className="text-ui-lg font-semibold text-primary-text">
                 {!kegiatanReady
                   ? "Kegiatan Belum Dipilih"
                   : isProcessing
@@ -388,7 +392,7 @@ export function ScannerAlat({
                     : "Scanner Siap Digunakan"}
               </h3>
 
-              <p className="mt-1.5 max-w-md text-ui-lg leading-relaxed text-gray-500">
+              <p className="mt-1.5 max-w-md text-ui-sm leading-relaxed text-secondary-text">
                 {!kegiatanReady
                   ? "Pilih kegiatan terlebih dahulu sebelum melakukan pemindaian QR."
                   : isProcessing
@@ -396,23 +400,27 @@ export function ScannerAlat({
                     : "Arahkan scanner USB atau Bluetooth ke kode QR peserta. Sistem akan membaca dan memproses hasil pemindaian secara otomatis."}
               </p>
 
+              {/* Status badges */}
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-ui-base font-medium ${!kegiatanReady
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-ui-xs font-medium ${
+                    !kegiatanReady
                       ? "bg-gray-100 text-gray-500"
                       : isProcessing
                         ? "bg-amber-50 text-amber-700"
                         : "bg-emerald-50 text-emerald-700"
-                    }`}
+                  }`}
                 >
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${!kegiatanReady
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      !kegiatanReady
                         ? "bg-gray-400"
                         : isProcessing
-                          ? "bg-amber-500 animate-pulse"
+                          ? "animate-pulse bg-amber-500"
                           : "bg-emerald-500"
-                      }`}
+                    }`}
                   />
+
                   {!kegiatanReady
                     ? "Tidak aktif"
                     : isProcessing
@@ -420,9 +428,9 @@ export function ScannerAlat({
                       : "Menunggu pemindaian"}
                 </span>
 
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1.5 text-ui-base font-medium text-teal-700">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-main-bg px-3 py-1.5 text-ui-xs font-medium text-primary-green">
                   <svg
-                    className="h-3 w-3"
+                    className="h-3.5 w-3.5"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -440,26 +448,27 @@ export function ScannerAlat({
               </div>
             </div>
 
-            <div className="mt-6 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">
+            {/* Current scanner input */}
+            <div className="mt-6 rounded-xl border border-border-green bg-main-bg/50 px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-ui-base font-medium text-gray-500">
+                  <p className="text-ui-xs font-medium text-secondary-text">
                     Input Scanner
                   </p>
-                  <p className="mt-1 truncate font-mono text-ui-lg text-gray-700">
+
+                  <p className="mt-1 truncate font-mono text-ui-sm text-primary-text">
                     {rawBuffer || (
-                      <span className="font-sans text-gray-400">
+                      <span className="font-sans text-secondary-text">
                         Menunggu input QR...
                       </span>
                     )}
                   </p>
                 </div>
 
-                <div className="shrink-0 border-l border-gray-200 pl-4 text-right">
-                  <p className="text-ui-base text-gray-500">
-                    Total scan
-                  </p>
-                  <p className="mt-1 text-ui-lg font-semibold tabular-nums text-gray-800">
+                <div className="shrink-0 border-l border-border-green pl-4 text-right">
+                  <p className="text-ui-xs text-secondary-text">Total scan</p>
+
+                  <p className="mt-1 text-ui-lg font-semibold tabular-nums text-primary-text">
                     {scanCount}
                   </p>
                 </div>
@@ -467,20 +476,23 @@ export function ScannerAlat({
             </div>
           </div>
 
+          {/* Scan result */}
           {scanResult && (
             <div
               role="status"
               aria-live="polite"
-              className={`flex items-start gap-3 rounded-lg border p-4 ${scanResult.type === "success"
+              className={`flex items-start gap-3 rounded-xl border p-4 ${
+                scanResult.type === "success"
                   ? "border-emerald-200 bg-emerald-50"
                   : "border-red-200 bg-red-50"
-                }`}
+              }`}
             >
               <div
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${scanResult.type === "success"
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                  scanResult.type === "success"
                     ? "bg-emerald-100 text-emerald-700"
                     : "bg-red-100 text-red-700"
-                  }`}
+                }`}
               >
                 {scanResult.type === "success" ? (
                   <svg
@@ -517,10 +529,11 @@ export function ScannerAlat({
 
               <div className="min-w-0 flex-1">
                 <p
-                  className={`text-ui-lg font-semibold ${scanResult.type === "success"
+                  className={`text-ui-sm font-semibold ${
+                    scanResult.type === "success"
                       ? "text-emerald-800"
                       : "text-red-800"
-                    }`}
+                  }`}
                 >
                   {scanResult.type === "success"
                     ? "Pemindaian Berhasil"
@@ -528,16 +541,17 @@ export function ScannerAlat({
                 </p>
 
                 <p
-                  className={`mt-1 text-ui-lg leading-relaxed ${scanResult.type === "success"
+                  className={`mt-1 text-ui-sm leading-relaxed ${
+                    scanResult.type === "success"
                       ? "text-emerald-700"
                       : "text-red-700"
-                    }`}
+                  }`}
                 >
                   {scanResult.message}
                 </p>
 
                 {lastScannedText && (
-                  <p className="mt-1.5 truncate font-mono text-ui-base text-gray-500">
+                  <p className="mt-1.5 truncate font-mono text-ui-xs text-gray-500">
                     QR: {lastScannedText}
                   </p>
                 )}
@@ -545,32 +559,37 @@ export function ScannerAlat({
             </div>
           )}
 
-          <div className="rounded-lg border border-gray-200 bg-white px-4 py-3">
+          {/* Last scanned */}
+          <div className="rounded-xl border border-border-green bg-white px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-ui-base font-semibold text-gray-700">
+                <p className="text-ui-xs font-semibold text-primary-text">
                   Pemindaian Terakhir
                 </p>
-                <p className="mt-1 truncate font-mono text-ui-base text-gray-500">
+
+                <p className="mt-1 truncate font-mono text-ui-xs text-secondary-text">
                   {lastScannedText || "Belum ada pemindaian"}
                 </p>
               </div>
 
               {scanCount > 0 && (
-                <span className="shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-ui-base font-medium text-gray-600">
+                <span className="shrink-0 rounded-full bg-main-bg px-2.5 py-1 text-ui-xs font-medium text-primary-green">
                   {scanCount} scan
                 </span>
               )}
             </div>
           </div>
 
-          <p className="text-center text-ui-base leading-4 text-gray-400">
-            Pastikan scanner USB atau Bluetooth terhubung dan menggunakan
-            mode keyboard wedge / HID. Scanner akan otomatis menerima input
-            selama halaman ini aktif.
+          {/* Instructions */}
+          <p className="text-center text-ui-xs leading-relaxed text-secondary-text">
+            Pastikan scanner USB atau Bluetooth terhubung dan menggunakan mode
+            keyboard wedge / HID. Scanner dapat digunakan tanpa mengeklik kolom
+            input selama halaman ini aktif.
           </p>
         </div>
       </div>
     </div>
   );
 }
+
+export default ScannerAlat;

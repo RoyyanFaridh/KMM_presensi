@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
+
+import { Badge, CheckIcon, CloseIcon, ClockIcon } from "../../../common";
+
 import type {
   FailureMeta,
   ScanResult,
   TargetFailureReason,
   Tone,
 } from "../types";
+
 import { getDisplayDuration, formatWaktu } from "../utils";
 import { TONES, FAILURE_FALLBACK } from "../constants";
 
@@ -17,26 +21,26 @@ const TARGET_REASON_LABELS: Record<TargetFailureReason, string> = {
   jenis_kelamin: "Bukan sasaran jenis kelamin",
 };
 
-export function ResultTimer({
-  barClass,
-  duration,
-}: {
+interface ResultTimerProps {
   barClass: string;
   duration: number;
-}) {
+}
+
+export function ResultTimer({ barClass, duration }: ResultTimerProps) {
   const [running, setRunning] = useState(false);
 
   useEffect(() => {
     setRunning(false);
-    const id = window.setTimeout(() => {
+
+    const timeoutId = window.setTimeout(() => {
       setRunning(true);
     }, 30);
 
-    return () => window.clearTimeout(id);
+    return () => window.clearTimeout(timeoutId);
   }, [duration, barClass]);
 
   return (
-    <div className="h-1 w-full overflow-hidden bg-gray-100">
+    <div className="h-1 w-full overflow-hidden bg-main-bg" aria-hidden="true">
       <div
         className={`h-full ${barClass} transition-[width] ease-linear`}
         style={{
@@ -76,61 +80,45 @@ export function ScannerResultModal({
       ? (result.failureReasons ?? [])
       : [];
 
-  const participantName = result.mudamudi?.nama;
+  const participant = result.mudamudi;
+  const participantName = participant?.nama;
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-gray-950/40 p-3 backdrop-blur-[2px] sm:p-4"
-    >
-      <div className="my-auto w-full max-w-sm overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg shadow-black/10 animate-in fade-in zoom-in-95 duration-150">
-        <div className="border-b border-gray-100 px-4 py-3">
-          <div className="flex items-center gap-2.5">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-3 pb-4 pt-4 sm:px-4 sm:pt-6">
+      {/* Full-page backdrop */}
+      <div
+        className="fixed inset-0 bg-gray-950/10 backdrop-blur-sm animate-in fade-in duration-200"
+        aria-hidden="true"
+      />
+
+      {/* Notification popup */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="relative z-10 my-auto w-full max-w-sm overflow-hidden rounded-2xl border border-border-green bg-white shadow-xl shadow-black/15 animate-in fade-in slide-in-from-top-2 duration-200"
+      >
+        {/* Header */}
+        <div className="border-b border-border-green px-4 py-3.5">
+          <div className="flex items-start gap-3">
             <div
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                 isSuccess
-                  ? "bg-teal-50 text-teal-700"
+                  ? "bg-emerald-50 text-emerald-700"
                   : "bg-red-50 text-red-600"
               }`}
+              aria-hidden="true"
             >
               {isSuccess ? (
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-4 w-4"
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="m5 12 4 4L19 6"
-                  />
-                </svg>
+                <CheckIcon className="h-5 w-5" />
               ) : (
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-4 w-4"
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M6 6l12 12M18 6 6 18"
-                  />
-                </svg>
+                <CloseIcon className="h-5 w-5" />
               )}
             </div>
 
             <div className="min-w-0 flex-1">
               <h3
-                className={`text-ui-lg font-semibold ${
-                  isSuccess ? "text-teal-700" : "text-gray-900"
+                className={`text-ui-lg font-semibold leading-5 ${
+                  isSuccess ? "text-emerald-700" : "text-primary-text"
                 }`}
               >
                 {isSuccess
@@ -138,7 +126,7 @@ export function ScannerResultModal({
                   : (failureMeta?.title ?? FAILURE_FALLBACK.title)}
               </h3>
 
-              <p className="mt-0.5 text-ui-base text-gray-500">
+              <p className="mt-1 text-ui-sm leading-5 text-secondary-text">
                 {isSuccess
                   ? "Data kehadiran berhasil disimpan."
                   : failureReasons.length > 0
@@ -147,37 +135,31 @@ export function ScannerResultModal({
               </p>
             </div>
 
-            <span
-              className={`shrink-0 rounded-md px-2 py-1 text-ui-sm font-semibold ${
-                isSuccess
-                  ? "bg-teal-50 text-teal-700"
-                  : "bg-red-50 text-red-600"
-              }`}
-            >
+            <Badge variant={isSuccess ? "success" : "danger"}>
               {isSuccess ? "Berhasil" : "Gagal"}
-            </span>
+            </Badge>
           </div>
         </div>
 
-        <div className="space-y-3 p-4">
+        {/* Content */}
+        <div className="space-y-4 p-4">
+          {/* Participant information */}
           {participantName && (
-            <div>
-              <p className="mb-1.5 text-ui-sm font-semibold uppercase tracking-wide text-gray-400">
+            <section>
+              <p className="mb-1.5 text-ui-xs font-semibold uppercase tracking-wide text-secondary-text">
                 Data Peserta
               </p>
 
-              <p className="wrap-break-word text-ui-lg font-semibold text-gray-800">
+              <p className="wrap-break-word text-ui-lg font-semibold leading-6 text-primary-text">
                 {participantName}
               </p>
 
               {isSuccess && (
-                <p className="mt-1 text-ui-base text-gray-500">
-                  {result.mudamudi.desa}
-                  {result.mudamudi.kelompok
-                    ? ` · ${result.mudamudi.kelompok}`
-                    : ""}
-                  {result.mudamudi.asal_peserta
-                    ? ` · ${result.mudamudi.asal_peserta}`
+                <p className="mt-1 text-ui-sm leading-5 text-secondary-text">
+                  {participant?.desa}
+                  {participant?.kelompok ? ` · ${participant.kelompok}` : ""}
+                  {participant?.asal_peserta
+                    ? ` · ${participant.asal_peserta}`
                     : ""}
                 </p>
               )}
@@ -185,20 +167,23 @@ export function ScannerResultModal({
               {isSuccess && successMeta && (
                 <div className="mt-2">
                   <span
-                    className={`inline-flex items-center rounded-md px-2 py-1 text-ui-base font-medium ${successMeta.chip}`}
+                    className={`inline-flex items-center rounded-lg px-2.5 py-1 text-ui-sm font-medium ${successMeta.chip}`}
                   >
                     {successMeta.label}
                   </span>
                 </div>
               )}
-            </div>
+            </section>
           )}
 
+          {/* Target failure reasons */}
           {!isSuccess && failureReasons.length > 0 && (
-            <div
-              className={participantName ? "border-t border-gray-100 pt-3" : ""}
+            <section
+              className={
+                participantName ? "border-t border-border-green pt-3" : ""
+              }
             >
-              <p className="mb-2 text-ui-base font-semibold text-gray-700">
+              <p className="mb-2 text-ui-sm font-semibold text-primary-text">
                 Kriteria Tidak Terpenuhi
               </p>
 
@@ -206,71 +191,54 @@ export function ScannerResultModal({
                 {failureReasons.map((reason) => (
                   <li
                     key={reason}
-                    className="flex items-center gap-2 text-ui-base text-gray-600"
+                    className="flex items-center gap-2.5 text-ui-sm text-secondary-text"
                   >
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-500">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        className="h-2.5 w-2.5"
-                        aria-hidden="true"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="m7 7 10 10M17 7 7 17"
-                        />
-                      </svg>
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-500">
+                      <CloseIcon className="h-3 w-3" />
                     </span>
 
-                    {TARGET_REASON_LABELS[reason]}
+                    <span>{TARGET_REASON_LABELS[reason]}</span>
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
           )}
 
+          {/* General failure message */}
           {!isSuccess && failureReasons.length === 0 && result.message && (
-            <div
-              className={participantName ? "border-t border-gray-100 pt-3" : ""}
+            <section
+              className={
+                participantName ? "border-t border-border-green pt-3" : ""
+              }
             >
-              <p className="text-ui-base leading-4 text-gray-600">
+              <p className="text-ui-sm leading-5 text-primary-text">
                 {result.message}
               </p>
 
               {failureMeta?.hint && (
-                <p className="mt-1.5 text-ui-base leading-4 text-gray-400">
+                <p className="mt-1.5 text-ui-xs leading-5 text-secondary-text">
                   {failureMeta.hint}
                 </p>
               )}
-            </div>
+            </section>
           )}
 
+          {/* Check-in time */}
           {isSuccess && result.waktuCheckin && (
-            <div className="flex items-center gap-2 border-t border-gray-100 pt-3 text-ui-base text-gray-500">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="h-3.5 w-3.5 text-gray-400"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 7v5l3 2"
-                />
-              </svg>
+            <div className="flex items-center gap-2.5 border-t border-border-green pt-3 text-ui-sm text-secondary-text">
+              <ClockIcon className="h-4 w-4 shrink-0 text-secondary-text" />
 
-              <span>Waktu presensi: {formatWaktu(result.waktuCheckin)}</span>
+              <span>
+                Waktu presensi:{" "}
+                <span className="font-medium text-primary-text">
+                  {formatWaktu(result.waktuCheckin)}
+                </span>
+              </span>
             </div>
           )}
         </div>
 
+        {/* Auto-dismiss timer */}
         <ResultTimer
           barClass={toneClasses.bar}
           duration={getDisplayDuration(result)}

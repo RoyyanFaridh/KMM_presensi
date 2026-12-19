@@ -95,3 +95,5 @@ export { FormRadioGroup, type FormRadioOption } from "./FormRadioGroup";
 // ─── Kegiatan Components ─────────────────────────────────────────────────────
 export { CreatorText, type CreatorTextProps } from "./CreatorText";
 export { ScanButton, type ScanButtonProps } from "./ScanButton";
+
+export { ResultCount, type ResultCountProps } from "./ResultCount";

@@ -37,7 +37,7 @@ export function BrandLogo({
     <div className={`flex min-w-0 items-center gap-3 ${className}`}>
       <div
         aria-hidden="true"
-        className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#287A50] shadow-xs ring-1 ring-white/10 ${ICON_SIZES[size]}`}
+        className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg shadow-xs ring-1 ${ICON_SIZES[size]}`}
       >
         <Image
           src="/icon.webp"
@@ -57,16 +57,16 @@ export function BrandLogo({
             isDark ? "text-white" : "text-primary-text"
           }`}
         >
-          SIKEMA
+          Genara
         </span>
 
         {showSubtitle && (
           <span
             className={`block truncate font-medium ${SUBTITLE_SIZES[size]} ${
-              isDark ? "text-[#8E9892]" : "text-secondary-text"
+              isDark ? "text-sidebar-subtle" : "text-secondary-text"
             }`}
           >
-            Sistem Informasi Kegiatan Muda-Mudi
+            Generus Kegiatan dan Administrasi
           </span>
         )}
       </div>

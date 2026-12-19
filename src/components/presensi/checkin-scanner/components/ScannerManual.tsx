@@ -1,16 +1,9 @@
-
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  useCallback,
-} from "react";
-import {
-  Html5Qrcode,
-  Html5QrcodeSupportedFormats,
-} from "html5-qrcode";
+import { useEffect, useRef, useState, useCallback } from "react";
+
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+
 import { QR_REGION_ID, FPS } from "../constants";
 
 interface ScannerManualProps {
@@ -53,6 +46,8 @@ export function ScannerManual({
   isProcessingRef.current = isProcessing;
   onScanRef.current = onScan;
 
+  // ─── Stop scanner ──────────────────────────────────────────────────────────
+
   const stopScanner = useCallback(async () => {
     const scanner = scannerRef.current;
 
@@ -69,25 +64,21 @@ export function ScannerManual({
         await scanner.stop();
       }
     } catch (error) {
-      console.error(
-        "[ScannerManual] Failed to stop scanner:",
-        error,
-      );
+      console.error("[ScannerManual] Failed to stop scanner:", error);
     }
 
     try {
       scanner.clear();
     } catch (error) {
-      console.error(
-        "[ScannerManual] Failed to clear scanner:",
-        error,
-      );
+      console.error("[ScannerManual] Failed to clear scanner:", error);
     }
 
     if (scannerRef.current === scanner) {
       scannerRef.current = null;
     }
   }, []);
+
+  // ─── Start scanner ─────────────────────────────────────────────────────────
 
   const startScanner = useCallback(
     async (force = false) => {
@@ -135,47 +126,37 @@ export function ScannerManual({
 
         const cameraConfig = {
           fps: FPS,
-          qrbox: (
-            viewfinderWidth: number,
-            viewfinderHeight: number,
-          ) => {
-            const availableSize = Math.min(
-              viewfinderWidth,
-              viewfinderHeight,
-            );
 
-            const isDesktop = window.matchMedia(
-              "(min-width: 768px)",
-            ).matches;
+          qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+            const availableSize = Math.min(viewfinderWidth, viewfinderHeight);
+
+            const isDesktop = window.matchMedia("(min-width: 768px)").matches;
 
             const maxQrSize = isDesktop ? 360 : 280;
 
-            const qrSize = Math.min(
-              Math.floor(availableSize * 0.8),
-              maxQrSize,
-            );
+            const qrSize = Math.min(Math.floor(availableSize * 0.8), maxQrSize);
 
             return {
               width: qrSize,
               height: qrSize,
             };
           },
-          aspectRatio: cameraWidth / cameraHeight,
+
+          aspectRatio: cameraHeight > 0 ? cameraWidth / cameraHeight : 1,
+
           disableFlip: false,
         };
 
         console.log("[ScannerManual] Camera container:", {
           width: cameraWidth,
           height: cameraHeight,
-          aspectRatio: cameraWidth / cameraHeight,
+          aspectRatio: cameraConfig.aspectRatio,
           fps: FPS,
         });
 
         const html5QrCode = new Html5Qrcode(QR_REGION_ID, {
           verbose: false,
-          formatsToSupport: [
-            Html5QrcodeSupportedFormats.QR_CODE,
-          ],
+          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
         });
 
         scannerRef.current = html5QrCode;
@@ -185,6 +166,7 @@ export function ScannerManual({
         await html5QrCode.start(
           { facingMode: "environment" },
           cameraConfig,
+
           async (decodedText: string) => {
             console.log("[QR DETECTED]", decodedText);
 
@@ -201,23 +183,17 @@ export function ScannerManual({
             try {
               await onScanRef.current(decodedText);
             } catch (error) {
-              console.error(
-                "[ScannerManual] Scan processing error:",
-                error,
-              );
+              console.error("[ScannerManual] Scan processing error:", error);
             } finally {
               processingRef.current = false;
             }
           },
+
           (errorMessage: string) => {
             const now = Date.now();
 
             if (now - lastDecodeErrorAt >= 2000) {
-              console.debug(
-                "[QR DECODE ATTEMPT]",
-                errorMessage,
-              );
-
+              console.debug("[QR DECODE ATTEMPT]", errorMessage);
               lastDecodeErrorAt = now;
             }
           },
@@ -234,10 +210,7 @@ export function ScannerManual({
 
         console.log("[ScannerManual] Scanner successfully started.");
       } catch (err: unknown) {
-        console.error(
-          "[ScannerManual] Camera start error:",
-          err,
-        );
+        console.error("[ScannerManual] Camera start error:", err);
 
         if (!mountedRef.current) return;
 
@@ -272,6 +245,8 @@ export function ScannerManual({
     [kegiatanReady, stopScanner],
   );
 
+  // ─── Initial camera setup and cleanup ──────────────────────────────────────
+
   useEffect(() => {
     mountedRef.current = true;
 
@@ -298,6 +273,8 @@ export function ScannerManual({
     };
   }, [kegiatanReady, startScanner, stopScanner]);
 
+  // ─── Handle camera container resize ────────────────────────────────────────
+
   useEffect(() => {
     const container = cameraContainerRef.current;
 
@@ -320,16 +297,12 @@ export function ScannerManual({
         return;
       }
 
-      const widthChanged =
-        Math.abs(width - previous.width) > 80;
+      const widthChanged = Math.abs(width - previous.width) > 80;
 
-      const previousRatio =
-        previous.width / previous.height;
-
+      const previousRatio = previous.width / previous.height;
       const currentRatio = width / height;
 
-      const orientationChanged =
-        Math.abs(currentRatio - previousRatio) > 0.35;
+      const orientationChanged = Math.abs(currentRatio - previousRatio) > 0.35;
 
       if (!widthChanged && !orientationChanged) return;
 
@@ -342,11 +315,7 @@ export function ScannerManual({
       }
 
       resizeTimerRef.current = window.setTimeout(() => {
-        if (
-          !mountedRef.current ||
-          !kegiatanReady ||
-          !scanningRef.current
-        ) {
+        if (!mountedRef.current || !kegiatanReady || !scanningRef.current) {
           return;
         }
 
@@ -371,42 +340,47 @@ export function ScannerManual({
     };
   }, [kegiatanReady, startScanner]);
 
+  // ─── Error state ──────────────────────────────────────────────────────────
+
   const activeError = scannerError || localError;
 
   return (
-    <div>
+    <div className="min-w-0">
       <style jsx global>{`
         #${QR_REGION_ID} video {
-          transform: none !important;
-          -webkit-transform: none !important;
+          transform: scaleX(-1) !important;
+          -webkit-transform: scaleX(-1) !important;
         }
       `}</style>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-2.5 sm:px-5">
+      {/* Scanner header */}
+      <div className="flex flex-col gap-3 border-b border-border-green px-4 pb-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="min-w-0">
-          <h2 className="text-ui-lg font-semibold text-gray-800">
+          <h2 className="text-ui-lg font-semibold text-primary-text">
             Kamera Scanner
           </h2>
 
-          <p className="mt-0.5 text-ui-base text-gray-400">
+          <p className="mt-0.5 text-ui-sm text-secondary-text">
             Arahkan QR personal Generus ke kamera.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {/* Sound toggle */}
           <button
             type="button"
             onClick={onToggleSound}
             aria-pressed={soundEnabled}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-ui-base font-medium transition-colors ${soundEnabled
-                ? "border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100"
-                : "border-gray-200 bg-white text-gray-500 hover:bg-gray-50 hover:text-gray-700"
-              }`}
             title={
               soundEnabled
                 ? "Matikan suara notifikasi"
                 : "Aktifkan suara notifikasi"
             }
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-ui-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/30 ${
+              soundEnabled
+                ? "border-accent-green/30 bg-main-bg text-primary-green hover:bg-accent-green/10"
+                : "border-border-green bg-white text-secondary-text hover:bg-main-bg hover:text-primary-text"
+            }`}
           >
             {soundEnabled ? (
               <svg
@@ -414,7 +388,7 @@ export function ScannerManual({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
-                className="h-3.5 w-3.5"
+                className="h-4 w-4 shrink-0"
                 aria-hidden="true"
               >
                 <path
@@ -439,7 +413,7 @@ export function ScannerManual({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
-                className="h-3.5 w-3.5"
+                className="h-4 w-4 shrink-0"
                 aria-hidden="true"
               >
                 <path
@@ -458,19 +432,19 @@ export function ScannerManual({
             {soundEnabled ? "Suara aktif" : "Aktifkan suara"}
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5 text-ui-base">
+          {/* Scanner status */}
+          <div className="inline-flex shrink-0 items-center gap-1.5 text-ui-xs">
             <span
-              className={`h-1.5 w-1.5 rounded-full ${isScanning
-                  ? "animate-pulse bg-emerald-500"
-                  : "bg-gray-300"
-                }`}
+              className={`h-2 w-2 rounded-full ${
+                isScanning ? "animate-pulse bg-emerald-500" : "bg-gray-300"
+              }`}
             />
 
             <span
               className={
                 isScanning
-                  ? "text-emerald-600"
-                  : "text-gray-400"
+                  ? "font-medium text-emerald-600"
+                  : "text-secondary-text"
               }
             >
               {isScanning
@@ -483,33 +457,38 @@ export function ScannerManual({
         </div>
       </div>
 
+      {/* Camera area */}
       <div className="p-3 sm:p-4 md:p-5">
         <div
           ref={cameraContainerRef}
-          className="relative mx-auto aspect-square w-full overflow-hidden rounded-lg bg-gray-950 md:aspect-video"
+          className="relative mx-auto aspect-square w-full overflow-hidden rounded-xl border border-border-green bg-gray-950 md:aspect-video"
         >
           <div
             id={QR_REGION_ID}
             className="relative h-full w-full overflow-hidden"
           />
 
+          {/* Camera loading */}
           {isStarting && !activeError && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-gray-950/90">
               <div className="text-center text-white">
-                <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+                <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-white/20 border-t-white" />
 
-                <p className="mt-3 text-ui-lg font-medium sm:text-ui-lg">
-                  Menyiapkan kamera
+                <p className="mt-3 text-ui-sm font-medium">Menyiapkan kamera</p>
+
+                <p className="mt-1 text-ui-xs text-gray-400">
+                  Mohon tunggu sebentar.
                 </p>
               </div>
             </div>
           )}
 
+          {/* No activity selected */}
           {!kegiatanReady && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-gray-950/90">
               <div className="px-5 text-center text-white">
                 <svg
-                  className="mx-auto h-8 w-8 text-gray-400"
+                  className="mx-auto h-9 w-9 text-gray-400"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -523,17 +502,18 @@ export function ScannerManual({
                   />
                 </svg>
 
-                <p className="mt-3 text-ui-lg font-semibold">
+                <p className="mt-3 text-ui-base font-semibold">
                   Pilih Kegiatan Terlebih Dahulu
                 </p>
 
-                <p className="mt-1 text-ui-base text-gray-400">
+                <p className="mt-1 text-ui-xs text-gray-400">
                   Kamera akan aktif setelah kegiatan dipilih.
                 </p>
               </div>
             </div>
           )}
 
+          {/* Camera error */}
           {activeError && (
             <div className="absolute inset-0 z-30 flex items-center justify-center bg-gray-950/95 p-5">
               <div className="max-w-sm text-center text-white">
@@ -554,11 +534,11 @@ export function ScannerManual({
                   </svg>
                 </div>
 
-                <p className="mt-3 text-ui-lg font-semibold">
+                <p className="mt-3 text-ui-base font-semibold">
                   Kamera Bermasalah
                 </p>
 
-                <p className="mt-1 text-ui-base leading-relaxed text-gray-400">
+                <p className="mt-1 text-ui-xs leading-relaxed text-gray-400">
                   {activeError}
                 </p>
 
@@ -568,7 +548,7 @@ export function ScannerManual({
                     onRetry();
                     void startScanner(true);
                   }}
-                  className="mt-4 rounded-lg bg-teal-600 px-4 py-2 text-ui-lg font-semibold text-white transition-colors hover:bg-teal-700 active:bg-teal-800"
+                  className="mt-4 inline-flex min-h-9 items-center justify-center rounded-lg bg-primary-green px-4 py-2 text-ui-sm font-semibold text-white transition-colors hover:bg-primary-green/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
                 >
                   Coba Lagi
                 </button>
@@ -577,13 +557,16 @@ export function ScannerManual({
           )}
         </div>
 
+        {/* Scanner instruction */}
         {!activeError && kegiatanReady && (
-          <p className="mt-3 w-full text-center text-ui-base leading-4 text-gray-400">
-            Posisikan QR di dalam kotak. Scanner tetap aktif
-            untuk peserta berikutnya.
+          <p className="mt-3 text-center text-ui-xs leading-relaxed text-secondary-text">
+            Posisikan QR di dalam kotak. Scanner tetap aktif untuk peserta
+            berikutnya.
           </p>
         )}
       </div>
     </div>
   );
 }
+
+export default ScannerManual;

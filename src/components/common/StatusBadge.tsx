@@ -54,9 +54,14 @@ const STATUS_MAP: Record<string, StatusConfig> = {
     label: "Selesai",
     variant: "success",
   },
-  berjalan: {
-    label: "Berlangsung",
+  sedang_berlangsung: {
+    label: "Sedang Berlangsung",
     variant: "info",
+    dot: true,
+  },
+  akan_berlangsung: {
+    label: "Akan Berlangsung",
+    variant: "warning",
     dot: true,
   },
 };
