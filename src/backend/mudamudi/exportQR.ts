@@ -1,4 +1,3 @@
-
 "use client";
 
 import { createElement } from "react";
@@ -37,10 +36,7 @@ function getTimestamp(): string {
   )}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
 }
 
-function uniqueFileName(
-  baseName: string,
-  usedNames: Set<string>,
-): string {
+function uniqueFileName(baseName: string, usedNames: Set<string>): string {
   if (!usedNames.has(baseName)) {
     usedNames.add(baseName);
     return baseName;
@@ -49,8 +45,7 @@ function uniqueFileName(
   const extensionIndex = baseName.lastIndexOf(".");
   const name =
     extensionIndex >= 0 ? baseName.slice(0, extensionIndex) : baseName;
-  const extension =
-    extensionIndex >= 0 ? baseName.slice(extensionIndex) : "";
+  const extension = extensionIndex >= 0 ? baseName.slice(extensionIndex) : "";
 
   let counter = 2;
   let candidate = `${name}_${counter}${extension}`;
@@ -77,6 +72,7 @@ async function waitForImages(element: HTMLElement): Promise<void> {
             return;
           }
         }
+
         return;
       }
 
@@ -96,13 +92,60 @@ async function waitForRender(): Promise<void> {
   });
 }
 
+/**
+ * Membuat struktur folder berdasarkan asal peserta.
+ *
+ * Umum:
+ * Umum/Desa/Kelompok/
+ *
+ * Pondok:
+ * Pondok/Kelas/
+ */
+function getFolderPath(item: Mudamudi): string {
+  const asalPeserta = item.asal_peserta;
+
+  if (asalPeserta === "Pondok") {
+    const kelas =
+      sanitizeFileName(item.kelas || "Tanpa Kelas") || "Tanpa Kelas";
+
+    return `Pondok/${kelas}`;
+  }
+
+  const desa = sanitizeFileName(item.desa || "Tanpa Desa") || "Tanpa Desa";
+
+  const kelompok =
+    sanitizeFileName(item.kelompok || "Tanpa Kelompok") || "Tanpa Kelompok";
+
+  return `Umum/${desa}/${kelompok}`;
+}
+
+/**
+ * Membuat nama file berdasarkan nama peserta.
+ */
+function getFileName(
+  item: Mudamudi,
+  folderName: string,
+  usedNames: Set<string>,
+): string {
+  const safeName = sanitizeFileName(toTitleCase(item.nama)) || "Generus";
+
+  const baseName = `QR_${safeName}_${folderName}.png`;
+
+  return uniqueFileName(baseName, usedNames);
+}
+
 export async function exportMudamudiQR({
   data,
   adminDesa,
 }: ExportQROptions): Promise<void> {
+  // Hanya mengambil peserta aktif.
+  const activeData = data.filter((item) => !item.deleted_at);
+
+  // Admin desa hanya dapat mengekspor peserta dari desanya.
+  // Admin daerah dapat mengekspor semua peserta, termasuk Pondok.
   const scopedData = adminDesa
-    ? data.filter((item) => item.desa === adminDesa)
-    : data;
+    ? activeData.filter((item) => item.desa === adminDesa)
+    : activeData;
 
   if (scopedData.length === 0) {
     throw new Error("Tidak ada data yang dapat diekspor.");
@@ -120,26 +163,18 @@ export async function exportMudamudiQR({
 
   document.body.appendChild(container);
 
+  // Mencegah nama file duplikat dalam folder yang sama.
   const usedNamesByFolder = new Map<string, Set<string>>();
 
   try {
     await document.fonts.ready;
 
     for (const item of scopedData) {
-      if (item.qr_id == null || item.qr_id === "") {
-        throw new Error(
-          `QR ID tidak tersedia untuk anggota ${item.nama}.`,
-        );
+      if (!item.qr_id) {
+        throw new Error(`QR ID tidak tersedia untuk anggota ${item.nama}.`);
       }
 
-      const desaFolder =
-        sanitizeFileName(item.desa || "Tanpa Desa") || "Tanpa Desa";
-
-      const kelompokFolder =
-        sanitizeFileName(item.kelompok || "Tanpa Kelompok") ||
-        "Tanpa Kelompok";
-
-      const folderPath = `${desaFolder}/${kelompokFolder}`;
+      const folderPath = getFolderPath(item);
       const folder = zip.folder(folderPath);
 
       if (!folder) {
@@ -153,11 +188,13 @@ export async function exportMudamudiQR({
         usedNamesByFolder.set(folderPath, usedNames);
       }
 
-      const safeName =
-        sanitizeFileName(toTitleCase(item.nama)) || "Generus";
+      const folderName =
+        item.asal_peserta === "Pondok"
+          ? sanitizeFileName(item.kelas || "Tanpa Kelas") || "Tanpa Kelas"
+          : sanitizeFileName(item.kelompok || "Tanpa Kelompok") ||
+            "Tanpa Kelompok";
 
-      const baseName = `QR_${safeName}_${kelompokFolder}.png`;
-      const fileName = uniqueFileName(baseName, usedNames);
+      const fileName = getFileName(item, folderName, usedNames);
 
       const root = createRoot(container);
 
@@ -177,9 +214,7 @@ export async function exportMudamudiQR({
         const card = container.firstElementChild;
 
         if (!(card instanceof HTMLElement)) {
-          throw new Error(
-            `Gagal menyiapkan kartu QR untuk ${item.nama}.`,
-          );
+          throw new Error(`Gagal menyiapkan kartu QR untuk ${item.nama}.`);
         }
 
         const rect = card.getBoundingClientRect();
@@ -189,7 +224,9 @@ export async function exportMudamudiQR({
           Math.round(rect.height) !== CARD_HEIGHT
         ) {
           throw new Error(
-            `Ukuran kartu QR ${item.nama} tidak sesuai. Ukuran aktual: ${Math.round(rect.width)} × ${Math.round(rect.height)} px.`,
+            `Ukuran kartu QR ${item.nama} tidak sesuai. Ukuran aktual: ${Math.round(
+              rect.width,
+            )} × ${Math.round(rect.height)} px.`,
           );
         }
 
@@ -200,6 +237,11 @@ export async function exportMudamudiQR({
         });
 
         const response = await fetch(dataUrl);
+
+        if (!response.ok) {
+          throw new Error(`Gagal mengubah kartu QR ${item.nama} menjadi PNG.`);
+        }
+
         const blob = await response.blob();
 
         folder.file(fileName, blob);

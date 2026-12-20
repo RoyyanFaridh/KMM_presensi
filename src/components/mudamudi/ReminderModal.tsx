@@ -23,12 +23,14 @@ export default function ReminderModal({
     <div
       className="fixed inset-0 z-100 flex items-center justify-center bg-black/50 p-4"
       role="presentation"
+      onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="reminder-modal-title"
         className="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-xl"
+        onClick={(event) => event.stopPropagation()}
       >
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px]">
           <div className="flex gap-4 p-5 sm:p-7">
@@ -40,6 +42,7 @@ export default function ReminderModal({
                 stroke="currentColor"
                 strokeWidth="1.8"
                 className="h-5 w-5"
+                aria-hidden="true"
               >
                 <path
                   strokeLinecap="round"
@@ -56,12 +59,12 @@ export default function ReminderModal({
 
               <h2
                 id="reminder-modal-title"
-                className="text-ui-lg font-bold tracking-tight text-[#29261F] sm:text-ui-lg"
+                className="text-ui-lg font-bold tracking-tight text-[#29261F]"
               >
                 {title}
               </h2>
 
-              <p className="mt-2 text-ui-lg leading-5 text-[#6F6859] sm:text-ui-lg">
+              <p className="mt-2 text-ui-lg leading-5 text-[#6F6859]">
                 {description}
               </p>
 
@@ -97,7 +100,7 @@ export default function ReminderModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-full rounded-lg bg-[#D69E28] px-4 py-2.5 text-ui-lg font-semibold text-white transition-colors hover:bg-[#B98219] active:bg-[#966714] sm:text-ui-lg"
+              className="w-full rounded-lg bg-[#D69E28] px-4 py-2.5 text-ui-lg font-semibold text-white transition-colors hover:bg-[#B98219] active:bg-[#966714]"
             >
               {buttonLabel}
             </button>

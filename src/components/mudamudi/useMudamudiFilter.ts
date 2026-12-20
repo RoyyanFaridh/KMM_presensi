@@ -1,5 +1,11 @@
 import { useMemo, useState } from "react";
-import type { Mudamudi, SortKey, SortConfig } from "../../backend/mudamudi/types";
+
+import type {
+  Mudamudi,
+  SortKey,
+  SortConfig,
+} from "../../backend/mudamudi/types";
+
 import {
   DESA_OPTIONS,
   KELOMPOK_BY_DESA,
@@ -9,6 +15,35 @@ const DEFAULT_SORT: SortConfig = {
   key: "created_at",
   direction: "desc",
 };
+
+function compareValues(
+  valueA: string | number | null | undefined,
+  valueB: string | number | null | undefined,
+  key: SortKey,
+  direction: "asc" | "desc",
+) {
+  // Nilai kosong ditempatkan di bagian akhir.
+  const isEmptyA = valueA === null || valueA === undefined || valueA === "";
+  const isEmptyB = valueB === null || valueB === undefined || valueB === "";
+
+  if (isEmptyA && isEmptyB) return 0;
+  if (isEmptyA) return 1;
+  if (isEmptyB) return -1;
+
+  let comparison = 0;
+
+  // Tahun lahir dibandingkan secara numerik.
+  if (key === "tahun_lahir") {
+    comparison = Number(valueA) - Number(valueB);
+  } else {
+    comparison = String(valueA).localeCompare(String(valueB), "id", {
+      sensitivity: "base",
+      numeric: true,
+    });
+  }
+
+  return direction === "asc" ? comparison : -comparison;
+}
 
 export function useMudamudiFilter(
   initialData: Mudamudi[],
@@ -27,13 +62,12 @@ export function useMudamudiFilter(
 
   const isSuperAdmin = adminDesa === null;
 
+  // Opsi kelompok mengikuti wilayah admin atau desa yang dipilih.
   const kelompokFilterOptions = useMemo(() => {
-    if (adminDesa) {
-      return (
-        KELOMPOK_BY_DESA[
-        adminDesa as keyof typeof KELOMPOK_BY_DESA
-        ] ?? []
-      );
+    if (adminDesa !== null) {
+      return [
+        ...(KELOMPOK_BY_DESA[adminDesa as keyof typeof KELOMPOK_BY_DESA] ?? []),
+      ];
     }
 
     if (filterDesa.length === 0) {
@@ -41,95 +75,90 @@ export function useMudamudiFilter(
     }
 
     return filterDesa.flatMap(
-      (desa) =>
-        KELOMPOK_BY_DESA[
-        desa as keyof typeof KELOMPOK_BY_DESA
-        ] ?? [],
+      (desa) => KELOMPOK_BY_DESA[desa as keyof typeof KELOMPOK_BY_DESA] ?? [],
     );
   }, [adminDesa, filterDesa]);
 
   const displayedData = useMemo(() => {
     let result = [...initialData];
 
-    if (adminDesa) {
-      result = result.filter((s) => s.desa === adminDesa);
+    // Batasi data sesuai wilayah admin desa.
+    // Peserta Pondok dengan desa NULL otomatis tidak masuk.
+    if (adminDesa !== null) {
+      result = result.filter((item) => item.desa === adminDesa);
     }
 
+    // Pencarian nama.
     if (search.trim()) {
       const keyword = search.trim().toLowerCase();
 
-      result = result.filter((s) =>
-        s.nama.toLowerCase().includes(keyword),
+      result = result.filter((item) =>
+        item.nama.toLowerCase().includes(keyword),
       );
     }
 
+    // Filter desa untuk admin daerah.
     if (isSuperAdmin && filterDesa.length > 0) {
-      result = result.filter((s) =>
-        filterDesa.includes(s.desa),
+      result = result.filter(
+        (item) => item.desa !== null && filterDesa.includes(item.desa),
       );
     }
 
+    // Filter jenis kelamin.
     if (filterJenisKelamin.length > 0) {
-      result = result.filter((s) =>
-        filterJenisKelamin.includes(s.jenis_kelamin ?? ""),
+      result = result.filter(
+        (item) =>
+          item.jenis_kelamin !== null &&
+          filterJenisKelamin.includes(item.jenis_kelamin),
       );
     }
 
+    // Filter asal peserta.
     if (filterAsalPeserta.length > 0) {
-      result = result.filter((s) => filterAsalPeserta.includes(s.asal_peserta));
+      result = result.filter((item) =>
+        filterAsalPeserta.includes(item.asal_peserta),
+      );
     }
 
+    // Filter jenjang.
     if (filterJenjang.length > 0) {
-      result = result.filter((s) =>
-        filterJenjang.includes(s.jenjang ?? ""),
+      result = result.filter(
+        (item) => item.jenjang !== null && filterJenjang.includes(item.jenjang),
       );
     }
 
+    // Filter kelas.
     if (filterKelas.length > 0) {
-      result = result.filter((s) =>
-        filterKelas.includes(s.kelas ?? ""),
-      );
+      result = result.filter((item) => filterKelas.includes(item.kelas));
     }
 
+    // Filter kelompok.
     if (filterKelompok.length > 0) {
-      result = result.filter((s) =>
-        filterKelompok.includes(s.kelompok),
+      result = result.filter(
+        (item) =>
+          item.kelompok !== null && filterKelompok.includes(item.kelompok),
       );
     }
 
+    // Sorting.
     if (sortConfig) {
       result.sort((a, b) => {
         if (sortConfig.key === "created_at") {
           const dateA = new Date(a.created_at).getTime();
           const dateB = new Date(b.created_at).getTime();
 
-          return sortConfig.direction === "asc"
-            ? dateA - dateB
-            : dateB - dateA;
-        }
-
-        if (sortConfig.key === "nama") {
-          const comparison = a.nama.localeCompare(b.nama, "id", {
-            sensitivity: "base",
-          });
-
-          return sortConfig.direction === "asc"
-            ? comparison
-            : -comparison;
+          return sortConfig.direction === "asc" ? dateA - dateB : dateB - dateA;
         }
 
         const valueA = a[sortConfig.key];
         const valueB = b[sortConfig.key];
 
-        const comparison = String(valueA ?? "").localeCompare(
-          String(valueB ?? ""),
-          "id",
-          { sensitivity: "base" },
+        return compareValues(
+          valueA,
+          valueB,
+          sortConfig.key,
+          sortConfig.direction,
         );
-
-        return sortConfig.direction === "asc"
-          ? comparison
-          : -comparison;
       });
     }
 
@@ -151,11 +180,17 @@ export function useMudamudiFilter(
   function toggleSort(key: SortKey) {
     setSortConfig((prev) => {
       if (!prev || prev.key !== key) {
-        return { key, direction: "asc" };
+        return {
+          key,
+          direction: "asc",
+        };
       }
 
       if (prev.direction === "asc") {
-        return { key, direction: "desc" };
+        return {
+          key,
+          direction: "desc",
+        };
       }
 
       return DEFAULT_SORT;
@@ -206,30 +241,42 @@ export function useMudamudiFilter(
   return {
     search,
     setSearch,
+
     filterDesa,
     setFilterDesa,
+
     filterJenisKelamin,
     setFilterJenisKelamin,
+
     filterAsalPeserta,
     setFilterAsalPeserta,
+
     filterJenjang,
     setFilterJenjang,
+
     filterKelas,
     setFilterKelas,
+
     filterKelompok,
     setFilterKelompok,
+
     kelompokFilterOptions,
+
     desaOptions: isSuperAdmin
       ? DESA_OPTIONS
-      : adminDesa
+      : adminDesa !== null
         ? [adminDesa]
         : [],
+
     sortConfig,
     setSortConfig,
+
     displayedData,
+
     toggleSort,
     sortIndicator,
     resetAll,
+
     hasActiveFilters,
     filterKey,
   };

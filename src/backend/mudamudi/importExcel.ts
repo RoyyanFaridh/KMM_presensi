@@ -6,6 +6,7 @@ import {
   KELOMPOK_BY_DESA,
   JENIS_KELAMIN_OPTIONS,
   JENJANG_OPTIONS,
+  PONDOK_KELAS_OPTIONS,
   calculateKelasFromJenjang,
 } from "./constants";
 
@@ -20,6 +21,7 @@ export type ImportField =
   | "no_hp"
   | "pekerjaan"
   | "jenjang"
+  | "kelas"
   | "alamat";
 
 export type ImportRow = {
@@ -83,6 +85,7 @@ const HEADER_TO_FIELD: Partial<Record<HeaderName, ImportField>> = {
   "NO HP": "no_hp",
   PEKERJAAN: "pekerjaan",
   JENJANG: "jenjang",
+  KELAS: "kelas",
   ALAMAT: "alamat",
 };
 
@@ -99,6 +102,7 @@ type ValidateValues = {
   noHp: string;
   pekerjaan: string;
   jenjang: string;
+  kelas: string;
   alamat: string;
 };
 
@@ -126,10 +130,17 @@ function emptyToNull(value: string): string | null {
 
 function createIdentityKey(
   nama: string,
+  asalPeserta: string,
   desa: string,
   kelompok: string,
+  kelas: string,
 ): string {
+  if (asalPeserta === "Pondok") {
+    return ["Pondok", normalizeText(nama), normalizeText(kelas)].join("|");
+  }
+
   return [
+    "Umum",
     normalizeText(nama),
     normalizeText(desa),
     normalizeText(kelompok),
@@ -264,6 +275,10 @@ function normalizeJenjang(value: string): string {
   return findOption(value, JENJANG_OPTIONS);
 }
 
+function normalizeKelasPondok(value: string): string {
+  return findOption(value, PONDOK_KELAS_OPTIONS);
+}
+
 function isValidPhone(value: string): boolean {
   return /^(\+62|62|0)\d{8,15}$/.test(normalizePhone(value));
 }
@@ -297,12 +312,24 @@ function validateRow(
   const rowErrors: string[] = [];
   const rowWarnings: string[] = [];
 
-  const desa = normalizeDesa(values.desa);
-  const kelompok = normalizeKelompok(desa, values.kelompok);
   const nama = values.nama.trim();
+
   const asalPeserta = normalizeAsalPeserta(values.asalPeserta);
+
   const jenisKelamin = normalizeJenisKelamin(values.jenisKelamin);
-  const jenjang = normalizeJenjang(values.jenjang);
+
+  const isPondok = asalPeserta === "Pondok";
+
+  // Pondok tidak menggunakan desa, kelompok, dan jenjang.
+  const desa = isPondok ? "" : normalizeDesa(values.desa);
+
+  const kelompok = isPondok ? "" : normalizeKelompok(desa, values.kelompok);
+
+  const jenjang = isPondok ? "" : normalizeJenjang(values.jenjang);
+
+  const kelas = isPondok
+    ? normalizeKelasPondok(values.kelas)
+    : calculateKelasFromJenjang(jenjang);
 
   if (!nama) {
     rowErrors.push("Nama Lengkap wajib diisi");
@@ -310,20 +337,8 @@ function validateRow(
     rowErrors.push("Nama Lengkap tidak boleh mengandung angka");
   }
 
-  if (!values.desa.trim()) {
-    rowErrors.push("Desa wajib diisi");
-  } else if (!desa) {
-    rowErrors.push("Desa tidak valid");
-  }
-
-  if (!values.kelompok.trim()) {
-    rowErrors.push("Kelompok wajib diisi");
-  } else if (!desa || !kelompok) {
-    rowErrors.push("Kelompok tidak sesuai dengan desa");
-  }
-
   if (!values.asalPeserta.trim()) {
-    // Nilai kosong diperbolehkan dan otomatis menjadi Umum.
+    // Nilai kosong otomatis menjadi Umum.
   } else if (!asalPeserta) {
     rowErrors.push("Asal Peserta tidak valid. Gunakan Umum atau Pondok");
   }
@@ -334,12 +349,32 @@ function validateRow(
     rowErrors.push("Jenis Kelamin tidak valid");
   }
 
-  if (!values.jenjang.trim()) {
-    rowErrors.push("Jenjang wajib diisi");
-  } else if (!jenjang) {
-    rowErrors.push(
-      "Jenjang tidak valid. Gunakan pilihan jenjang yang tersedia",
-    );
+  if (isPondok) {
+    if (!kelas) {
+      rowErrors.push(
+        "Kelas Pondok wajib diisi. Gunakan Pelajar atau Usia Nikah",
+      );
+    }
+  } else {
+    if (!values.desa.trim()) {
+      rowErrors.push("Desa wajib diisi");
+    } else if (!desa) {
+      rowErrors.push("Desa tidak valid");
+    }
+
+    if (!values.kelompok.trim()) {
+      rowErrors.push("Kelompok wajib diisi");
+    } else if (!desa || !kelompok) {
+      rowErrors.push("Kelompok tidak sesuai dengan desa");
+    }
+
+    if (!values.jenjang.trim()) {
+      rowErrors.push("Jenjang wajib diisi");
+    } else if (!jenjang) {
+      rowErrors.push(
+        "Jenjang tidak valid. Gunakan pilihan jenjang yang tersedia",
+      );
+    }
   }
 
   if (rowErrors.length > 0) {
@@ -395,15 +430,22 @@ function validateRow(
     rowWarnings.push("Alamat kosong");
   }
 
-  const duplicateKey = createIdentityKey(nama, desa, kelompok);
+  const duplicateKey = createIdentityKey(
+    nama,
+    asalPeserta,
+    desa,
+    kelompok,
+    kelas,
+  );
 
   if (seenKeys.has(duplicateKey)) {
     return {
       data: null,
       error: {
         rowNumber,
-        message:
-          "Data duplikat dengan baris lain dalam file berdasarkan Nama Lengkap, Desa, dan Kelompok",
+        message: isPondok
+          ? "Data Pondok duplikat dengan baris lain berdasarkan Nama Lengkap dan Kelas"
+          : "Data Umum duplikat dengan baris lain berdasarkan Nama Lengkap, Desa, dan Kelompok",
       },
       warnings: rowWarnings.map((message) => ({
         rowNumber,
@@ -426,7 +468,7 @@ function validateRow(
       no_hp: noHp,
       pekerjaan: emptyToNull(pekerjaan),
       jenjang,
-      kelas: calculateKelasFromJenjang(jenjang),
+      kelas,
       alamat: emptyToNull(alamat),
       presentFields,
     },
@@ -470,8 +512,6 @@ function buildImportResult(
   for (let index = 1; index < rows.length; index++) {
     const row = rows[index];
 
-    // Periksa seluruh sel agar baris yang hanya memiliki nilai
-    // pada kolom NO atau kolom tambahan tetap terdeteksi.
     const isEmptyRow = row.every((value) => !String(value ?? "").trim());
 
     if (isEmptyRow) continue;
@@ -487,6 +527,7 @@ function buildImportResult(
       noHp: getValue(row, "NO HP"),
       pekerjaan: getValue(row, "PEKERJAAN"),
       jenjang: getValue(row, "JENJANG"),
+      kelas: getValue(row, "KELAS"),
       alamat: getValue(row, "ALAMAT"),
     };
 

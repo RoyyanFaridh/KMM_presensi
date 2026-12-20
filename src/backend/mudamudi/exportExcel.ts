@@ -44,17 +44,24 @@ const BORDER_STYLE: Partial<ExcelJS.Borders> = {
 };
 
 /**
- * Membuat mapping jenjang ke kelas berdasarkan constants.ts.
- * Dengan demikian, perubahan jenjang/kelas cukup dilakukan
- * pada satu sumber dan otomatis digunakan oleh export.
+ * Mapping jenjang ke kelas berdasarkan constants.ts.
  */
 const JENJANG_KELAS_MAP: Record<string, string> = Object.fromEntries(
   Object.entries(JENJANG_BY_KELAS).flatMap(([kelas, jenjangList]) =>
     jenjangList.map((jenjang) => [jenjang, kelas]),
   ),
-) as Record<string, string>;
+);
 
-function getKelompokIndex(desa: string, kelompok: string): number {
+/**
+ * Mengambil urutan kelompok berdasarkan desa.
+ * Nilai null atau tidak dikenal ditempatkan di urutan terakhir.
+ */
+function getKelompokIndex(
+  desa: string | null,
+  kelompok: string | null,
+): number {
+  if (!desa || !kelompok) return Number.MAX_SAFE_INTEGER;
+
   const options = KELOMPOK_BY_DESA[desa as keyof typeof KELOMPOK_BY_DESA];
 
   if (!options) return Number.MAX_SAFE_INTEGER;
@@ -64,14 +71,40 @@ function getKelompokIndex(desa: string, kelompok: string): number {
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 }
 
-function getDesaIndex(desa: string): number {
+/**
+ * Mengambil urutan desa.
+ * Nilai null atau tidak dikenal ditempatkan di urutan terakhir.
+ */
+function getDesaIndex(desa: string | null): number {
+  if (!desa) return Number.MAX_SAFE_INTEGER;
+
   const index = (DESA_OPTIONS as readonly string[]).indexOf(desa);
 
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 }
 
+/**
+ * Urutan export:
+ * 1. Umum berdasarkan desa, kelompok, lalu nama.
+ * 2. Pondok berdasarkan nama.
+ */
 function sortByDesaThenKelompokThenNama(data: Mudamudi[]): Mudamudi[] {
   return [...data].sort((a, b) => {
+    const asalA = normalizeAsalPeserta(a.asal_peserta);
+    const asalB = normalizeAsalPeserta(b.asal_peserta);
+
+    // Umum ditampilkan lebih dahulu daripada Pondok.
+    if (asalA !== asalB) {
+      return asalA === "Umum" ? -1 : 1;
+    }
+
+    // Pondok tidak memiliki desa dan kelompok.
+    if (asalA === "Pondok") {
+      return a.nama.localeCompare(b.nama, "id", {
+        sensitivity: "base",
+      });
+    }
+
     const desaDifference = getDesaIndex(a.desa) - getDesaIndex(b.desa);
 
     if (desaDifference !== 0) return desaDifference;
@@ -169,6 +202,12 @@ function applyDataValidation(
  * Kolom K = Jenjang
  * Kolom L = Kelas hasil formula
  * Kolom N = Kelas Awal (hidden, fallback)
+ *
+ * Untuk Umum:
+ * Kelas dihitung berdasarkan jenjang.
+ *
+ * Untuk Pondok:
+ * Jenjang kosong, sehingga kelas menggunakan Kelas Awal.
  */
 function getKelasFormula(rowNumber: number): string {
   const jenjangCell = `K${rowNumber}`;
@@ -253,6 +292,7 @@ export async function exportPresensiExcel({
   const activeData = data.filter((item) => !item.deleted_at);
 
   // Admin desa hanya dapat mengekspor data desanya.
+  // Pondok tidak ikut masuk karena desa bernilai null.
   const scopedData = adminDesa
     ? activeData.filter((item) => item.desa === adminDesa)
     : activeData;

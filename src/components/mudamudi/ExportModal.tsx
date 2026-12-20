@@ -84,6 +84,7 @@ function ExportSection({
       ].join(" ")}
     >
       <p className="mb-2 text-ui-lg font-semibold text-primary-text">{title}</p>
+
       {children}
     </section>
   );
@@ -110,15 +111,19 @@ export default function ExportModal({
 
   const isSuperAdmin = adminDesa === null;
 
+  // Batasi data sesuai wilayah admin.
+  // Admin desa otomatis tidak mendapatkan data Pondok karena desa-nya NULL.
   const scopedData = useMemo(() => {
     return adminDesa
       ? allData.filter((item) => item.desa === adminDesa)
       : allData;
   }, [allData, adminDesa]);
 
+  // Opsi kelompok mengikuti desa yang dipilih.
   const kelompokOptions = useMemo(() => {
     if (!isSuperAdmin) {
       const key = adminDesa as keyof typeof KELOMPOK_BY_DESA;
+
       return [...(KELOMPOK_BY_DESA[key] ?? [])];
     }
 
@@ -127,6 +132,7 @@ export default function ExportModal({
         new Set(
           selectedDesa.flatMap((desa) => {
             const key = desa as keyof typeof KELOMPOK_BY_DESA;
+
             return [...(KELOMPOK_BY_DESA[key] ?? [])];
           }),
         ),
@@ -136,27 +142,28 @@ export default function ExportModal({
     return [...KELOMPOK_OPTIONS];
   }, [isSuperAdmin, adminDesa, selectedDesa]);
 
+  // Terapkan seluruh filter ekspor.
   const filteredData = useMemo(() => {
     return scopedData.filter((item) => {
       const matchDesa =
-        selectedDesa.length === 0 || selectedDesa.includes(item.desa);
+        selectedDesa.length === 0 ||
+        (item.desa !== null && selectedDesa.includes(item.desa));
 
       const matchKelompok =
         selectedKelompok.length === 0 ||
-        selectedKelompok.includes(item.kelompok);
+        (item.kelompok !== null && selectedKelompok.includes(item.kelompok));
 
       const matchJenisKelamin =
         selectedJenisKelamin.length === 0 ||
-        (item.jenis_kelamin != null &&
+        (item.jenis_kelamin !== null &&
           selectedJenisKelamin.includes(item.jenis_kelamin));
 
       const matchJenjang =
         selectedJenjang.length === 0 ||
-        (item.jenjang != null && selectedJenjang.includes(item.jenjang));
+        (item.jenjang !== null && selectedJenjang.includes(item.jenjang));
 
       const matchKelas =
-        selectedKelas.length === 0 ||
-        (item.kelas != null && selectedKelas.includes(item.kelas));
+        selectedKelas.length === 0 || selectedKelas.includes(item.kelas);
 
       return (
         matchDesa &&
@@ -207,6 +214,7 @@ export default function ExportModal({
       nextDesa.length > 0
         ? nextDesa.flatMap((item) => {
             const key = item as keyof typeof KELOMPOK_BY_DESA;
+
             return [...(KELOMPOK_BY_DESA[key] ?? [])];
           })
         : [...KELOMPOK_OPTIONS];
@@ -240,6 +248,7 @@ export default function ExportModal({
         setExportError(
           "Tidak ada data yang sesuai dengan filter pilihan. Silakan ubah filter dan coba kembali.",
         );
+
         return;
       }
 
@@ -314,6 +323,7 @@ export default function ExportModal({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
           <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2 lg:gap-x-8">
             <div className="min-w-0 space-y-4">
+              {/* Desa */}
               <ExportSection title="Desa">
                 {isSuperAdmin ? (
                   <MultiSelectChips
@@ -338,6 +348,7 @@ export default function ExportModal({
                 )}
               </ExportSection>
 
+              {/* Kelompok */}
               <ExportSection title="Kelompok">
                 <MultiSelectChips
                   options={kelompokOptions}
@@ -360,6 +371,7 @@ export default function ExportModal({
             </div>
 
             <div className="min-w-0 space-y-4 border-t border-border-green pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+              {/* Jenis Kelamin */}
               <ExportSection title="Jenis Kelamin">
                 <MultiSelectChips
                   options={JENIS_KELAMIN_OPTIONS}
@@ -374,6 +386,7 @@ export default function ExportModal({
                 />
               </ExportSection>
 
+              {/* Jenjang */}
               <ExportSection title="Jenjang">
                 <MultiSelectChips
                   options={JENJANG_OPTIONS}
@@ -384,6 +397,7 @@ export default function ExportModal({
                 />
               </ExportSection>
 
+              {/* Kelas */}
               <ExportSection title="Kelas">
                 <MultiSelectChips
                   options={KELAS_OPTIONS}
@@ -427,8 +441,8 @@ export default function ExportModal({
 
           {exportMode === "qr" && filteredData.length > 0 && (
             <p className="mt-2 text-ui-sm leading-4 text-secondary-text">
-              File akan dikemas dalam ZIP dengan folder berdasarkan Desa dan
-              Kelompok.
+              File ZIP akan dikelompokkan berdasarkan Desa dan Kelompok untuk
+              peserta Umum, serta Kelas untuk peserta Pondok.
             </p>
           )}
 

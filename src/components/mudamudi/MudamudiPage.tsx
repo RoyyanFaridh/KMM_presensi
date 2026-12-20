@@ -38,6 +38,7 @@ import {
   QRCodeIcon,
   IconButton,
   PlusIcon,
+  Tabs,
 } from "../common";
 
 type Props = {
@@ -46,6 +47,7 @@ type Props = {
 };
 
 type ExportMode = "excel" | "qr";
+type DataTab = "umum" | "pondok";
 
 function ExcelIcon() {
   return (
@@ -86,12 +88,17 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
   const [exportMode, setExportMode] = useState<ExportMode>("excel");
   const [showImportModal, setShowImportModal] = useState(false);
 
+  const [activeTab, setActiveTab] = useState<DataTab>("umum");
+
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const isSuperAdmin = adminDesa === null;
+
+  // Pengingat jenjang hanya berlaku untuk peserta Umum.
   const missingJenjangCount = initialData.filter(
-    (item) => !item.jenjang?.trim(),
+    (item) => item.asal_peserta === "Umum" && !item.jenjang?.trim(),
   ).length;
 
   const [showReminder, setShowReminder] = useState(
@@ -102,7 +109,29 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     setShowReminder(missingJenjangCount > 0);
   }, [missingJenjangCount]);
 
-  // Menutup dropdown export ketika pengguna mengklik area di luar dropdown.
+  // Filter data utama.
+  const filter = useMudamudiFilter(initialData, adminDesa);
+
+  // Mengganti tab dan membersihkan filter yang tidak relevan.
+  function handleTabChange(tab: string) {
+    if (tab !== "umum" && tab !== "pondok") return;
+
+    const nextTab = tab as DataTab;
+
+    setActiveTab(nextTab);
+
+    // Asal peserta sudah ditentukan oleh tab.
+    filter.setFilterAsalPeserta([]);
+
+    // Data Pondok tidak menggunakan data lokasi dan jenjang.
+    if (nextTab === "pondok") {
+      filter.setFilterDesa([]);
+      filter.setFilterKelompok([]);
+      filter.setFilterJenjang([]);
+    }
+  }
+
+  // Menutup dropdown export ketika klik di luar area dropdown.
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
       if (
@@ -120,7 +149,7 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     };
   }, []);
 
-  // Menutup dropdown dengan tombol Escape.
+  // Menutup dropdown export dengan tombol Escape.
   useEffect(() => {
     if (!showExportDropdown) return;
 
@@ -136,8 +165,6 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
       document.removeEventListener("keydown", handleEscape);
     };
   }, [showExportDropdown]);
-
-  const filter = useMudamudiFilter(initialData, adminDesa);
 
   function closeModal() {
     if (submittingRef.current) return;
@@ -321,13 +348,65 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     router.refresh();
   }
 
+  // Membuat isi tab berdasarkan asal peserta.
+  function renderDataPanel(tab: DataTab) {
+    const asalPeserta = tab === "umum" ? "Umum" : "Pondok";
+
+    // Pisahkan data berdasarkan tab setelah filter umum diterapkan.
+    const tabData = filter.displayedData.filter(
+      (item) => item.asal_peserta === asalPeserta,
+    );
+
+    const tabTotalCount = initialData.filter(
+      (item) => item.asal_peserta === asalPeserta,
+    ).length;
+
+    return (
+      <section className="min-w-0">
+        <SearchFilterBar
+          search={filter.search}
+          setSearch={filter.setSearch}
+          filterDesa={filter.filterDesa}
+          setFilterDesa={filter.setFilterDesa}
+          filterJenjang={filter.filterJenjang}
+          setFilterJenjang={filter.setFilterJenjang}
+          filterKelas={filter.filterKelas}
+          setFilterKelas={filter.setFilterKelas}
+          filterKelompok={filter.filterKelompok}
+          setFilterKelompok={filter.setFilterKelompok}
+          filterJenisKelamin={filter.filterJenisKelamin}
+          setFilterJenisKelamin={filter.setFilterJenisKelamin}
+          filterAsalPeserta={filter.filterAsalPeserta}
+          setFilterAsalPeserta={filter.setFilterAsalPeserta}
+          sortConfig={filter.sortConfig}
+          setSortConfig={filter.setSortConfig}
+          hasActiveFilters={filter.hasActiveFilters}
+          onReset={filter.resetAll}
+          adminDesa={adminDesa}
+        />
+
+        <MudamudiTableView
+          data={tabData}
+          totalCount={tabTotalCount}
+          sortIndicator={filter.sortIndicator}
+          toggleSort={filter.toggleSort}
+          filterKey={`${filter.filterKey}|${tab}`}
+          variant={tab}
+          onDetail={openDetailModal}
+          onEdit={openEditModal}
+          onDelete={openDeleteModal}
+          onShowQR={openQRModal}
+        />
+      </section>
+    );
+  }
+
   return (
     <PageContainer className="gap-4 py-5">
-      {/* Header halaman */}
       <PageHeader
         eyebrow="GENERUS"
-        title="Data Generus"
-        description="Kelola data anggota Generus yang digunakan untuk presensi."
+        title="Data Generus & Pondok"
+        description="Kelola data anggota Generus dan peserta Pondok untuk kebutuhan administrasi dan presensi."
         className="shrink-0"
         actions={
           <>
@@ -447,8 +526,8 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
               )}
             </div>
 
+            {/* Tambah */}
             <div className="shrink-0">
-              {/* Mobile: icon only */}
               <div className="md:hidden">
                 <IconButton
                   onClick={openAddModal}
@@ -461,7 +540,6 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
                 </IconButton>
               </div>
 
-              {/* Desktop: icon + text */}
               <div className="hidden md:block">
                 <Button
                   onClick={openAddModal}
@@ -475,44 +553,28 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
         }
       />
 
-      {/* Filter dan tabel */}
-      <section className="min-w-0">
-        <SearchFilterBar
-          search={filter.search}
-          setSearch={filter.setSearch}
-          filterDesa={filter.filterDesa}
-          setFilterDesa={filter.setFilterDesa}
-          filterJenjang={filter.filterJenjang}
-          setFilterJenjang={filter.setFilterJenjang}
-          filterKelas={filter.filterKelas}
-          setFilterKelas={filter.setFilterKelas}
-          filterKelompok={filter.filterKelompok}
-          setFilterKelompok={filter.setFilterKelompok}
-          filterJenisKelamin={filter.filterJenisKelamin}
-          setFilterJenisKelamin={filter.setFilterJenisKelamin}
-          filterAsalPeserta={filter.filterAsalPeserta}
-          setFilterAsalPeserta={filter.setFilterAsalPeserta}
-          sortConfig={filter.sortConfig}
-          setSortConfig={filter.setSortConfig}
-          hasActiveFilters={filter.hasActiveFilters}
-          onReset={filter.resetAll}
-          adminDesa={adminDesa}
+      {isSuperAdmin ? (
+        <Tabs
+          selectedKey={activeTab}
+          onChange={handleTabChange}
+          items={[
+            {
+              key: "umum",
+              label: "Generus",
+              panel: renderDataPanel("umum"),
+            },
+            {
+              key: "pondok",
+              label: "Pondok",
+              panel: renderDataPanel("pondok"),
+            },
+          ]}
         />
+      ) : (
+        renderDataPanel("umum")
+      )}
 
-        <MudamudiTableView
-          data={filter.displayedData}
-          totalCount={initialData.length}
-          sortIndicator={filter.sortIndicator}
-          toggleSort={filter.toggleSort}
-          filterKey={filter.filterKey}
-          onDetail={openDetailModal}
-          onEdit={openEditModal}
-          onDelete={openDeleteModal}
-          onShowQR={openQRModal}
-        />
-      </section>
-
-      {/* Pengingat jenjang */}
+      {/* Pengingat jenjang khusus peserta Umum */}
       {showReminder && missingJenjangCount > 0 && (
         <ReminderModal
           title="Pembaruan Data Jenjang"
@@ -533,10 +595,10 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
       {/* QR */}
       {qrData && <MudamudiQRModal data={qrData} onClose={closeQRModal} />}
 
-      {/* Tambah */}
       {modal?.type === "add" && (
         <MudamudiFormModal
           mode="add"
+          defaultAsalPeserta={activeTab === "pondok" ? "Pondok" : "Umum"}
           adminDesa={adminDesa}
           fieldErrors={fieldErrors}
           error={error}

@@ -1,9 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Mudamudi, SortKey, PerPageOption } from "../../backend/mudamudi/types";
-import MobileList from "./MobileList";
+import type {
+  Mudamudi,
+  PerPageOption,
+  SortKey,
+} from "../../backend/mudamudi/types";
+
 import DesktopTable from "./DesktopTable";
+import MobileList from "./MobileList";
+import PondokDesktopTable from "./PondokDesktopTable";
+import PondokMobileList from "./PondokMobileList";
+
 import { Pagination } from "../common";
 
 type Props = {
@@ -16,6 +24,7 @@ type Props = {
   onDelete: (s: Mudamudi) => void;
   onShowQR: (s: Mudamudi) => void;
   filterKey: string;
+  variant?: "umum" | "pondok";
 };
 
 const PER_PAGE_OPTIONS: PerPageOption[] = [10, 50, 100];
@@ -30,6 +39,7 @@ export default function MudamudiTableView({
   onDelete,
   onShowQR,
   filterKey,
+  variant = "umum",
 }: Props) {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<PerPageOption>(10);
@@ -49,7 +59,7 @@ export default function MudamudiTableView({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [filterKey]);
+  }, [filterKey, variant]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -72,25 +82,51 @@ export default function MudamudiTableView({
 
   return (
     <div>
-      <DesktopTable
-        data={paginatedData}
-        startIndex={startIndex}
-        sortIndicator={sortIndicator}
-        toggleSort={toggleSort}
-        onDetail={onDetail}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onShowQR={onShowQR}
-      />
+      {variant === "pondok" ? (
+        <>
+          <PondokDesktopTable
+            data={paginatedData}
+            startIndex={startIndex}
+            sortIndicator={sortIndicator}
+            toggleSort={toggleSort}
+            onDetail={onDetail}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onShowQR={onShowQR}
+          />
 
-      <MobileList
-        data={paginatedData}
-        onDetail={onDetail}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onShowQR={onShowQR}
-        startIndex={startIndex}
-      />
+          <PondokMobileList
+            data={paginatedData}
+            startIndex={startIndex}
+            onDetail={onDetail}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onShowQR={onShowQR}
+          />
+        </>
+      ) : (
+        <>
+          <DesktopTable
+            data={paginatedData}
+            startIndex={startIndex}
+            sortIndicator={sortIndicator}
+            toggleSort={toggleSort}
+            onDetail={onDetail}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onShowQR={onShowQR}
+          />
+
+          <MobileList
+            data={paginatedData}
+            startIndex={startIndex}
+            onDetail={onDetail}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onShowQR={onShowQR}
+          />
+        </>
+      )}
 
       <Pagination
         currentPage={currentPage}

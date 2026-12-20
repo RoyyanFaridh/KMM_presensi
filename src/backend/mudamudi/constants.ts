@@ -1,6 +1,9 @@
+
 export const ASAL_PESERTA_OPTIONS = ["Umum", "Pondok"] as const;
 
 export type AsalPesertaOption = (typeof ASAL_PESERTA_OPTIONS)[number];
+
+// ─── Kelas Umum ──────────────────────────────────────────────────────────────
 
 export const JENJANG_BY_KELAS = {
   PAUD: ["Belum Sekolah", "PAUD"],
@@ -15,7 +18,7 @@ export const JENJANG_BY_KELAS = {
 
 export type KelasOption = keyof typeof JENJANG_BY_KELAS;
 
-export const KELAS_OPTIONS = [
+export const UMUM_KELAS_OPTIONS = [
   "PAUD",
   "TK",
   "Caberawit A",
@@ -25,6 +28,24 @@ export const KELAS_OPTIONS = [
   "Usia Nikah",
   "MT",
 ] as const;
+
+// ─── Kelas Pondok ────────────────────────────────────────────────────────────
+
+export const PONDOK_KELAS_OPTIONS = [
+  "Pelajar",
+  "Usia Nikah",
+] as const;
+
+export type PondokKelasOption = (typeof PONDOK_KELAS_OPTIONS)[number];
+
+// ─── Semua Kelas ─────────────────────────────────────────────────────────────
+
+export const KELAS_OPTIONS = [
+  ...UMUM_KELAS_OPTIONS,
+  ...PONDOK_KELAS_OPTIONS,
+] as const;
+
+// ─── Jenjang ─────────────────────────────────────────────────────────────────
 
 export const JENJANG_OPTIONS = [
   "Belum Sekolah",
@@ -53,8 +74,11 @@ export function calculateKelasFromJenjang(jenjang: string): string {
       return kelas;
     }
   }
+
   return "";
 }
+
+// ─── Desa dan Kelompok ───────────────────────────────────────────────────────
 
 export const DESA_OPTIONS = [
   "Kranggan",
@@ -95,5 +119,7 @@ export const KELOMPOK_BY_DESA = {
 } as const;
 
 export const KELOMPOK_OPTIONS = Object.values(KELOMPOK_BY_DESA).flat();
+
+// ─── Jenis Kelamin ───────────────────────────────────────────────────────────
 
 export const JENIS_KELAMIN_OPTIONS = ["Laki-laki", "Perempuan"] as const;
