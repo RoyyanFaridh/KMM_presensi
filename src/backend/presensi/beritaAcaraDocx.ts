@@ -1,4 +1,3 @@
-
 import {
   AlignmentType,
   BorderStyle,
@@ -242,23 +241,37 @@ function createRekapHeaderCell(
   });
 }
 
+type RekapData = {
+  hadirPutra: number;
+  hadirPutri: number;
+  totalHadir: number;
+  izinPutra: number;
+  izinPutri: number;
+  wajibPutra: number;
+  wajibPutri: number;
+  persentaseText: string;
+};
+
+type JenisRekapRow = "desa" | "kelompok" | "pondok" | "mt";
+
 function createRekapDataRow(
   nomor: string,
   nama: string,
-  data: {
-    hadirPutra: number;
-    hadirPutri: number;
-    totalHadir: number;
-    izinPutra: number;
-    izinPutri: number;
-    wajibPutra: number;
-    wajibPutri: number;
-    persentaseText: string;
-  },
-  jenis: "desa" | "kelompok",
+  data: RekapData,
+  jenis: JenisRekapRow,
 ): TableRow {
   const isDesa = jenis === "desa";
-  const shading = isDesa ? "E8EEF7" : undefined;
+  const isPondok = jenis === "pondok";
+  const isMT = jenis === "mt";
+  const isMainRow = isDesa || isPondok || isMT;
+
+  const shading = isMainRow
+    ? isPondok
+      ? "E2EFDA"
+      : isMT
+        ? "FFF2CC"
+        : "E8EEF7"
+    : undefined;
 
   const values = [
     nomor,
@@ -280,13 +293,10 @@ function createRekapDataRow(
     children: values.map((value, index) =>
       createCell({
         text:
-          jenis === "kelompok" && index === 1
-            ? `   ${value}`
-            : value,
+          jenis === "kelompok" ? (index === 1 ? `   ${value}` : value) : value,
         width: widths[index],
-        alignment:
-          index === 1 ? AlignmentType.LEFT : AlignmentType.CENTER,
-        bold: isDesa,
+        alignment: index === 1 ? AlignmentType.LEFT : AlignmentType.CENTER,
+        bold: isMainRow,
         fontSize: FONT_SIZE_TABLE_DATA,
         shading,
       }),
@@ -294,16 +304,37 @@ function createRekapDataRow(
   });
 }
 
-function createRekapTotalRow(
-  rekap: RekapitulasiBeritaAcara,
-): TableRow {
+function createRekapSectionRow(title: string): TableRow {
+  return new TableRow({
+    cantSplit: true,
+    children: [
+      createCell({
+        text: title,
+        width: 100,
+        columnSpan: 10,
+        alignment: AlignmentType.LEFT,
+        bold: true,
+        fontSize: FONT_SIZE_TABLE_HEADER,
+        shading: "DCE6F1",
+        margins: {
+          top: 90,
+          bottom: 90,
+          left: 120,
+          right: 60,
+        },
+      }),
+    ],
+  });
+}
+
+function createRekapTotalRow(rekap: RekapitulasiBeritaAcara): TableRow {
   const total = rekap.total;
 
   return new TableRow({
     cantSplit: true,
     children: [
       createCell({
-        text: "Total",
+        text: "TOTAL KESELURUHAN",
         width: 24,
         columnSpan: 2,
         bold: true,
@@ -338,13 +369,57 @@ function createRekapTotalRow(
   });
 }
 
+function buatRekapGabunganPondok(rekap: RekapitulasiBeritaAcara): RekapData {
+  const hasil = rekap.perPondok.reduce(
+    (acc, item) => ({
+      hadirPutra: acc.hadirPutra + item.hadirPutra,
+      hadirPutri: acc.hadirPutri + item.hadirPutri,
+      totalHadir: acc.totalHadir + item.totalHadir,
+      izinPutra: acc.izinPutra + item.izinPutra,
+      izinPutri: acc.izinPutri + item.izinPutri,
+      wajibPutra: acc.wajibPutra + item.wajibPutra,
+      wajibPutri: acc.wajibPutri + item.wajibPutri,
+    }),
+    {
+      hadirPutra: 0,
+      hadirPutri: 0,
+      totalHadir: 0,
+      izinPutra: 0,
+      izinPutri: 0,
+      wajibPutra: 0,
+      wajibPutri: 0,
+    },
+  );
+
+  const totalHadir = hasil.hadirPutra + hasil.hadirPutri;
+  const totalIzin = hasil.izinPutra + hasil.izinPutri;
+  const totalWajib = hasil.wajibPutra + hasil.wajibPutri;
+
+  const persentase =
+    totalWajib > 0 ? ((totalHadir + totalIzin) / totalWajib) * 100 : 0;
+
+  const persentaseText =
+    !Number.isFinite(persentase) || persentase <= 0
+      ? "0%"
+      : Math.abs(persentase - Math.round(persentase)) < 0.001
+        ? `${Math.round(persentase)}%`
+        : `${persentase.toFixed(2).replace(".", ",")}%`;
+
+  return {
+    ...hasil,
+    persentaseText,
+  };
+}
+
 function createRekapTable(rekap: RekapitulasiBeritaAcara): Table {
   const headerRow1 = new TableRow({
     cantSplit: true,
     tableHeader: true,
     children: [
       createRekapHeaderCell("No.", 5, { rowSpan: 2 }),
-      createRekapHeaderCell("Desa / Kelompok", 19, { rowSpan: 2 }),
+      createRekapHeaderCell("Desa / Kelas / Kelompok", 19, {
+        rowSpan: 2,
+      }),
       createRekapHeaderCell("Kehadiran", 24, { columnSpan: 3 }),
       createRekapHeaderCell("Izin", 16, { columnSpan: 2 }),
       createRekapHeaderCell("Wajib Hadir", 16, { columnSpan: 2 }),
@@ -370,43 +445,52 @@ function createRekapTable(rekap: RekapitulasiBeritaAcara): Table {
 
   const dataRows: TableRow[] = [];
 
-  rekap.perDesa.forEach((desa, index) => {
+  let nomor = 1;
+
+  if (rekap.perDesa.length > 0) {
+    dataRows.push(createRekapSectionRow("UMUM"));
+
+    rekap.perDesa.forEach((desa) => {
+      dataRows.push(
+        createRekapDataRow(String(nomor++), desa.desa, desa, "desa"),
+      );
+
+      desa.perKelompok.forEach((kelompok) => {
+        dataRows.push(
+          createRekapDataRow("", kelompok.kelompok, kelompok, "kelompok"),
+        );
+      });
+    });
+  }
+
+  if (rekap.perPondok.length > 0) {
+    const rekapPondok = buatRekapGabunganPondok(rekap);
+
     dataRows.push(
-      createRekapDataRow(
-        String(index + 1),
-        desa.desa,
-        desa,
-        "desa",
-      ),
+      createRekapDataRow(String(nomor++), "Pondok", rekapPondok, "pondok"),
     );
 
-    desa.perKelompok.forEach((kelompok) => {
-      dataRows.push(
-        createRekapDataRow(
-          "",
-          kelompok.kelompok,
-          kelompok,
-          "kelompok",
-        ),
-      );
+    rekap.perPondok.forEach((kelas) => {
+      dataRows.push(createRekapDataRow("", kelas.kelompok, kelas, "kelompok"));
     });
-  });
+  }
+
+  if (rekap.perMT.totalWajib > 0) {
+    dataRows.push(createRekapDataRow(String(nomor++), "MT", rekap.perMT, "mt"));
+  }
+
+  if (dataRows.length === 0) {
+    dataRows.push(createRekapSectionRow("BELUM ADA DATA PESERTA"));
+  }
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: tableBorder,
-    rows: [
-      headerRow1,
-      headerRow2,
-      ...dataRows,
-      createRekapTotalRow(rekap),
-    ],
+    rows: [headerRow1, headerRow2, ...dataRows, createRekapTotalRow(rekap)],
   });
 }
 
-function createPemateriTable(
-  pemateriList: PemateriRow[],
-): Table {
+function createPemateriTable(pemateriList: PemateriRow[]): Table {
   const validPemateri = pemateriList.filter(
     (row) =>
       row.waktu.trim() ||
@@ -419,9 +503,9 @@ function createPemateriTable(
     validPemateri.length > 0
       ? validPemateri
       : [
-        { waktu: "", materi: "", petugas: "", keterangan: "" },
-        { waktu: "", materi: "", petugas: "", keterangan: "" },
-      ];
+          { waktu: "", materi: "", petugas: "", keterangan: "" },
+          { waktu: "", materi: "", petugas: "", keterangan: "" },
+        ];
 
   const header = new TableRow({
     cantSplit: true,
@@ -525,11 +609,7 @@ function createInfaqTable(formData: BeritaAcaraFormData): Table {
     (formData.infaqPpg || 0) +
     (formData.infaqPresensi || 0);
 
-  const createInfaqRow = (
-    label: string,
-    nominal: number,
-    bold = false,
-  ) =>
+  const createInfaqRow = (label: string, nominal: number, bold = false) =>
     new TableRow({
       cantSplit: true,
       children: [
@@ -605,9 +685,7 @@ function createInfaqTable(formData: BeritaAcaraFormData): Table {
   });
 }
 
-function createTandaTanganTable(
-  formData: BeritaAcaraFormData,
-): Table {
+function createTandaTanganTable(formData: BeritaAcaraFormData): Table {
   const jabatanKyaiDisplay = formData.jabatanKyai || "KYAI DESA";
 
   const createEmptyCell = (width: number) =>
@@ -617,11 +695,7 @@ function createTandaTanganTable(
       children: [new Paragraph("")],
     });
 
-  const createSignatureCell = (
-    width: number,
-    text: string,
-    bold = false,
-  ) =>
+  const createSignatureCell = (width: number, text: string, bold = false) =>
     new TableCell({
       width: { size: width, type: WidthType.PERCENTAGE },
       borders: noBorder,
@@ -672,31 +746,19 @@ function createTandaTanganTable(
       new TableRow({
         cantSplit: true,
         children: [
-          createSignatureCell(
-            33,
-            formData.petugas.trim() || "",
-            true,
-          ),
+          createSignatureCell(33, formData.petugas.trim() || "", true),
           createEmptyCell(34),
-          createSignatureCell(
-            33,
-            formData.kyaiDesa.trim() || "",
-            true,
-          ),
+          createSignatureCell(33, formData.kyaiDesa.trim() || "", true),
         ],
       }),
     ],
   });
 }
 
-export function formatTanggalBeritaAcara(
-  tanggalRaw: string,
-): string {
+export function formatTanggalBeritaAcara(tanggalRaw: string): string {
   if (!tanggalRaw) return "-";
 
-  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(
-    tanggalRaw.trim(),
-  );
+  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(tanggalRaw.trim());
 
   if (!match) return tanggalRaw;
 
@@ -724,23 +786,19 @@ export function formatRentangTanggalBeritaAcara(
     return mulaiFormatted;
   }
 
-  const selesaiFormatted =
-    formatTanggalBeritaAcara(tanggalSelesai);
+  const selesaiFormatted = formatTanggalBeritaAcara(tanggalSelesai);
 
   return `${mulaiFormatted} sampai ${selesaiFormatted}`;
 }
 
 export function formatRupiahIndonesia(nominal: number): string {
-  const safeNumber =
-    Number.isFinite(nominal) && nominal >= 0 ? nominal : 0;
+  const safeNumber = Number.isFinite(nominal) && nominal >= 0 ? nominal : 0;
 
   return `Rp${safeNumber.toLocaleString("id-ID")}`;
 }
 
 export function sanitizeFileName(name: string): string {
-  return name
-    .replace(/[/\\?%*:|"<>]/g, "_")
-    .replace(/\s+/g, "_");
+  return name.replace(/[/\\?%*:|"<>]/g, "_").replace(/\s+/g, "_");
 }
 
 export async function generateBeritaAcaraDocx(
@@ -773,10 +831,7 @@ export async function generateBeritaAcaraDocx(
       createInfoRow("Acara", kegiatan.nama || "-"),
       createInfoRow("Hari/Tanggal", tanggalText),
       createInfoRow("Tempat", kegiatan.lokasi || "-"),
-      createInfoRow(
-        "Pembawa Acara",
-        formData.pembawaAcara || "-",
-      ),
+      createInfoRow("Pembawa Acara", formData.pembawaAcara || "-"),
     ],
   });
 
@@ -836,19 +891,11 @@ export async function downloadBeritaAcaraDocxFile(
   rekap: RekapitulasiBeritaAcara,
   formData: BeritaAcaraFormData,
 ): Promise<void> {
-  const blob = await generateBeritaAcaraDocx(
-    kegiatan,
-    rekap,
-    formData,
-  );
+  const blob = await generateBeritaAcaraDocx(kegiatan, rekap, formData);
 
-  const safeKegiatan = sanitizeFileName(
-    kegiatan.nama || "Kegiatan",
-  );
+  const safeKegiatan = sanitizeFileName(kegiatan.nama || "Kegiatan");
 
-  const safeTanggal = (
-    kegiatan.tanggal_mulai || "Tanggal"
-  ).slice(0, 10);
+  const safeTanggal = (kegiatan.tanggal_mulai || "Tanggal").slice(0, 10);
 
   const fileName = `Berita_Acara_${safeKegiatan}_${safeTanggal}.docx`;
 

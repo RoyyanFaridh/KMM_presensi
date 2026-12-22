@@ -1,4 +1,3 @@
-
 import { MonitoringPeserta } from "./types";
 
 export type RekapKelompok = {
@@ -48,18 +47,24 @@ export type RekapTotal = {
 
 export type RekapitulasiBeritaAcara = {
   perDesa: RekapDesa[];
+  perPondok: RekapKelompok[];
+  perMT: RekapKelompok;
   total: RekapTotal;
 };
 
 export function isPutra(jk: string | null | undefined): boolean {
   if (!jk) return false;
+
   const lower = jk.trim().toLowerCase();
+
   return lower === "laki-laki" || lower === "l" || lower === "putra";
 }
 
 export function isPutri(jk: string | null | undefined): boolean {
   if (!jk) return false;
+
   const lower = jk.trim().toLowerCase();
+
   return lower === "perempuan" || lower === "p" || lower === "putri";
 }
 
@@ -96,19 +101,21 @@ function buatRekapKelompok(
   let wajibPutra = 0;
   let wajibPutri = 0;
 
-  for (const p of anggota) {
-    const putra = isPutra(p.jenis_kelamin);
-    const putri = isPutri(p.jenis_kelamin);
+  for (const peserta of anggota) {
+    const putra = isPutra(peserta.jenis_kelamin);
+    const putri = isPutri(peserta.jenis_kelamin);
 
     if (putra) wajibPutra++;
     if (putri) wajibPutri++;
 
-    const st = String(p.status ?? "").trim().toLowerCase();
+    const status = String(peserta.status ?? "")
+      .trim()
+      .toLowerCase();
 
-    if (st === "hadir" || st === "terlambat") {
+    if (status === "hadir" || status === "terlambat") {
       if (putra) hadirPutra++;
       if (putri) hadirPutri++;
-    } else if (st === "izin") {
+    } else if (status === "izin") {
       if (putra) izinPutra++;
       if (putri) izinPutri++;
     }
@@ -118,11 +125,7 @@ function buatRekapKelompok(
   const totalIzin = izinPutra + izinPutri;
   const totalWajib = wajibPutra + wajibPutri;
 
-  const persentase = hitungPersentase(
-    totalHadir,
-    totalIzin,
-    totalWajib,
-  );
+  const persentase = hitungPersentase(totalHadir, totalIzin, totalWajib);
 
   return {
     kelompok,
@@ -191,71 +194,137 @@ function jumlahkanRekap(
   };
 }
 
+function bandingkanNama(a: string, b: string): number {
+  return a.localeCompare(b, "id", {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
+
+function normalisasiNilai(value: string | null | undefined): string {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+function isKelasMT(kelas: string | null | undefined): boolean {
+  return normalisasiNilai(kelas) === "mt";
+}
+
+function isKelasPondok(
+  kelas: string | null | undefined,
+  target: "pelajar" | "santri",
+): boolean {
+  return normalisasiNilai(kelas) === target;
+}
+
+function buatRekapDesa(
+  namaDesa: string,
+  anggotaDesa: MonitoringPeserta[],
+): RekapDesa {
+  const kelompokGroups = new Map<string, MonitoringPeserta[]>();
+
+  for (const peserta of anggotaDesa) {
+    const namaKelompok = peserta.kelompok?.trim() || "-";
+    const existing = kelompokGroups.get(namaKelompok) ?? [];
+
+    existing.push(peserta);
+    kelompokGroups.set(namaKelompok, existing);
+  }
+
+  const sortedKelompokNames = Array.from(kelompokGroups.keys()).sort(
+    bandingkanNama,
+  );
+
+  const perKelompok = sortedKelompokNames.map((namaKelompok) =>
+    buatRekapKelompok(namaKelompok, kelompokGroups.get(namaKelompok) ?? []),
+  );
+
+  const rekap = jumlahkanRekap(perKelompok);
+
+  return {
+    desa: namaDesa,
+    perKelompok,
+    ...rekap,
+  };
+}
+
 export function hitungRekapitulasiBeritaAcara(
   pesertaList: MonitoringPeserta[],
 ): RekapitulasiBeritaAcara {
-  const validPeserta = pesertaList.filter((p) => {
-    const st = String(p.status ?? "").trim().toLowerCase();
-    return st !== "tidak_berlaku";
-  });
-
-  const groups = new Map<string, MonitoringPeserta[]>();
-
-  for (const peserta of validPeserta) {
-    const desaNama = peserta.desa?.trim() || "-";
-    const existing = groups.get(desaNama) ?? [];
-    existing.push(peserta);
-    groups.set(desaNama, existing);
-  }
-
-  const sortedDesaNames = Array.from(groups.keys()).sort((a, b) =>
-    a.localeCompare(b, "id", {
-      numeric: true,
-      sensitivity: "base",
-    }),
+  const validPeserta = pesertaList.filter(
+    (peserta) => normalisasiNilai(peserta.status) !== "tidak_berlaku",
   );
 
-  const perDesa: RekapDesa[] = [];
+  const pesertaMT: MonitoringPeserta[] = [];
+  const pesertaPelajar: MonitoringPeserta[] = [];
+  const pesertaSantri: MonitoringPeserta[] = [];
+  const pesertaUmum: MonitoringPeserta[] = [];
 
-  for (const namaDesa of sortedDesaNames) {
-    const anggotaDesa = groups.get(namaDesa) ?? [];
-    const kelompokGroups = new Map<string, MonitoringPeserta[]>();
+  for (const peserta of validPeserta) {
+    const kelas = normalisasiNilai(peserta.kelas);
+    const asalPeserta = normalisasiNilai(peserta.asal_peserta);
 
-    for (const peserta of anggotaDesa) {
-      const namaKelompok = peserta.kelompok?.trim() || "-";
-      const existing = kelompokGroups.get(namaKelompok) ?? [];
-      existing.push(peserta);
-      kelompokGroups.set(namaKelompok, existing);
+    // MT menjadi kategori tersendiri dari seluruh asal peserta.
+    if (isKelasMT(peserta.kelas)) {
+      pesertaMT.push(peserta);
+      continue;
     }
 
-    const sortedKelompokNames = Array.from(kelompokGroups.keys()).sort(
-      (a, b) =>
-        a.localeCompare(b, "id", {
-          numeric: true,
-          sensitivity: "base",
-        }),
-    );
+    // Pondok hanya terdiri dari Pelajar dan Santri.
+    if (asalPeserta === "pondok") {
+      if (isKelasPondok(peserta.kelas, "pelajar")) {
+        pesertaPelajar.push(peserta);
+      } else if (isKelasPondok(peserta.kelas, "santri")) {
+        pesertaSantri.push(peserta);
+      }
 
-    const perKelompok = sortedKelompokNames.map((namaKelompok) =>
-      buatRekapKelompok(
-        namaKelompok,
-        kelompokGroups.get(namaKelompok) ?? [],
-      ),
-    );
+      continue;
+    }
 
-    const rekapDesa = jumlahkanRekap(perKelompok);
+    // Umum tetap dikelompokkan berdasarkan Desa dan Kelompok.
+    if (asalPeserta === "umum") {
+      pesertaUmum.push(peserta);
+      continue;
+    }
 
-    perDesa.push({
-      desa: namaDesa,
-      perKelompok,
-      ...rekapDesa,
-    });
+    // Asal peserta yang tidak dikenali tetap masuk rekap
+    // agar tidak hilang dari total keseluruhan.
+    if (kelas) {
+      pesertaUmum.push(peserta);
+    }
   }
 
-  const total = jumlahkanRekap(perDesa);
+  // REKAP UMUM: DESA DAN KELOMPOK
+  const desaGroups = new Map<string, MonitoringPeserta[]>();
+
+  for (const peserta of pesertaUmum) {
+    const namaDesa = peserta.desa?.trim() || "-";
+    const existing = desaGroups.get(namaDesa) ?? [];
+
+    existing.push(peserta);
+    desaGroups.set(namaDesa, existing);
+  }
+
+  const sortedDesaNames = Array.from(desaGroups.keys()).sort(bandingkanNama);
+
+  const perDesa = sortedDesaNames.map((namaDesa) =>
+    buatRekapDesa(namaDesa, desaGroups.get(namaDesa) ?? []),
+  );
+
+  const perPondok: RekapKelompok[] = [
+    buatRekapKelompok("Pelajar", pesertaPelajar),
+    buatRekapKelompok("Santri", pesertaSantri),
+  ];
+
+  const perMT = buatRekapKelompok("MT", pesertaMT);
+
+  const total = jumlahkanRekap([...perDesa, ...perPondok, perMT]);
 
   return {
     perDesa,
+    perPondok,
+    perMT,
     total,
   };
 }

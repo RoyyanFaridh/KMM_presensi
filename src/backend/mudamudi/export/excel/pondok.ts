@@ -95,7 +95,7 @@ export async function exportPondokExcel({
     "I",
     PONDOK_KELAS_OPTIONS,
     "Kelas Pondok",
-    "Pilih Pelajar atau Usia Nikah.",
+    "Pilih Pelajar atau Santri.",
   );
 
   await applyWorksheetProtection(

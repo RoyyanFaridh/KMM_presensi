@@ -33,7 +33,7 @@ export const UMUM_KELAS_OPTIONS = [
 
 export const PONDOK_KELAS_OPTIONS = [
   "Pelajar",
-  "Usia Nikah",
+  "Santri",
 ] as const;
 
 export type PondokKelasOption = (typeof PONDOK_KELAS_OPTIONS)[number];
