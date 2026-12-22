@@ -165,15 +165,24 @@ export default function ExportModal({
   }, [isSuperAdmin, adminDesa, selectedDesa]);
 
   const kelasOptions = useMemo(() => {
+    const umumKelasOptions = KELAS_OPTIONS.filter(
+      (kelas) =>
+        !PONDOK_KELAS_OPTIONS.includes(
+          kelas as (typeof PONDOK_KELAS_OPTIONS)[number],
+        ),
+    );
+
     if (includesUmum && includesPondok) {
-      return Array.from(new Set([...KELAS_OPTIONS, ...PONDOK_KELAS_OPTIONS]));
+      return Array.from(
+        new Set([...umumKelasOptions, ...PONDOK_KELAS_OPTIONS]),
+      );
     }
 
     if (includesPondok) {
       return [...PONDOK_KELAS_OPTIONS];
     }
 
-    return [...KELAS_OPTIONS];
+    return [...umumKelasOptions];
   }, [includesUmum, includesPondok]);
 
   const filteredData = useMemo(() => {
