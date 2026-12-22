@@ -80,7 +80,9 @@ export default function MudamudiFormModal({
 
   const currentYear = new Date().getFullYear();
 
-  const initialAsalPeserta = initialData?.asal_peserta ?? defaultAsalPeserta;
+  const initialAsalPeserta: AsalPeserta = isAdminDesa
+    ? "Umum"
+    : (initialData?.asal_peserta ?? defaultAsalPeserta);
 
   const [asalPeserta, setAsalPeserta] =
     useState<AsalPeserta>(initialAsalPeserta);
@@ -95,14 +97,8 @@ export default function MudamudiFormModal({
     initialData?.asal_peserta === "Pondok" ? initialData.kelas : "",
   );
 
-  const isPondok = asalPeserta === "Pondok";
+  const isPondok = !isAdminDesa && asalPeserta === "Pondok";
 
-  // Admin desa hanya dapat mengelola peserta Umum.
-  const asalPesertaOptions = ASAL_PESERTA_OPTIONS.filter(
-    (option) => !isAdminDesa || option === "Umum",
-  );
-
-  // Sinkronisasi desa ketika data awal atau wilayah admin berubah.
   useEffect(() => {
     if (adminDesa !== null) {
       setDesa(adminDesa);
@@ -111,9 +107,12 @@ export default function MudamudiFormModal({
     }
   }, [adminDesa, initialData?.desa]);
 
-  // Sinkronisasi field ketika data edit atau default asal peserta berubah.
   useEffect(() => {
-    setAsalPeserta(initialData?.asal_peserta ?? defaultAsalPeserta);
+    setAsalPeserta(
+      adminDesa !== null
+        ? "Umum"
+        : (initialData?.asal_peserta ?? defaultAsalPeserta),
+    );
 
     setKelompok(initialData?.kelompok ?? "");
     setJenjang(initialData?.jenjang ?? "");
@@ -122,6 +121,7 @@ export default function MudamudiFormModal({
       initialData?.asal_peserta === "Pondok" ? initialData.kelas : "",
     );
   }, [
+    adminDesa,
     initialData?.id,
     initialData?.asal_peserta,
     initialData?.kelompok,
@@ -138,7 +138,6 @@ export default function MudamudiFormModal({
     [desa],
   );
 
-  // Pastikan kelompok sesuai dengan desa yang dipilih.
   useEffect(() => {
     if (
       kelompok &&
@@ -151,10 +150,11 @@ export default function MudamudiFormModal({
   const kelasOtomatis = calculateKelasFromJenjang(jenjang);
 
   const handleAsalPesertaChange = (value: AsalPeserta) => {
+    if (isAdminDesa) return;
+
     setAsalPeserta(value);
 
     if (value === "Pondok") {
-      // Pondok tidak menggunakan desa, kelompok, dan jenjang.
       setDesa("");
       setKelompok("");
       setJenjang("");
@@ -166,8 +166,7 @@ export default function MudamudiFormModal({
       return;
     }
 
-    // Umum menggunakan desa, kelompok, dan jenjang.
-    setDesa(adminDesa ?? "");
+    setDesa("");
     setKelompok("");
     setJenjang("");
     setKelasPondok("");
@@ -195,7 +194,6 @@ export default function MudamudiFormModal({
           disabled={isSubmitting}
           className="m-0 flex max-h-[90dvh] min-h-0 w-full min-w-0 flex-col overflow-hidden border-0 bg-white p-0"
         >
-          {/* Header */}
           <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-green px-4 py-3 sm:px-5">
             <div className="flex min-w-0 items-center gap-2.5">
               <div
@@ -237,7 +235,6 @@ export default function MudamudiFormModal({
             </IconButton>
           </header>
 
-          {/* Form content */}
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5 sm:space-y-4 sm:px-5 sm:py-4">
             {error && (
               <div
@@ -252,7 +249,6 @@ export default function MudamudiFormModal({
               </div>
             )}
 
-            {/* Nama */}
             <div>
               <label htmlFor="nama" className={labelClass}>
                 Nama Lengkap <RequiredMark />
@@ -276,45 +272,40 @@ export default function MudamudiFormModal({
               <FieldError>{fieldErrors.nama}</FieldError>
             </div>
 
-            {/* Asal Peserta */}
-            <div>
-              <label htmlFor="asal_peserta" className={labelClass}>
-                Asal Peserta <RequiredMark />
-              </label>
+            {!isAdminDesa ? (
+              <div>
+                <label htmlFor="asal_peserta" className={labelClass}>
+                  Asal Peserta <RequiredMark />
+                </label>
 
-              <select
-                id="asal_peserta"
-                name="asal_peserta"
-                value={asalPeserta}
-                required
-                onChange={(e) =>
-                  handleAsalPesertaChange(e.target.value as AsalPeserta)
-                }
-                aria-invalid={!!fieldErrors.asal_peserta}
-                className={`${selectClass} ${
-                  fieldErrors.asal_peserta ? "border-status-danger" : ""
-                }`}
-              >
-                {asalPesertaOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
+                <select
+                  id="asal_peserta"
+                  name="asal_peserta"
+                  value={asalPeserta}
+                  required
+                  onChange={(e) =>
+                    handleAsalPesertaChange(e.target.value as AsalPeserta)
+                  }
+                  aria-invalid={!!fieldErrors.asal_peserta}
+                  className={`${selectClass} ${
+                    fieldErrors.asal_peserta ? "border-status-danger" : ""
+                  }`}
+                >
+                  {ASAL_PESERTA_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
 
-              <FieldError>{fieldErrors.asal_peserta}</FieldError>
+                <FieldError>{fieldErrors.asal_peserta}</FieldError>
+              </div>
+            ) : (
+              <input type="hidden" name="asal_peserta" value="Umum" />
+            )}
 
-              {isAdminDesa && (
-                <p className={helperClass}>
-                  Admin desa hanya dapat mengelola peserta Umum.
-                </p>
-              )}
-            </div>
-
-            {/* Field khusus Umum */}
             {!isPondok ? (
               <div className="grid grid-cols-2 gap-3">
-                {/* Desa */}
                 <div className="min-w-0">
                   <label htmlFor="desa" className={labelClass}>
                     Desa <RequiredMark />
@@ -360,7 +351,6 @@ export default function MudamudiFormModal({
                   )}
                 </div>
 
-                {/* Kelompok */}
                 <div className="min-w-0">
                   <label htmlFor="kelompok" className={labelClass}>
                     Kelompok <RequiredMark />
@@ -394,7 +384,6 @@ export default function MudamudiFormModal({
               </div>
             ) : (
               <>
-                {/* Pondok tidak memiliki desa dan kelompok */}
                 <input type="hidden" name="desa" value="" />
                 <input type="hidden" name="kelompok" value="" />
 
@@ -410,7 +399,6 @@ export default function MudamudiFormModal({
               </>
             )}
 
-            {/* Jenis Kelamin */}
             <div>
               <label htmlFor="jenis_kelamin" className={labelClass}>
                 Jenis Kelamin <RequiredMark />
@@ -438,7 +426,6 @@ export default function MudamudiFormModal({
               <FieldError>{fieldErrors.jenis_kelamin}</FieldError>
             </div>
 
-            {/* Tempat dan Tahun Lahir */}
             <div className="grid grid-cols-2 gap-3">
               <div className="min-w-0">
                 <label htmlFor="tempat_lahir" className={labelClass}>
@@ -491,7 +478,6 @@ export default function MudamudiFormModal({
               </div>
             </div>
 
-            {/* Jenjang dan Kelas Umum */}
             {!isPondok ? (
               <>
                 <div className="grid grid-cols-2 gap-3">
@@ -549,7 +535,6 @@ export default function MudamudiFormModal({
               </>
             ) : (
               <>
-                {/* Pondok menggunakan kelas manual */}
                 <input type="hidden" name="jenjang" value="" />
 
                 <div>
@@ -586,7 +571,6 @@ export default function MudamudiFormModal({
               </>
             )}
 
-            {/* Pekerjaan */}
             <div>
               <label htmlFor="pekerjaan" className={labelClass}>
                 Pekerjaan
@@ -607,7 +591,6 @@ export default function MudamudiFormModal({
               <FieldError>{fieldErrors.pekerjaan}</FieldError>
             </div>
 
-            {/* Nomor HP */}
             <div>
               <label htmlFor="no_hp" className={labelClass}>
                 No. HP
@@ -629,7 +612,6 @@ export default function MudamudiFormModal({
               <FieldError>{fieldErrors.no_hp}</FieldError>
             </div>
 
-            {/* Alamat */}
             <div>
               <label htmlFor="alamat" className={labelClass}>
                 Alamat
@@ -651,7 +633,6 @@ export default function MudamudiFormModal({
             </div>
           </div>
 
-          {/* Footer */}
           <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border-green bg-main-bg px-4 py-3 sm:px-5">
             <Button
               type="button"

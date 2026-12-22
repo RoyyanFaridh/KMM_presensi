@@ -46,7 +46,7 @@ export function BrandLogo({
         className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg shadow-xs ring-1 ${ICON_SIZES[size]}`}
       >
         <Image
-          src="/icon.webp"
+          src="/qr/logo-KMM-bantul-2.webp"
           alt=""
           width={44}
           height={44}

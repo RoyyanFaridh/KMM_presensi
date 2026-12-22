@@ -114,7 +114,7 @@ export default function SearchFilterBar({
     filterDesa.length +
     filterKelompok.length +
     filterJenisKelamin.length +
-    filterAsalPeserta.length +
+    (isSuperAdmin ? filterAsalPeserta.length : 0) +
     filterJenjang.length +
     filterKelas.length;
 
@@ -202,7 +202,6 @@ export default function SearchFilterBar({
 
   return (
     <div className="mb-4 min-w-0 space-y-2">
-      {/* Search dan tombol filter */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
         <SearchInput
           inputSize="md"
@@ -214,7 +213,6 @@ export default function SearchFilterBar({
           className="h-10 rounded-xl pl-9 pr-9 text-ui-lg"
         />
 
-        {/* Mobile: icon-only, tepat di tengah */}
         <div className="sm:hidden">
           <IconButton
             type="button"
@@ -231,7 +229,6 @@ export default function SearchFilterBar({
           </IconButton>
         </div>
 
-        {/* Desktop: icon + label + jumlah filter */}
         <div className="hidden sm:block">
           <Button
             type="button"
@@ -261,7 +258,6 @@ export default function SearchFilterBar({
         </div>
       </div>
 
-      {/* Filter aktif */}
       {(activeFilterCount > 0 || search.trim().length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           <span className="mr-1 text-ui-lg font-medium text-secondary-text">
@@ -290,7 +286,10 @@ export default function SearchFilterBar({
             filterJenisKelamin,
             setFilterJenisKelamin,
           )}
-          {renderChips("Asal", filterAsalPeserta, setFilterAsalPeserta)}
+
+          {isSuperAdmin &&
+            renderChips("Asal", filterAsalPeserta, setFilterAsalPeserta)}
+
           {renderChips("Jenjang", filterJenjang, setFilterJenjang)}
           {renderChips("Kelas", filterKelas, setFilterKelas)}
 
@@ -306,13 +305,11 @@ export default function SearchFilterBar({
         </div>
       )}
 
-      {/* Panel filter */}
       {showFilter && (
         <div
           id="mudamudi-filter-panel"
           className="mt-2.5 flex max-h-[48vh] flex-col overflow-hidden rounded-2xl border border-border-green bg-card-bg shadow-lg shadow-black/5"
         >
-          {/* Header */}
           <div className="flex shrink-0 items-center justify-between border-b border-border-green px-4 py-2.5">
             <div>
               <h3 className="text-ui-lg font-bold text-primary-text">
@@ -333,11 +330,9 @@ export default function SearchFilterBar({
             </IconButton>
           </div>
 
-          {/* Filter options */}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
             <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2 lg:gap-x-8">
               <div className="min-w-0 space-y-3">
-                {/* Urutkan */}
                 <section className={sectionClass}>
                   <p className={sectionTitleClass}>Urutkan</p>
 
@@ -365,7 +360,6 @@ export default function SearchFilterBar({
                   </div>
                 </section>
 
-                {/* Desa */}
                 <section className={sectionClass}>
                   <p className={sectionTitleClass}>Desa</p>
 
@@ -395,7 +389,6 @@ export default function SearchFilterBar({
                   )}
                 </section>
 
-                {/* Kelompok */}
                 <section className={sectionClass}>
                   <p className={sectionTitleClass}>Kelompok</p>
 
@@ -422,32 +415,32 @@ export default function SearchFilterBar({
               </div>
 
               <div className="min-w-0 space-y-3 border-t border-border-green pt-3 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                {/* Asal peserta */}
-                <section className={sectionClass}>
-                  <p className={sectionTitleClass}>Asal Peserta</p>
+                {isSuperAdmin && (
+                  <section className={sectionClass}>
+                    <p className={sectionTitleClass}>Asal Peserta</p>
 
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-                    {ASAL_PESERTA_OPTIONS.map((asal) => (
-                      <label key={asal} className={optionClass}>
-                        <input
-                          type="checkbox"
-                          checked={filterAsalPeserta.includes(asal)}
-                          onChange={() =>
-                            toggleArrayValue(
-                              asal,
-                              filterAsalPeserta,
-                              setFilterAsalPeserta,
-                            )
-                          }
-                          className={checkboxClass}
-                        />
-                        {asal}
-                      </label>
-                    ))}
-                  </div>
-                </section>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                      {ASAL_PESERTA_OPTIONS.map((asal) => (
+                        <label key={asal} className={optionClass}>
+                          <input
+                            type="checkbox"
+                            checked={filterAsalPeserta.includes(asal)}
+                            onChange={() =>
+                              toggleArrayValue(
+                                asal,
+                                filterAsalPeserta,
+                                setFilterAsalPeserta,
+                              )
+                            }
+                            className={checkboxClass}
+                          />
+                          {asal}
+                        </label>
+                      ))}
+                    </div>
+                  </section>
+                )}
 
-                {/* Jenis kelamin */}
                 <section className={sectionClass}>
                   <p className={sectionTitleClass}>Jenis Kelamin</p>
 
@@ -472,7 +465,6 @@ export default function SearchFilterBar({
                   </div>
                 </section>
 
-                {/* Jenjang */}
                 <section className={sectionClass}>
                   <p className={sectionTitleClass}>Jenjang</p>
 
@@ -497,7 +489,6 @@ export default function SearchFilterBar({
                   </div>
                 </section>
 
-                {/* Kelas */}
                 <section className={sectionClass}>
                   <p className={sectionTitleClass}>Kelas</p>
 
@@ -521,7 +512,6 @@ export default function SearchFilterBar({
             </div>
           </div>
 
-          {/* Footer */}
           <div className="flex shrink-0 items-center justify-between border-t border-border-green bg-card-bg px-4 py-2.5">
             <Button
               type="button"

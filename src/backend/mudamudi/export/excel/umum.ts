@@ -9,8 +9,6 @@ import {
 
 import {
   type ExportOptions,
-  FONT_NAME,
-  FONT_SIZE,
   applyCommonCellFormats,
   applyDataRowStyle,
   applyDataValidation,
@@ -24,12 +22,27 @@ import {
   toCapitalEachWord,
 } from "./shared";
 
-const HEADER = [
+const HEADER_SUPER_ADMIN = [
   "No",
   "Desa",
   "Kelompok",
   "Nama Lengkap",
   "Asal Peserta",
+  "Jenis Kelamin",
+  "Tempat",
+  "Tahun Lahir",
+  "No HP",
+  "Pekerjaan",
+  "Jenjang",
+  "Kelas",
+  "Alamat",
+] as const;
+
+const HEADER_ADMIN_DESA = [
+  "No",
+  "Desa",
+  "Kelompok",
+  "Nama Lengkap",
   "Jenis Kelamin",
   "Tempat",
   "Tahun Lahir",
@@ -46,8 +59,8 @@ const JENJANG_KELAS_MAP: Record<string, string> = Object.fromEntries(
   ),
 );
 
-function getKelasFormula(rowNumber: number): string {
-  const jenjangCell = `K${rowNumber}`;
+function getKelasFormula(rowNumber: number, jenjangColumn: string): string {
+  const jenjangCell = `${jenjangColumn}${rowNumber}`;
   const mappings = Object.entries(JENJANG_KELAS_MAP);
 
   let formula = '""';
@@ -74,6 +87,8 @@ export async function exportUmumExcel({
   data,
   adminDesa,
 }: ExportOptions): Promise<void> {
+  const isSuperAdmin = adminDesa === null;
+
   const scopedData = getActiveScopedData(data, adminDesa).filter(
     (item) => item.asal_peserta === "Umum",
   );
@@ -85,54 +100,107 @@ export async function exportUmumExcel({
   const sorted = sortUmumData(scopedData);
   const { workbook, sheet } = createDatabaseWorkbook("Database Generus Umum");
 
-  sheet.columns = [
-    { key: "no", width: 6 },
-    { key: "desa", width: 16 },
-    { key: "kelompok", width: 18 },
-    { key: "nama", width: 30 },
-    { key: "asal_peserta", width: 16 },
-    { key: "jenis_kelamin", width: 18 },
-    { key: "tempat", width: 18 },
-    { key: "tahun_lahir", width: 14 },
-    { key: "no_hp", width: 18 },
-    { key: "pekerjaan", width: 22 },
-    { key: "jenjang", width: 16 },
-    { key: "kelas", width: 18 },
-    { key: "alamat", width: 38 },
-  ];
+  const columns = isSuperAdmin
+    ? {
+        jenjang: "K",
+        kelas: "L",
+        alamat: "M",
+        jenisKelamin: "F",
+        tempat: "G",
+        tahunLahir: "H",
+        noHp: "I",
+      }
+    : {
+        jenjang: "J",
+        kelas: "K",
+        alamat: "L",
+        jenisKelamin: "E",
+        tempat: "F",
+        tahunLahir: "G",
+        noHp: "H",
+      };
 
-  applyHeaderStyle(sheet.addRow([...HEADER]));
+  sheet.columns = isSuperAdmin
+    ? [
+        { key: "no", width: 6 },
+        { key: "desa", width: 16 },
+        { key: "kelompok", width: 18 },
+        { key: "nama", width: 30 },
+        { key: "asal_peserta", width: 16 },
+        { key: "jenis_kelamin", width: 18 },
+        { key: "tempat", width: 18 },
+        { key: "tahun_lahir", width: 14 },
+        { key: "no_hp", width: 18 },
+        { key: "pekerjaan", width: 22 },
+        { key: "jenjang", width: 16 },
+        { key: "kelas", width: 18 },
+        { key: "alamat", width: 38 },
+      ]
+    : [
+        { key: "no", width: 6 },
+        { key: "desa", width: 16 },
+        { key: "kelompok", width: 18 },
+        { key: "nama", width: 30 },
+        { key: "jenis_kelamin", width: 18 },
+        { key: "tempat", width: 18 },
+        { key: "tahun_lahir", width: 14 },
+        { key: "no_hp", width: 18 },
+        { key: "pekerjaan", width: 22 },
+        { key: "jenjang", width: 16 },
+        { key: "kelas", width: 18 },
+        { key: "alamat", width: 38 },
+      ];
+
+  applyHeaderStyle(
+    sheet.addRow([...(isSuperAdmin ? HEADER_SUPER_ADMIN : HEADER_ADMIN_DESA)]),
+  );
 
   sorted.forEach((item, index) => {
     const rowNumber = index + 2;
     const kelasAwal = item.kelas ?? "";
 
-    const row = sheet.addRow([
+    const values = [
       index + 1,
       item.desa ?? "",
       item.kelompok ?? "",
       toCapitalEachWord(item.nama),
-      "Umum",
+    ];
+
+    if (isSuperAdmin) {
+      values.push("Umum");
+    }
+
+    values.push(
       item.jenis_kelamin ?? "",
       item.tempat_lahir ?? "",
       item.tahun_lahir !== null ? item.tahun_lahir : "",
       item.no_hp == null ? "" : String(item.no_hp),
       item.pekerjaan ?? "",
       item.jenjang ?? "",
+    );
+
+    const row = sheet.addRow([
+      ...values,
       {
-        formula: getKelasFormula(rowNumber),
+        formula: getKelasFormula(rowNumber, columns.jenjang),
         result: getKelasFormulaResult(item.jenjang, kelasAwal),
       },
       item.alamat ?? "",
     ]);
 
-    applyDataRowStyle(row, [4, 13]);
-    applyCommonCellFormats(row, 8, 9, 12);
+    applyDataRowStyle(row, [4, isSuperAdmin ? 13 : 12]);
+
+    applyCommonCellFormats(
+      row,
+      isSuperAdmin ? 8 : 7,
+      isSuperAdmin ? 9 : 8,
+      isSuperAdmin ? 12 : 11,
+    );
   });
 
   applyDataValidation(
     sheet,
-    "F",
+    columns.jenisKelamin,
     JENIS_KELAMIN_OPTIONS,
     "Jenis Kelamin",
     "Pilih Laki-laki atau Perempuan.",
@@ -140,7 +208,7 @@ export async function exportUmumExcel({
 
   applyDataValidation(
     sheet,
-    "K",
+    columns.jenjang,
     JENJANG_OPTIONS,
     "Jenjang Pendidikan",
     "Pilih jenjang pendidikan peserta Umum.",
@@ -148,8 +216,10 @@ export async function exportUmumExcel({
 
   await applyWorksheetProtection(
     sheet,
-    "M",
-    ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"],
+    columns.alamat,
+    isSuperAdmin
+      ? ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"]
+      : ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"],
     sorted.length,
   );
 

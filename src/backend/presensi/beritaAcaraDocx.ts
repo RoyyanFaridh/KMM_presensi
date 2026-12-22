@@ -252,7 +252,7 @@ type RekapData = {
   persentaseText: string;
 };
 
-type JenisRekapRow = "desa" | "kelompok" | "pondok" | "mt";
+type JenisRekapRow = "desa" | "kelompok" | "mt" | "pondok";
 
 function createRekapDataRow(
   nomor: string,
@@ -261,9 +261,9 @@ function createRekapDataRow(
   jenis: JenisRekapRow,
 ): TableRow {
   const isDesa = jenis === "desa";
-  const isPondok = jenis === "pondok";
   const isMT = jenis === "mt";
-  const isMainRow = isDesa || isPondok || isMT;
+  const isPondok = jenis === "pondok";
+  const isMainRow = isDesa || isMT || isPondok;
 
   const shading = isMainRow
     ? isPondok
@@ -293,7 +293,11 @@ function createRekapDataRow(
     children: values.map((value, index) =>
       createCell({
         text:
-          jenis === "kelompok" ? (index === 1 ? `   ${value}` : value) : value,
+          jenis === "kelompok" || jenis === "pondok"
+            ? index === 1
+              ? `   ${value}`
+              : value
+            : value,
         width: widths[index],
         alignment: index === 1 ? AlignmentType.LEFT : AlignmentType.CENTER,
         bold: isMainRow,
@@ -369,49 +373,7 @@ function createRekapTotalRow(rekap: RekapitulasiBeritaAcara): TableRow {
   });
 }
 
-function buatRekapGabunganPondok(rekap: RekapitulasiBeritaAcara): RekapData {
-  const hasil = rekap.perPondok.reduce(
-    (acc, item) => ({
-      hadirPutra: acc.hadirPutra + item.hadirPutra,
-      hadirPutri: acc.hadirPutri + item.hadirPutri,
-      totalHadir: acc.totalHadir + item.totalHadir,
-      izinPutra: acc.izinPutra + item.izinPutra,
-      izinPutri: acc.izinPutri + item.izinPutri,
-      wajibPutra: acc.wajibPutra + item.wajibPutra,
-      wajibPutri: acc.wajibPutri + item.wajibPutri,
-    }),
-    {
-      hadirPutra: 0,
-      hadirPutri: 0,
-      totalHadir: 0,
-      izinPutra: 0,
-      izinPutri: 0,
-      wajibPutra: 0,
-      wajibPutri: 0,
-    },
-  );
-
-  const totalHadir = hasil.hadirPutra + hasil.hadirPutri;
-  const totalIzin = hasil.izinPutra + hasil.izinPutri;
-  const totalWajib = hasil.wajibPutra + hasil.wajibPutri;
-
-  const persentase =
-    totalWajib > 0 ? ((totalHadir + totalIzin) / totalWajib) * 100 : 0;
-
-  const persentaseText =
-    !Number.isFinite(persentase) || persentase <= 0
-      ? "0%"
-      : Math.abs(persentase - Math.round(persentase)) < 0.001
-        ? `${Math.round(persentase)}%`
-        : `${persentase.toFixed(2).replace(".", ",")}%`;
-
-  return {
-    ...hasil,
-    persentaseText,
-  };
-}
-
-function createRekapTable(rekap: RekapitulasiBeritaAcara): Table {
+function createRekapTableHeaderRows(): TableRow[] {
   const headerRow1 = new TableRow({
     cantSplit: true,
     tableHeader: true,
@@ -443,51 +405,78 @@ function createRekapTable(rekap: RekapitulasiBeritaAcara): Table {
     ],
   });
 
-  const dataRows: TableRow[] = [];
+  return [headerRow1, headerRow2];
+}
 
+function createRekapTableUmum(rekap: RekapitulasiBeritaAcara): Table | null {
+  if (rekap.perDesa.length === 0 && rekap.perMT.totalWajib <= 0) {
+    return null;
+  }
+
+  const dataRows: TableRow[] = [createRekapSectionRow("UMUM")];
   let nomor = 1;
 
-  if (rekap.perDesa.length > 0) {
-    dataRows.push(createRekapSectionRow("UMUM"));
+  rekap.perDesa.forEach((desa) => {
+    dataRows.push(createRekapDataRow(String(nomor++), desa.desa, desa, "desa"));
 
-    rekap.perDesa.forEach((desa) => {
+    desa.perKelompok.forEach((kelompok) => {
       dataRows.push(
-        createRekapDataRow(String(nomor++), desa.desa, desa, "desa"),
+        createRekapDataRow("", kelompok.kelompok, kelompok, "kelompok"),
       );
-
-      desa.perKelompok.forEach((kelompok) => {
-        dataRows.push(
-          createRekapDataRow("", kelompok.kelompok, kelompok, "kelompok"),
-        );
-      });
     });
-  }
-
-  if (rekap.perPondok.length > 0) {
-    const rekapPondok = buatRekapGabunganPondok(rekap);
-
-    dataRows.push(
-      createRekapDataRow(String(nomor++), "Pondok", rekapPondok, "pondok"),
-    );
-
-    rekap.perPondok.forEach((kelas) => {
-      dataRows.push(createRekapDataRow("", kelas.kelompok, kelas, "kelompok"));
-    });
-  }
+  });
 
   if (rekap.perMT.totalWajib > 0) {
     dataRows.push(createRekapDataRow(String(nomor++), "MT", rekap.perMT, "mt"));
   }
 
-  if (dataRows.length === 0) {
-    dataRows.push(createRekapSectionRow("BELUM ADA DATA PESERTA"));
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: tableBorder,
+    rows: [...createRekapTableHeaderRows(), ...dataRows],
+  });
+}
+
+function createRekapTablePondok(rekap: RekapitulasiBeritaAcara): Table | null {
+  if (rekap.perPondok.length === 0) {
+    return null;
   }
+
+  const dataRows: TableRow[] = [createRekapSectionRow("PONDOK")];
+
+  rekap.perPondok.forEach((kelas, index) => {
+    dataRows.push(
+      createRekapDataRow(String(index + 1), kelas.kelompok, kelas, "pondok"),
+    );
+  });
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: tableBorder,
-    rows: [headerRow1, headerRow2, ...dataRows, createRekapTotalRow(rekap)],
+    rows: [...createRekapTableHeaderRows(), ...dataRows],
   });
+}
+
+function createRekapTables(rekap: RekapitulasiBeritaAcara): Table[] {
+  const tables = [
+    createRekapTableUmum(rekap),
+    createRekapTablePondok(rekap),
+  ].filter((table): table is Table => table !== null);
+
+  if (tables.length === 0) {
+    return [
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: tableBorder,
+        rows: [
+          ...createRekapTableHeaderRows(),
+          createRekapSectionRow("BELUM ADA DATA PESERTA"),
+        ],
+      }),
+    ];
+  }
+
+  return tables;
 }
 
 function createPemateriTable(pemateriList: PemateriRow[]): Table {
@@ -835,7 +824,7 @@ export async function generateBeritaAcaraDocx(
     ],
   });
 
-  const rekapTable = createRekapTable(rekap);
+  const rekapTables = createRekapTables(rekap);
   const pemateriTable = createPemateriTable(formData.pemateriList);
   const infaqTable = createInfaqTable(formData);
   const tandaTanganTable = createTandaTanganTable(formData);
@@ -860,7 +849,11 @@ export async function generateBeritaAcaraDocx(
           titleParagraph,
           identitasTable,
           new Paragraph({ spacing: { before: 120 } }),
-          rekapTable,
+          ...rekapTables.flatMap((table, index) =>
+            index === 0
+              ? [table]
+              : [new Paragraph({ spacing: { before: 120 } }), table],
+          ),
           new Paragraph({
             keepNext: true,
             spacing: { before: 160, after: 60 },

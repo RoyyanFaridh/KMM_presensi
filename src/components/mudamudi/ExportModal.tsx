@@ -107,7 +107,6 @@ export default function ExportModal({
   const [selectedAsalPeserta, setSelectedAsalPeserta] = useState<AsalPeserta[]>(
     [],
   );
-
   const [selectedDesa, setSelectedDesa] = useState<string[]>([]);
   const [selectedJenisKelamin, setSelectedJenisKelamin] = useState<string[]>(
     [],
@@ -120,15 +119,17 @@ export default function ExportModal({
   const [exportError, setExportError] = useState<string | null>(null);
 
   const includesUmum =
-    selectedAsalPeserta.length === 0 || selectedAsalPeserta.includes("Umum");
+    !isSuperAdmin ||
+    selectedAsalPeserta.length === 0 ||
+    selectedAsalPeserta.includes("Umum");
 
   const includesPondok =
-    selectedAsalPeserta.length === 0 || selectedAsalPeserta.includes("Pondok");
+    isSuperAdmin &&
+    (selectedAsalPeserta.length === 0 ||
+      selectedAsalPeserta.includes("Pondok"));
 
   const showUmumFilters = includesUmum;
 
-  // Batasi data berdasarkan hak akses admin.
-  // Admin desa hanya dapat mengakses peserta Umum di desanya.
   const scopedData = useMemo(() => {
     const activeData = allData.filter((item) => !item.deleted_at);
 
@@ -141,7 +142,6 @@ export default function ExportModal({
     );
   }, [allData, adminDesa, isSuperAdmin]);
 
-  // Opsi kelompok mengikuti desa yang dipilih.
   const kelompokOptions = useMemo(() => {
     if (!isSuperAdmin) {
       const key = adminDesa as keyof typeof KELOMPOK_BY_DESA;
@@ -164,7 +164,6 @@ export default function ExportModal({
     return [...KELOMPOK_OPTIONS];
   }, [isSuperAdmin, adminDesa, selectedDesa]);
 
-  // Opsi kelas mengikuti asal peserta yang dipilih.
   const kelasOptions = useMemo(() => {
     if (includesUmum && includesPondok) {
       return Array.from(new Set([...KELAS_OPTIONS, ...PONDOK_KELAS_OPTIONS]));
@@ -177,10 +176,10 @@ export default function ExportModal({
     return [...KELAS_OPTIONS];
   }, [includesUmum, includesPondok]);
 
-  // Terapkan seluruh filter ekspor.
   const filteredData = useMemo(() => {
     return scopedData.filter((item) => {
       const matchAsalPeserta =
+        !isSuperAdmin ||
         selectedAsalPeserta.length === 0 ||
         selectedAsalPeserta.includes(item.asal_peserta);
 
@@ -218,6 +217,7 @@ export default function ExportModal({
     });
   }, [
     scopedData,
+    isSuperAdmin,
     selectedAsalPeserta,
     selectedDesa,
     selectedKelompok,
@@ -227,14 +227,13 @@ export default function ExportModal({
   ]);
 
   const activeFilterCount =
-    selectedAsalPeserta.length +
+    (isSuperAdmin ? selectedAsalPeserta.length : 0) +
     selectedDesa.length +
     selectedKelompok.length +
     selectedJenisKelamin.length +
     selectedJenjang.length +
     selectedKelas.length;
 
-  // Pisahkan hasil filter untuk export Umum dan Pondok.
   const umumData = useMemo(
     () => filteredData.filter((item) => item.asal_peserta === "Umum"),
     [filteredData],
@@ -260,6 +259,8 @@ export default function ExportModal({
   }
 
   function handleAsalPesertaChange(value: string) {
+    if (!isSuperAdmin) return;
+
     const asalPeserta = value as AsalPeserta;
 
     const nextAsalPeserta = selectedAsalPeserta.includes(asalPeserta)
@@ -344,7 +345,6 @@ export default function ExportModal({
       }
 
       if (exportMode === "excel") {
-        // Export Excel Umum dan Pondok secara berurutan.
         if (umumData.length > 0) {
           await exportUmumExcel({
             data: umumData,
@@ -359,8 +359,6 @@ export default function ExportModal({
           });
         }
       } else {
-        // Export QR Umum dan Pondok secara berurutan.
-        // Masing-masing generator menghasilkan file ZIP tersendiri.
         if (umumData.length > 0) {
           await exportUmumQR({
             data: umumData,
@@ -394,7 +392,7 @@ export default function ExportModal({
 
   return (
     <ModalWrapper
-      onClose={onClose}
+      onClose={isExporting ? () => {} : onClose}
       ariaLabel="Ekspor data Generus dan Pondok"
       size="xl"
     >

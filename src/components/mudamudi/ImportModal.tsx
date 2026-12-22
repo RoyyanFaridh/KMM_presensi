@@ -98,9 +98,9 @@ export default function ImportModal({
       formData.append("file", file, file.name);
     }
 
-    // Parameter ini akan digunakan backend untuk membedakan
-    // impor Generus Umum dan Pondok.
-    formData.append("asal_peserta", expectedAsalPeserta);
+    if (isSuperAdmin) {
+      formData.append("asal_peserta", expectedAsalPeserta);
+    }
 
     return formData;
   }
@@ -157,7 +157,7 @@ export default function ImportModal({
     if (loading) return;
 
     if (!isModeAllowed) {
-      setError("Hanya admin daerah yang dapat mengimpor data Pondok.");
+      setError("Hanya Super Admin yang dapat mengimpor data Pondok.");
       return;
     }
 
@@ -181,7 +181,6 @@ export default function ImportModal({
 
       const allData = (result.data ?? []) as PreviewRow[];
 
-      // Tampilkan hanya data yang sesuai dengan mode impor.
       const data = allData.filter(
         (item) => (item.asal_peserta || "Umum") === expectedAsalPeserta,
       );
@@ -219,7 +218,7 @@ export default function ImportModal({
     if (loading) return;
 
     if (!isModeAllowed) {
-      setError("Hanya admin daerah yang dapat mengimpor data Pondok.");
+      setError("Hanya Super Admin yang dapat mengimpor data Pondok.");
       return;
     }
 
@@ -381,6 +380,18 @@ export default function ImportModal({
         Nama, Desa, Kelompok, Jenis Kelamin, dan Jenjang. Kelas dihitung
         otomatis dari Jenjang.
       </p>
+
+      {isSuperAdmin ? (
+        <p>
+          Kolom Asal Peserta tetap disertakan dan diisi dengan{" "}
+          <strong>Umum</strong>.
+        </p>
+      ) : (
+        <p>
+          Kolom Asal Peserta tidak perlu disertakan. Data yang diimpor otomatis
+          dikategorikan sebagai <strong>Umum</strong>.
+        </p>
+      )}
     </>
   );
 
@@ -398,9 +409,11 @@ export default function ImportModal({
               Akses tidak tersedia
             </h2>
           </div>
+
           <p className="text-ui-base text-secondary-text">
-            Fitur Import Pondok hanya dapat digunakan oleh admin daerah.
+            Fitur Import Pondok hanya dapat digunakan oleh Super Admin.
           </p>
+
           <div className="flex justify-end">
             <Button type="button" onClick={onClose}>
               Tutup
@@ -418,7 +431,6 @@ export default function ImportModal({
       ariaLabel={`Import data ${modeLabel}`}
     >
       <div className="flex max-h-[85dvh] min-h-0 w-full flex-col overflow-hidden bg-card-bg">
-        {/* Header */}
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-green px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-light-green text-primary-green">
@@ -454,7 +466,6 @@ export default function ImportModal({
           </IconButton>
         </header>
 
-        {/* Content */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-6 sm:py-5">
           {error && (
             <div
@@ -468,10 +479,8 @@ export default function ImportModal({
             </div>
           )}
 
-          {/* Upload */}
           {step === "upload" && (
             <div className="space-y-3 sm:space-y-4">
-              {/* Mobile upload */}
               <div className="space-y-2 md:hidden">
                 <button
                   type="button"
@@ -573,7 +582,6 @@ export default function ImportModal({
                 className="hidden"
               />
 
-              {/* Desktop upload */}
               <div className="hidden items-stretch gap-5 md:grid md:grid-cols-[2fr_3fr] lg:gap-6">
                 <div className="flex min-w-0 flex-col gap-3">
                   <div className="flex-1 rounded-xl border border-border-green bg-[#F8FAF8] p-3 sm:p-4">
@@ -663,7 +671,6 @@ export default function ImportModal({
                 </div>
               </div>
 
-              {/* Catatan pembaruan desktop */}
               <div className="hidden rounded-xl border border-status-warning/20 bg-status-warning-bg/50 p-3 sm:p-4 md:block">
                 <div className="flex items-start gap-2.5">
                   <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" />
@@ -683,7 +690,6 @@ export default function ImportModal({
             </div>
           )}
 
-          {/* Preview */}
           {step === "preview" && (
             <div className="space-y-3 sm:space-y-4">
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -883,7 +889,6 @@ export default function ImportModal({
           )}
         </div>
 
-        {/* Footer */}
         <footer className="relative z-10 flex shrink-0 flex-col-reverse gap-2 border-t border-border-green bg-main-bg px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-3.5">
           <p className="text-ui-sm leading-4 text-secondary-text">
             {step === "preview"

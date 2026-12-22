@@ -432,12 +432,17 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     <PageContainer className="gap-4 py-5">
       <PageHeader
         eyebrow="GENERUS"
-        title="Data Generus & Pondok"
-        description="Kelola data anggota Generus dan peserta Pondok untuk kebutuhan administrasi dan presensi."
+        title={
+          adminDesa ? `Data Generus Desa ${adminDesa}` : "Data Generus & Pondok"
+        }
+        description={
+          adminDesa
+            ? "Kelola data anggota Generus untuk kebutuhan administrasi dan presensi."
+            : "Kelola data anggota Generus dan peserta Pondok untuk kebutuhan administrasi dan presensi."
+        }
         className="shrink-0"
         actions={
           <>
-            {/* Import dropdown */}
             <div ref={importDropdownRef} className="relative">
               <button
                 type="button"
@@ -542,7 +547,6 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
               )}
             </div>
 
-            {/* Export dropdown */}
             <div ref={exportDropdownRef} className="relative">
               <button
                 type="button"
@@ -641,7 +645,6 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
               )}
             </div>
 
-            {/* Tambah */}
             <div className="shrink-0">
               <div className="md:hidden">
                 <IconButton

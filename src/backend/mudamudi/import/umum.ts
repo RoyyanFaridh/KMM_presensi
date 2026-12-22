@@ -46,6 +46,10 @@ const HEADER_TO_FIELD: Record<string, ImportField> = {
   ALAMAT: "alamat",
 };
 
+type ParseImportUmumOptions = {
+  isSuperAdmin?: boolean;
+};
+
 function normalizeDesa(value: string): string {
   return findOption(value, DESA_OPTIONS);
 }
@@ -75,13 +79,26 @@ function createIdentityKey(row: ImportRow): string {
   ].join("|");
 }
 
-export async function parseImportUmum(file: File): Promise<ImportParseResult> {
+export async function parseImportUmum(
+  file: File,
+  options: ParseImportUmumOptions = {},
+): Promise<ImportParseResult> {
+  const isSuperAdmin = options.isSuperAdmin ?? true;
+
   const raw = await readImportFile(file);
   const headerMap = buildHeaderMap(raw.headers);
 
   validateHeaders(headerMap, REQUIRED_HEADERS, "Umum");
 
-  const presentFields = getPresentFields(headerMap, HEADER_TO_FIELD);
+  const headerFields = isSuperAdmin
+    ? HEADER_TO_FIELD
+    : Object.fromEntries(
+        Object.entries(HEADER_TO_FIELD).filter(
+          ([header]) => header !== "ASAL PESERTA",
+        ),
+      );
+
+  const presentFields = getPresentFields(headerMap, headerFields);
 
   const data: ImportRow[] = [];
   const errors: ImportParseResult["errors"] = [];
@@ -139,11 +156,15 @@ export async function parseImportUmum(file: File): Promise<ImportParseResult> {
       rowErrors.push("Jenjang tidak valid.");
     }
 
-    const asalPesertaInput = getValue(row, headerMap, "ASAL PESERTA");
+    const asalPesertaInput = isSuperAdmin
+      ? getValue(row, headerMap, "ASAL PESERTA")
+      : "";
 
-    const asalPeserta = asalPesertaInput.trim() || "Umum";
+    const asalPeserta = isSuperAdmin
+      ? asalPesertaInput.trim() || "Umum"
+      : "Umum";
 
-    if (asalPeserta !== "Umum") {
+    if (isSuperAdmin && asalPeserta !== "Umum") {
       rowErrors.push("Asal Peserta pada file Import Umum harus Umum.");
     }
 

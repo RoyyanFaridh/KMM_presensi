@@ -17,7 +17,6 @@ import {
 } from "./constants";
 
 import { parseImportUmum } from "./import/umum";
-
 import { parseImportPondok } from "./import/pondok";
 
 import type {
@@ -86,10 +85,14 @@ function getAsalPeserta(row: ImportRow): string {
   return String(row.asal_peserta ?? "Umum").trim() || "Umum";
 }
 
-/**
- * Mode import wajib dikirim dari frontend.
- */
-function getImportMode(formData: FormData): ImportMode | null {
+function getImportMode(
+  formData: FormData,
+  isSuperAdmin: boolean,
+): ImportMode | null {
+  if (!isSuperAdmin) {
+    return "Umum";
+  }
+
   const value = String(formData.get("asal_peserta") ?? "").trim();
 
   if (value === "Umum" || value === "Pondok") {
@@ -99,10 +102,6 @@ function getImportMode(formData: FormData): ImportMode | null {
   return null;
 }
 
-/**
- * Memeriksa apakah kolom Asal Peserta tersedia
- * dan nilainya benar-benar diisi pada file import.
- */
 function hasExplicitAsalPeserta(row: ImportRow): boolean {
   const hasColumn = (row.presentFields ?? []).some(
     (field) => field === "asal_peserta",
@@ -113,15 +112,6 @@ function hasExplicitAsalPeserta(row: ImportRow): boolean {
   return hasColumn && value.length > 0;
 }
 
-/**
- * Mode import menjadi sumber utama asal peserta.
- *
- * Jika kolom Asal Peserta tidak tersedia atau kosong,
- * gunakan mode yang dipilih pada frontend.
- *
- * Jika kolom diisi, pertahankan nilainya agar dapat
- * divalidasi terhadap mode import.
- */
 function applyImportMode(row: ImportRow, mode: ImportMode): ImportRow {
   if (hasExplicitAsalPeserta(row)) {
     return row;
@@ -133,18 +123,18 @@ function applyImportMode(row: ImportRow, mode: ImportMode): ImportRow {
   };
 }
 
-/**
- * Memilih parser berdasarkan mode import.
- */
 async function parseByImportMode(
   file: File,
   mode: ImportMode,
+  isSuperAdmin: boolean,
 ): Promise<ImportParseResult> {
   if (mode === "Pondok") {
     return parseImportPondok(file);
   }
 
-  return parseImportUmum(file);
+  return parseImportUmum(file, {
+    isSuperAdmin,
+  });
 }
 
 function getImportContextError(
@@ -206,15 +196,6 @@ function isValidKelasPondok(kelas: string): boolean {
   );
 }
 
-/**
- * Identitas data:
- *
- * Pondok:
- * asal peserta + nama + kelas
- *
- * Umum:
- * asal peserta + nama + desa + kelompok + kelas
- */
 function createIdentityKey(row: ImportIdentity): string {
   if (row.asalPeserta === "Pondok") {
     return [
@@ -268,9 +249,6 @@ function createEmptyPreview(error: string): ImportPreviewResult {
   };
 }
 
-/**
- * Validasi setiap baris berdasarkan mode import.
- */
 function validateImportRow(
   row: ImportRow,
   context: ImportContext,
@@ -287,7 +265,7 @@ function validateImportRow(
   }
 
   if (!isValidAsalPeserta(asalPeserta)) {
-    return `Asal peserta untuk "${nama}" ` + "harus Umum atau Pondok.";
+    return `Asal peserta untuk "${nama}" harus Umum atau Pondok.`;
   }
 
   if (asalPeserta !== context.mode) {
@@ -304,9 +282,6 @@ function validateImportRow(
     return `Jenis kelamin untuk "${nama}" tidak valid.`;
   }
 
-  /**
-   * Validasi khusus Pondok.
-   */
   if (context.mode === "Pondok") {
     if (!context.isSuperAdmin) {
       return (
@@ -317,15 +292,12 @@ function validateImportRow(
     const kelas = String(row.kelas ?? "").trim();
 
     if (!isValidKelasPondok(kelas)) {
-      return `Kelas Pondok untuk "${nama}" ` + "wajib Pelajar atau Usia Nikah.";
+      return `Kelas Pondok untuk "${nama}" wajib Pelajar atau Usia Nikah.`;
     }
 
     return null;
   }
 
-  /**
-   * Validasi khusus Umum.
-   */
   const desa = String(row.desa ?? "").trim();
   const kelompok = String(row.kelompok ?? "").trim();
   const jenjang = String(row.jenjang ?? "").trim();
@@ -335,13 +307,11 @@ function validateImportRow(
   }
 
   if (!isValidKelompok(desa, kelompok)) {
-    return `Kelompok untuk "${nama}" ` + `tidak sesuai dengan desa ${desa}.`;
+    return `Kelompok untuk "${nama}" tidak sesuai dengan desa ${desa}.`;
   }
 
   if (!isValidJenjang(jenjang)) {
-    return (
-      `Jenjang untuk "${nama}" ` + "wajib diisi dengan nilai yang tersedia."
-    );
+    return `Jenjang untuk "${nama}" wajib diisi dengan nilai yang tersedia.`;
   }
 
   if (!context.isSuperAdmin && desa !== context.adminDesa) {
@@ -355,9 +325,6 @@ function validateImportRow(
   return null;
 }
 
-/**
- * Mengubah baris import menjadi payload database.
- */
 function mapImportRow(row: ImportRow) {
   const asalPeserta = getAsalPeserta(row);
   const isPondok = asalPeserta === "Pondok";
@@ -384,12 +351,6 @@ function mapImportRow(row: ImportRow) {
   };
 }
 
-/**
- * Payload update hanya mengubah kolom opsional
- * apabila kolom tersebut tersedia pada file import.
- *
- * Identitas utama tetap diperbarui.
- */
 function mapImportUpdate(row: ImportRow): Record<string, unknown> {
   const mapped = mapImportRow(row);
 
@@ -423,12 +384,6 @@ function mapImportUpdate(row: ImportRow): Record<string, unknown> {
   return payload;
 }
 
-/**
- * Mengambil seluruh data existing yang relevan.
- *
- * Admin desa hanya dapat memeriksa data di desanya.
- * Admin daerah dapat memeriksa seluruh data.
- */
 async function getExistingImportRecords(
   adminDesa: string | null,
   isSuperAdmin: boolean,
@@ -470,9 +425,6 @@ async function getExistingImportRecords(
   };
 }
 
-/**
- * Mengelompokkan data existing berdasarkan identitas.
- */
 function groupExistingByIdentity(
   records: ExistingImportRecord[],
 ): Map<string, ExistingImportRecord[]> {
@@ -522,18 +474,12 @@ function getInvalidRows(
     );
 }
 
-/**
- * PREVIEW IMPORT
- *
- * Membaca file sesuai mode, memvalidasi baris,
- * dan menghitung data baru serta data yang diperbarui.
- */
 export async function previewImportMudamudi(
   formData: FormData,
 ): Promise<ImportPreviewResult> {
   const { desa: adminDesa, isSuperAdmin } = await requireAdmin();
 
-  const mode = getImportMode(formData);
+  const mode = getImportMode(formData, isSuperAdmin);
 
   const contextError = getImportContextError(mode, isSuperAdmin, adminDesa);
 
@@ -558,7 +504,7 @@ export async function previewImportMudamudi(
   };
 
   try {
-    const result = await parseByImportMode(file, context.mode);
+    const result = await parseByImportMode(file, context.mode, isSuperAdmin);
 
     const errors = [...result.errors];
 
@@ -674,19 +620,12 @@ export async function previewImportMudamudi(
   }
 }
 
-/**
- * IMPORT DATA
- *
- * Seluruh baris divalidasi sebelum database diubah.
- * Setelah itu data existing diperbarui dan data baru
- * dimasukkan secara bertahap.
- */
 export async function importMudamudi(
   formData: FormData,
 ): Promise<ImportResult> {
   const { desa: adminDesa, isSuperAdmin } = await requireAdmin();
 
-  const mode = getImportMode(formData);
+  const mode = getImportMode(formData, isSuperAdmin);
 
   const contextError = getImportContextError(mode, isSuperAdmin, adminDesa);
 
@@ -722,7 +661,7 @@ export async function importMudamudi(
   const supabase = await createClient();
 
   try {
-    const result = await parseByImportMode(file, context.mode);
+    const result = await parseByImportMode(file, context.mode, isSuperAdmin);
 
     if (result.data.length === 0) {
       if (result.errors.length > 0) {
@@ -749,9 +688,6 @@ export async function importMudamudi(
 
     const rows = result.data.map((row) => applyImportMode(row, context.mode));
 
-    /**
-     * Seluruh baris divalidasi sebelum database diubah.
-     */
     const invalidRows = getInvalidRows(rows, context);
 
     if (invalidRows.length > 0) {
@@ -852,11 +788,6 @@ export async function importMudamudi(
     let imported = 0;
     let updated = 0;
 
-    /**
-     * UPDATE DATA EXISTING
-     *
-     * Admin desa tetap dibatasi berdasarkan desa.
-     */
     for (const item of rowsToUpdate) {
       let updateQuery = supabase
         .from("mudamudi")
@@ -890,12 +821,6 @@ export async function importMudamudi(
       updated++;
     }
 
-    /**
-     * INSERT DATA BARU
-     *
-     * Data dimasukkan per batch agar tidak terlalu
-     * besar dalam satu permintaan database.
-     */
     const batchSize = 100;
 
     for (let index = 0; index < rowsToInsert.length; index += batchSize) {
