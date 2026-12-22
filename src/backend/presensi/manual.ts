@@ -34,12 +34,23 @@ type KegiatanAccess = {
 type MudamudiPresensi = {
   id: number;
   nama: string;
-  desa: string;
-  kelompok: string;
+  desa: string | null;
+  kelompok: string | null;
   asal_peserta: AsalPeserta;
   kelas: string;
   jenjang: string | null;
   jenis_kelamin: string | null;
+};
+
+type MudamudiSnapshot = {
+  mudamudi_id: number;
+  nama_snapshot: string | null;
+  desa_snapshot: string | null;
+  kelompok_snapshot: string | null;
+  asal_peserta_snapshot: string | null;
+  kelas_snapshot: string | null;
+  jenjang_snapshot: string | null;
+  jenis_kelamin_snapshot: string | null;
 };
 
 const VALID_STATUSES: PresensiStatus[] = [
@@ -49,6 +60,10 @@ const VALID_STATUSES: PresensiStatus[] = [
   "sakit",
   "alpa",
 ];
+
+function isValidAsalPeserta(value: string | null): value is AsalPeserta {
+  return value === "Umum" || value === "Pondok";
+}
 
 function canAccessKegiatan(
   kegiatan: Pick<KegiatanAccess, "desa">,
@@ -67,10 +82,29 @@ function canAccessKegiatan(
   );
 }
 
+/**
+ * Admin desa hanya boleh mengakses peserta Umum di desanya sendiri.
+ * Peserta Pondok hanya dapat dikelola oleh admin daerah/superadmin.
+ */
+function canAccessMudamudi(
+  mudamudi: Pick<MudamudiPresensi, "asal_peserta" | "desa">,
+  adminDesa: string | null,
+  isSuperAdmin: boolean,
+): boolean {
+  if (isSuperAdmin) return true;
+
+  return (
+    adminDesa !== null &&
+    mudamudi.asal_peserta === "Umum" &&
+    mudamudi.desa === adminDesa
+  );
+}
+
 export async function createManualPresensi(input: ManualPresensiInput) {
   const admin = await requireAdmin();
   const supabase = await createClient();
 
+  // 1. Validasi input.
   if (!Number.isInteger(input.kegiatanId) || input.kegiatanId <= 0) {
     return {
       success: false,
@@ -92,6 +126,7 @@ export async function createManualPresensi(input: ManualPresensiInput) {
     };
   }
 
+  // 2. Ambil data kegiatan.
   const { data: kegiatanData, error: kegiatanError } = await supabase
     .from("kegiatan")
     .select(
@@ -118,6 +153,7 @@ export async function createManualPresensi(input: ManualPresensiInput) {
 
   const kegiatan = kegiatanData as KegiatanAccess;
 
+  // 3. Periksa hak akses kegiatan.
   if (!canAccessKegiatan(kegiatan, admin.desa, admin.isSuperAdmin)) {
     return {
       success: false,
@@ -127,9 +163,9 @@ export async function createManualPresensi(input: ManualPresensiInput) {
 
   let mudamudi: MudamudiPresensi;
 
-  // Target sudah dibekukan: gunakan snapshot peserta.
-  if (kegiatan.target_frozen_at) {
-    const { data: snapshot, error: snapshotError } = await supabase
+  // 4. Jika target sudah dibekukan, gunakan snapshot.
+  if (kegiatan.target_frozen_at !== null) {
+    const { data: snapshotData, error: snapshotError } = await supabase
       .from("kegiatan_mudamudi")
       .select(
         "mudamudi_id, nama_snapshot, desa_snapshot, kelompok_snapshot, asal_peserta_snapshot, kelas_snapshot, jenjang_snapshot, jenis_kelamin_snapshot",
@@ -147,25 +183,18 @@ export async function createManualPresensi(input: ManualPresensiInput) {
       };
     }
 
-    if (!snapshot) {
+    if (!snapshotData) {
       return {
         success: false,
         error: "Muda-Mudi tidak termasuk sasaran kegiatan.",
       };
     }
 
-    if (!admin.isSuperAdmin && snapshot.desa_snapshot !== admin.desa) {
-      return {
-        success: false,
-        error: "Kamu tidak memiliki akses ke data Muda-Mudi ini.",
-      };
-    }
+    const snapshot = snapshotData as MudamudiSnapshot;
 
-    if (
-      snapshot.asal_peserta_snapshot !== "Umum" &&
-      snapshot.asal_peserta_snapshot !== "Pondok"
-    ) {
+    if (!isValidAsalPeserta(snapshot.asal_peserta_snapshot)) {
       console.error("Asal peserta pada snapshot tidak valid:", {
+        kegiatanId: input.kegiatanId,
         mudamudiId: input.mudamudiId,
         asalPeserta: snapshot.asal_peserta_snapshot,
       });
@@ -179,15 +208,23 @@ export async function createManualPresensi(input: ManualPresensiInput) {
     mudamudi = {
       id: snapshot.mudamudi_id,
       nama: snapshot.nama_snapshot ?? "",
-      desa: snapshot.desa_snapshot ?? "",
-      kelompok: snapshot.kelompok_snapshot ?? "",
+      desa: snapshot.desa_snapshot,
+      kelompok: snapshot.kelompok_snapshot,
       asal_peserta: snapshot.asal_peserta_snapshot,
       kelas: snapshot.kelas_snapshot ?? "",
-      jenjang: snapshot.jenjang_snapshot ?? null,
+      jenjang: snapshot.jenjang_snapshot,
       jenis_kelamin: snapshot.jenis_kelamin_snapshot,
     };
+
+    // Hak akses peserta tetap diperiksa berdasarkan data snapshot.
+    if (!canAccessMudamudi(mudamudi, admin.desa, admin.isSuperAdmin)) {
+      return {
+        success: false,
+        error: "Kamu tidak memiliki akses ke data Muda-Mudi ini.",
+      };
+    }
   } else {
-    // Target belum dibekukan: gunakan data Muda-Mudi terbaru.
+    // 5. Jika target belum dibekukan, gunakan data Muda-Mudi terbaru.
     const { data: currentMudamudi, error: mudamudiError } = await supabase
       .from("mudamudi")
       .select(
@@ -213,34 +250,35 @@ export async function createManualPresensi(input: ManualPresensiInput) {
       };
     }
 
-    if (!admin.isSuperAdmin && currentMudamudi.desa !== admin.desa) {
-      return {
-        success: false,
-        error: "Kamu tidak memiliki akses ke data Muda-Mudi ini.",
-      };
-    }
-
-    if (
-      currentMudamudi.asal_peserta !== "Umum" &&
-      currentMudamudi.asal_peserta !== "Pondok"
-    ) {
+    if (!isValidAsalPeserta(currentMudamudi.asal_peserta)) {
       return {
         success: false,
         error: "Data asal peserta tidak valid.",
       };
     }
 
-    if (!isMudamudiTargeted(kegiatan, currentMudamudi)) {
+    mudamudi = currentMudamudi as MudamudiPresensi;
+
+    // Hak akses peserta diperiksa sebelum validasi target.
+    if (!canAccessMudamudi(mudamudi, admin.desa, admin.isSuperAdmin)) {
+      return {
+        success: false,
+        error: "Kamu tidak memiliki akses ke data Muda-Mudi ini.",
+      };
+    }
+
+    // Validasi seluruh kriteria target.
+    // isMudamudiTargeted harus melewati desa, kelompok, dan jenjang
+    // untuk Pondok karena nilainya memang NULL.
+    if (!isMudamudiTargeted(kegiatan, mudamudi)) {
       return {
         success: false,
         error: "Muda-Mudi tidak termasuk sasaran kegiatan.",
       };
     }
-
-    mudamudi = currentMudamudi as MudamudiPresensi;
   }
 
-  // Cek apakah peserta sudah memiliki presensi pada kegiatan ini.
+  // 6. Periksa apakah peserta sudah memiliki presensi.
   const { data: existingPresensi, error: presensiCheckError } = await supabase
     .from("presensi")
     .select("id")
@@ -265,6 +303,7 @@ export async function createManualPresensi(input: ManualPresensiInput) {
     };
   }
 
+  // 7. Siapkan data presensi.
   const waktuCheckin =
     input.status === "hadir" || input.status === "terlambat"
       ? new Date().toISOString()
@@ -272,6 +311,7 @@ export async function createManualPresensi(input: ManualPresensiInput) {
 
   const keterangan = input.keterangan?.trim().slice(0, 500) || null;
 
+  // 8. Simpan presensi manual.
   const { data: presensi, error: insertError } = await supabase
     .from("presensi")
     .insert({
@@ -304,6 +344,7 @@ export async function createManualPresensi(input: ManualPresensiInput) {
     };
   }
 
+  // 9. Kembalikan data presensi.
   return {
     success: true,
     data: {

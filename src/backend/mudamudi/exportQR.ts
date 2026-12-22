@@ -8,7 +8,7 @@ import JSZip from "jszip";
 
 import type { Mudamudi } from "./types";
 import { toTitleCase } from "./format";
-import MudamudiQRCard from "../../components/mudamudi/MudamudiQRCard";
+import MudamudiQRCard from "../../components/mudamudi/qr/MudamudiQRCard";
 
 type ExportQROptions = {
   data: Mudamudi[];
@@ -93,7 +93,7 @@ async function waitForRender(): Promise<void> {
 }
 
 /**
- * Membuat struktur folder berdasarkan asal peserta.
+ * Struktur folder berdasarkan asal peserta.
  *
  * Umum:
  * Umum/Desa/Kelompok/
@@ -102,9 +102,7 @@ async function waitForRender(): Promise<void> {
  * Pondok/Kelas/
  */
 function getFolderPath(item: Mudamudi): string {
-  const asalPeserta = item.asal_peserta;
-
-  if (asalPeserta === "Pondok") {
+  if (item.asal_peserta === "Pondok") {
     const kelas =
       sanitizeFileName(item.kelas || "Tanpa Kelas") || "Tanpa Kelas";
 
@@ -120,7 +118,7 @@ function getFolderPath(item: Mudamudi): string {
 }
 
 /**
- * Membuat nama file berdasarkan nama peserta.
+ * Nama file berdasarkan nama peserta.
  */
 function getFileName(
   item: Mudamudi,
@@ -141,11 +139,12 @@ export async function exportMudamudiQR({
   // Hanya mengambil peserta aktif.
   const activeData = data.filter((item) => !item.deleted_at);
 
-  // Admin desa hanya dapat mengekspor peserta dari desanya.
-  // Admin daerah dapat mengekspor semua peserta, termasuk Pondok.
-  const scopedData = adminDesa
-    ? activeData.filter((item) => item.desa === adminDesa)
-    : activeData;
+  // Admin desa hanya dapat mengekspor data dari desanya.
+  // Admin daerah dapat mengekspor semua data, termasuk Pondok.
+  const scopedData =
+    adminDesa === null
+      ? activeData
+      : activeData.filter((item) => item.desa === adminDesa);
 
   if (scopedData.length === 0) {
     throw new Error("Tidak ada data yang dapat diekspor.");
@@ -163,7 +162,6 @@ export async function exportMudamudiQR({
 
   document.body.appendChild(container);
 
-  // Mencegah nama file duplikat dalam folder yang sama.
   const usedNamesByFolder = new Map<string, Set<string>>();
 
   try {

@@ -20,21 +20,26 @@ type KegiatanSnapshotInput = {
 };
 
 type MudamudiSnapshotData = {
-  id: string;
+  id: number;
   nama: string;
   asal_peserta: AsalPeserta;
-  desa: string;
-  kelompok: string;
+  desa: string | null;
+  kelompok: string | null;
   kelas: string;
   jenjang: string | null;
   jenis_kelamin: string | null;
 };
 
+function isValidAsalPeserta(value: string | null): value is AsalPeserta {
+  return value === "Umum" || value === "Pondok";
+}
+
 /**
  * Membekukan snapshot peserta (kegiatan_mudamudi) jika kegiatan sudah berakhir
  * dan target_frozen_at masih bernilai NULL.
  *
- * Operasi ini bersifat idempoten dan aman dijalankan berulang kali.
+ * Peserta yang sudah presensi tetap disimpan meskipun datanya berubah
+ * sehingga tidak lagi memenuhi kriteria target kegiatan.
  */
 export async function freezeKegiatanSnapshotIfNeeded(
   kegiatan: KegiatanSnapshotInput,
@@ -54,22 +59,28 @@ export async function freezeKegiatanSnapshotIfNeeded(
 
   const adminClient = createAdminClient();
 
-  // Verifikasi ulang status freeze di database.
+  // 1. Verifikasi ulang status freeze di database.
   const { data: currentKegiatan, error: checkError } = await adminClient
     .from("kegiatan")
     .select("id, target_frozen_at")
     .eq("id", kegiatan.id)
-    .single();
+    .maybeSingle();
 
-  if (
-    checkError ||
-    !currentKegiatan ||
-    currentKegiatan.target_frozen_at !== null
-  ) {
+  if (checkError || !currentKegiatan) {
+    console.error(
+      "[freezeKegiatanSnapshot] Gagal memeriksa kegiatan:",
+      checkError,
+    );
     return false;
   }
 
-  // 1. Ambil seluruh generus aktif (tanpa soft-deleted).
+  if (currentKegiatan.target_frozen_at !== null) {
+    return false;
+  }
+
+  // 2. Ambil seluruh Muda-Mudi aktif.
+  // Jangan filter desa atau kelompok di query karena peserta Pondok
+  // memang memiliki desa dan kelompok bernilai NULL.
   const { data: allMudamudi, error: mudamudiError } = await adminClient
     .from("mudamudi")
     .select(
@@ -79,31 +90,34 @@ export async function freezeKegiatanSnapshotIfNeeded(
 
   if (mudamudiError || !allMudamudi) {
     console.error(
-      "[freezeKegiatanSnapshot] Gagal mengambil data mudamudi:",
+      "[freezeKegiatanSnapshot] Gagal mengambil data Muda-Mudi:",
       mudamudiError,
     );
     return false;
   }
 
-  // 2. Filter generus berdasarkan seluruh kriteria sasaran kegiatan.
-  // Termasuk asal_peserta (Umum/Pondok).
-  const targetedMudamudi = allMudamudi.filter((m) =>
-    isMudamudiTargeted(
-      {
-        asal_peserta: kegiatan.asal_peserta,
-        desa: kegiatan.desa,
-        kelompok: kegiatan.kelompok,
-        kelas: kegiatan.kelas,
-        jenjang: kegiatan.jenjang,
-        jenis_kelamin: kegiatan.jenis_kelamin,
-      },
-      m,
-    ),
+  // 3. Buang data dengan asal peserta tidak valid.
+  const validMudamudi = (allMudamudi as MudamudiSnapshotData[]).filter((m) =>
+    isValidAsalPeserta(m.asal_peserta),
   );
 
-  // 3. Ambil riwayat presensi yang sudah tercatat untuk kegiatan ini.
-  // Peserta yang sudah presensi tetap dimasukkan ke snapshot meskipun
-  // datanya berubah setelah presensi dilakukan.
+  // 4. Filter Muda-Mudi berdasarkan kriteria target kegiatan.
+  // Pemeriksaan desa, kelompok, dan jenjang untuk Pondok ditangani
+  // oleh isMudamudiTargeted.
+  const targetKegiatan = {
+    asal_peserta: kegiatan.asal_peserta,
+    desa: kegiatan.desa,
+    kelompok: kegiatan.kelompok,
+    kelas: kegiatan.kelas,
+    jenjang: kegiatan.jenjang,
+    jenis_kelamin: kegiatan.jenis_kelamin,
+  };
+
+  const targetedMudamudi = validMudamudi.filter((m) =>
+    isMudamudiTargeted(targetKegiatan, m),
+  );
+
+  // 5. Ambil seluruh riwayat presensi kegiatan.
   const { data: presensiRows, error: presensiError } = await adminClient
     .from("presensi")
     .select("mudamudi_id")
@@ -121,41 +135,27 @@ export async function freezeKegiatanSnapshotIfNeeded(
     (presensiRows ?? []).map((p) => p.mudamudi_id),
   );
 
-  // Cari peserta yang sudah presensi tetapi tidak masuk hasil filter target.
+  // 6. Pertahankan peserta yang sudah presensi meskipun tidak lagi
+  // memenuhi kriteria target kegiatan.
   const targetedIds = new Set(targetedMudamudi.map((m) => m.id));
 
   const extraMudamudiIds = [...presensiMudamudiIds].filter(
     (id) => !targetedIds.has(id),
   );
 
-  let extraMudamudi: MudamudiSnapshotData[] = [];
+  const extraMudamudi = validMudamudi.filter((m) =>
+    extraMudamudiIds.includes(m.id),
+  );
 
-  if (extraMudamudiIds.length > 0) {
-    const { data: extraData, error: extraError } = await adminClient
-      .from("mudamudi")
-      .select(
-        "id, nama, asal_peserta, desa, kelompok, kelas, jenjang, jenis_kelamin",
-      )
-      .in("id", extraMudamudiIds);
-
-    if (extraError) {
-      console.error(
-        "[freezeKegiatanSnapshot] Gagal mengambil data peserta tambahan:",
-        extraError,
-      );
-      return false;
-    }
-
-    extraMudamudi = (extraData ?? []) as MudamudiSnapshotData[];
-  }
-
+  // 7. Gabungkan peserta sasaran dan peserta tambahan.
+  // Map memastikan tidak ada ID peserta yang tersimpan dua kali.
   const finalMudamudiList = [
-    ...targetedMudamudi,
-    ...extraMudamudi,
-  ] as MudamudiSnapshotData[];
+    ...new Map(
+      [...targetedMudamudi, ...extraMudamudi].map((m) => [m.id, m]),
+    ).values(),
+  ];
 
-  // 4. Siapkan data snapshot.
-  // asal_peserta_snapshot menyimpan asal peserta pada saat snapshot dibuat.
+  // 8. Siapkan data snapshot.
   const snapshotRows = finalMudamudiList.map((m) => ({
     kegiatan_id: kegiatan.id,
     mudamudi_id: m.id,
@@ -164,12 +164,12 @@ export async function freezeKegiatanSnapshotIfNeeded(
     desa_snapshot: m.desa,
     kelompok_snapshot: m.kelompok,
     kelas_snapshot: m.kelas,
-    jenjang_snapshot: m.jenjang ?? null,
-    jenis_kelamin_snapshot: m.jenis_kelamin ?? null,
+    jenjang_snapshot: m.jenjang,
+    jenis_kelamin_snapshot: m.jenis_kelamin,
   }));
 
+  // 9. Simpan snapshot peserta.
   if (snapshotRows.length > 0) {
-    // Upsert berdasarkan kombinasi kegiatan_id dan mudamudi_id.
     const { error: insertError } = await adminClient
       .from("kegiatan_mudamudi")
       .upsert(snapshotRows, {
@@ -178,26 +178,35 @@ export async function freezeKegiatanSnapshotIfNeeded(
 
     if (insertError) {
       console.error(
-        "[freezeKegiatanSnapshot] Gagal insert snapshot:",
+        "[freezeKegiatanSnapshot] Gagal menyimpan snapshot:",
         insertError,
       );
       return false;
     }
   }
 
-  // 5. Tandai kegiatan sebagai sudah dibekukan.
+  // 10. Tandai kegiatan sebagai sudah dibekukan.
   const frozenAt = new Date().toISOString();
 
-  const { error: updateError } = await adminClient
+  const { data: updatedKegiatan, error: updateError } = await adminClient
     .from("kegiatan")
     .update({ target_frozen_at: frozenAt })
     .eq("id", kegiatan.id)
-    .is("target_frozen_at", null);
+    .is("target_frozen_at", null)
+    .select("id")
+    .maybeSingle();
 
   if (updateError) {
     console.error(
-      "[freezeKegiatanSnapshot] Gagal update target_frozen_at:",
+      "[freezeKegiatanSnapshot] Gagal memperbarui target_frozen_at:",
       updateError,
+    );
+    return false;
+  }
+
+  if (!updatedKegiatan) {
+    console.error(
+      "[freezeKegiatanSnapshot] Kegiatan tidak berhasil ditandai sebagai frozen.",
     );
     return false;
   }

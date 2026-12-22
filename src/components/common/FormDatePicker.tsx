@@ -65,7 +65,7 @@ export const FormDatePicker = forwardRef<HTMLInputElement, FormDatePickerProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="mb-1 block text-[11px] font-medium text-primary-text"
+            className="mb-1 block text-ui-base font-medium text-primary-text"
           >
             {label}
           </label>
@@ -85,7 +85,7 @@ export const FormDatePicker = forwardRef<HTMLInputElement, FormDatePickerProps>(
         {description && (
           <p
             id={messageId}
-            className={`mt-1 text-[9px] ${
+            className={`mt-1 text-ui-xs ${
               error ? "text-red-600" : "text-secondary-text"
             }`}
           >

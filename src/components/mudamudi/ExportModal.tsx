@@ -1,20 +1,25 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { FormEvent } from "react";
-import type { Mudamudi } from "../../backend/mudamudi/types";
+import type { FormEvent, ReactNode } from "react";
+import type { AsalPeserta, Mudamudi } from "../../backend/mudamudi/types";
 
 import {
+  ASAL_PESERTA_OPTIONS,
   DESA_OPTIONS,
   JENIS_KELAMIN_OPTIONS,
   JENJANG_OPTIONS,
   KELOMPOK_BY_DESA,
   KELOMPOK_OPTIONS,
   KELAS_OPTIONS,
+  PONDOK_KELAS_OPTIONS,
 } from "../../backend/mudamudi/constants";
 
-import { exportPresensiExcel } from "../../backend/mudamudi/exportExcel";
-import { exportMudamudiQR } from "../../backend/mudamudi/exportQR";
+import { exportUmumExcel } from "../../backend/mudamudi/export/excel/umum";
+import { exportPondokExcel } from "../../backend/mudamudi/export/excel/pondok";
+
+import { exportUmumQR } from "../../backend/mudamudi/export/qr/umum";
+import { exportPondokQR } from "../../backend/mudamudi/export/qr/pondok";
 
 import {
   ModalWrapper,
@@ -73,7 +78,7 @@ function ExportSection({
   className = "",
 }: {
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
   className?: string;
 }) {
   return (
@@ -97,6 +102,11 @@ export default function ExportModal({
   onClose,
 }: Props) {
   const exportMode = initialMode;
+  const isSuperAdmin = adminDesa === null;
+
+  const [selectedAsalPeserta, setSelectedAsalPeserta] = useState<AsalPeserta[]>(
+    [],
+  );
 
   const [selectedDesa, setSelectedDesa] = useState<string[]>([]);
   const [selectedJenisKelamin, setSelectedJenisKelamin] = useState<string[]>(
@@ -109,15 +119,27 @@ export default function ExportModal({
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const isSuperAdmin = adminDesa === null;
+  const includesUmum =
+    selectedAsalPeserta.length === 0 || selectedAsalPeserta.includes("Umum");
 
-  // Batasi data sesuai wilayah admin.
-  // Admin desa otomatis tidak mendapatkan data Pondok karena desa-nya NULL.
+  const includesPondok =
+    selectedAsalPeserta.length === 0 || selectedAsalPeserta.includes("Pondok");
+
+  const showUmumFilters = includesUmum;
+
+  // Batasi data berdasarkan hak akses admin.
+  // Admin desa hanya dapat mengakses peserta Umum di desanya.
   const scopedData = useMemo(() => {
-    return adminDesa
-      ? allData.filter((item) => item.desa === adminDesa)
-      : allData;
-  }, [allData, adminDesa]);
+    const activeData = allData.filter((item) => !item.deleted_at);
+
+    if (isSuperAdmin) {
+      return activeData;
+    }
+
+    return activeData.filter(
+      (item) => item.asal_peserta === "Umum" && item.desa === adminDesa,
+    );
+  }, [allData, adminDesa, isSuperAdmin]);
 
   // Opsi kelompok mengikuti desa yang dipilih.
   const kelompokOptions = useMemo(() => {
@@ -142,52 +164,86 @@ export default function ExportModal({
     return [...KELOMPOK_OPTIONS];
   }, [isSuperAdmin, adminDesa, selectedDesa]);
 
+  // Opsi kelas mengikuti asal peserta yang dipilih.
+  const kelasOptions = useMemo(() => {
+    if (includesUmum && includesPondok) {
+      return Array.from(new Set([...KELAS_OPTIONS, ...PONDOK_KELAS_OPTIONS]));
+    }
+
+    if (includesPondok) {
+      return [...PONDOK_KELAS_OPTIONS];
+    }
+
+    return [...KELAS_OPTIONS];
+  }, [includesUmum, includesPondok]);
+
   // Terapkan seluruh filter ekspor.
   const filteredData = useMemo(() => {
     return scopedData.filter((item) => {
+      const matchAsalPeserta =
+        selectedAsalPeserta.length === 0 ||
+        selectedAsalPeserta.includes(item.asal_peserta);
+
       const matchDesa =
+        item.asal_peserta === "Pondok" ||
         selectedDesa.length === 0 ||
         (item.desa !== null && selectedDesa.includes(item.desa));
 
       const matchKelompok =
+        item.asal_peserta === "Pondok" ||
         selectedKelompok.length === 0 ||
         (item.kelompok !== null && selectedKelompok.includes(item.kelompok));
+
+      const matchJenjang =
+        item.asal_peserta === "Pondok" ||
+        selectedJenjang.length === 0 ||
+        (item.jenjang !== null && selectedJenjang.includes(item.jenjang));
 
       const matchJenisKelamin =
         selectedJenisKelamin.length === 0 ||
         (item.jenis_kelamin !== null &&
           selectedJenisKelamin.includes(item.jenis_kelamin));
 
-      const matchJenjang =
-        selectedJenjang.length === 0 ||
-        (item.jenjang !== null && selectedJenjang.includes(item.jenjang));
-
       const matchKelas =
         selectedKelas.length === 0 || selectedKelas.includes(item.kelas);
 
       return (
+        matchAsalPeserta &&
         matchDesa &&
         matchKelompok &&
-        matchJenisKelamin &&
         matchJenjang &&
+        matchJenisKelamin &&
         matchKelas
       );
     });
   }, [
     scopedData,
+    selectedAsalPeserta,
     selectedDesa,
     selectedKelompok,
-    selectedJenisKelamin,
     selectedJenjang,
+    selectedJenisKelamin,
     selectedKelas,
   ]);
 
   const activeFilterCount =
+    selectedAsalPeserta.length +
     selectedDesa.length +
     selectedKelompok.length +
     selectedJenisKelamin.length +
     selectedJenjang.length +
     selectedKelas.length;
+
+  // Pisahkan hasil filter untuk export Umum dan Pondok.
+  const umumData = useMemo(
+    () => filteredData.filter((item) => item.asal_peserta === "Umum"),
+    [filteredData],
+  );
+
+  const pondokData = useMemo(
+    () => filteredData.filter((item) => item.asal_peserta === "Pondok"),
+    [filteredData],
+  );
 
   function toggleArrayValue(
     value: string,
@@ -198,6 +254,41 @@ export default function ExportModal({
       current.includes(value)
         ? current.filter((item) => item !== value)
         : [...current, value],
+    );
+
+    setExportError(null);
+  }
+
+  function handleAsalPesertaChange(value: string) {
+    const asalPeserta = value as AsalPeserta;
+
+    const nextAsalPeserta = selectedAsalPeserta.includes(asalPeserta)
+      ? selectedAsalPeserta.filter((item) => item !== asalPeserta)
+      : [...selectedAsalPeserta, asalPeserta];
+
+    const nextIncludesUmum =
+      nextAsalPeserta.length === 0 || nextAsalPeserta.includes("Umum");
+
+    const nextIncludesPondok =
+      nextAsalPeserta.length === 0 || nextAsalPeserta.includes("Pondok");
+
+    setSelectedAsalPeserta(nextAsalPeserta);
+
+    if (!nextIncludesUmum) {
+      setSelectedDesa([]);
+      setSelectedKelompok([]);
+      setSelectedJenjang([]);
+    }
+
+    const allowedKelas: string[] =
+      nextIncludesUmum && nextIncludesPondok
+        ? [...KELAS_OPTIONS, ...PONDOK_KELAS_OPTIONS]
+        : nextIncludesPondok
+          ? [...PONDOK_KELAS_OPTIONS]
+          : [...KELAS_OPTIONS];
+
+    setSelectedKelas((current) =>
+      current.filter((kelas) => allowedKelas.includes(kelas)),
     );
 
     setExportError(null);
@@ -227,6 +318,7 @@ export default function ExportModal({
   }
 
   function handleReset() {
+    setSelectedAsalPeserta([]);
     setSelectedDesa([]);
     setSelectedKelompok([]);
     setSelectedJenisKelamin([]);
@@ -248,20 +340,40 @@ export default function ExportModal({
         setExportError(
           "Tidak ada data yang sesuai dengan filter pilihan. Silakan ubah filter dan coba kembali.",
         );
-
         return;
       }
 
       if (exportMode === "excel") {
-        await exportPresensiExcel({
-          data: filteredData,
-          adminDesa,
-        });
+        // Export Excel Umum dan Pondok secara berurutan.
+        if (umumData.length > 0) {
+          await exportUmumExcel({
+            data: umumData,
+            adminDesa,
+          });
+        }
+
+        if (pondokData.length > 0) {
+          await exportPondokExcel({
+            data: pondokData,
+            adminDesa,
+          });
+        }
       } else {
-        await exportMudamudiQR({
-          data: filteredData,
-          adminDesa,
-        });
+        // Export QR Umum dan Pondok secara berurutan.
+        // Masing-masing generator menghasilkan file ZIP tersendiri.
+        if (umumData.length > 0) {
+          await exportUmumQR({
+            data: umumData,
+            adminDesa,
+          });
+        }
+
+        if (pondokData.length > 0) {
+          await exportPondokQR({
+            data: pondokData,
+            adminDesa,
+          });
+        }
       }
 
       onClose();
@@ -269,9 +381,11 @@ export default function ExportModal({
       console.error("Gagal mengekspor data Generus:", error);
 
       setExportError(
-        exportMode === "excel"
-          ? "Export Excel gagal. Silakan coba kembali. Jika masalah berlanjut, periksa konsol aplikasi."
-          : "Export QR gagal. Silakan coba kembali. Jika masalah berlanjut, periksa konsol aplikasi.",
+        error instanceof Error
+          ? error.message
+          : exportMode === "excel"
+            ? "Export Excel gagal. Silakan coba kembali."
+            : "Export QR gagal. Silakan coba kembali.",
       );
     } finally {
       setIsExporting(false);
@@ -279,13 +393,16 @@ export default function ExportModal({
   }
 
   return (
-    <ModalWrapper onClose={onClose} ariaLabel="Ekspor data Generus" size="xl">
+    <ModalWrapper
+      onClose={onClose}
+      ariaLabel="Ekspor data Generus dan Pondok"
+      size="xl"
+    >
       <form
         onSubmit={handleExport}
         aria-busy={isExporting}
         className="flex max-h-[64dvh] min-h-0 w-full flex-col overflow-hidden bg-card-bg"
       >
-        {/* Header */}
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-green px-4 py-3.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-light-green text-primary-green">
@@ -301,8 +418,8 @@ export default function ExportModal({
 
               <p className="mt-0.5 text-ui-base leading-4 text-secondary-text">
                 {exportMode === "excel"
-                  ? "Pilih kriteria data Generus yang ingin diekspor ke Excel."
-                  : "Pilih kriteria data Generus yang ingin dibuat menjadi kartu QR."}
+                  ? "Pilih kriteria data yang ingin diekspor ke Excel."
+                  : "Pilih kriteria data yang ingin dibuat menjadi kartu QR."}
               </p>
             </div>
           </div>
@@ -319,59 +436,75 @@ export default function ExportModal({
           </IconButton>
         </header>
 
-        {/* Filter */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
           <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2 lg:gap-x-8">
             <div className="min-w-0 space-y-4">
-              {/* Desa */}
-              <ExportSection title="Desa">
-                {isSuperAdmin ? (
+              {isSuperAdmin && (
+                <ExportSection title="Asal Peserta">
                   <MultiSelectChips
-                    options={DESA_OPTIONS}
-                    selected={selectedDesa}
-                    onToggle={handleDesaChange}
+                    options={ASAL_PESERTA_OPTIONS}
+                    selected={selectedAsalPeserta}
+                    onToggle={handleAsalPesertaChange}
                   />
-                ) : (
-                  <div className="inline-flex items-center rounded-lg border border-[#D5EBDD] bg-light-green px-3 py-1.5">
-                    <span className="text-ui-lg font-medium text-primary-green">
-                      {adminDesa}
-                    </span>
-                  </div>
-                )}
 
-                {isSuperAdmin && (
                   <p className="mt-2 text-ui-sm text-secondary-text">
-                    {selectedDesa.length === 0
-                      ? "Tidak ada pilihan berarti seluruh desa."
-                      : `${selectedDesa.length} desa dipilih.`}
+                    {selectedAsalPeserta.length === 0
+                      ? "Tidak ada pilihan berarti seluruh asal peserta."
+                      : `${selectedAsalPeserta.length} asal peserta dipilih.`}
                   </p>
-                )}
-              </ExportSection>
+                </ExportSection>
+              )}
 
-              {/* Kelompok */}
-              <ExportSection title="Kelompok">
-                <MultiSelectChips
-                  options={kelompokOptions}
-                  selected={selectedKelompok}
-                  onToggle={(value) =>
-                    toggleArrayValue(
-                      value,
-                      selectedKelompok,
-                      setSelectedKelompok,
-                    )
-                  }
-                />
+              {showUmumFilters && (
+                <ExportSection title="Desa">
+                  {isSuperAdmin ? (
+                    <MultiSelectChips
+                      options={DESA_OPTIONS}
+                      selected={selectedDesa}
+                      onToggle={handleDesaChange}
+                    />
+                  ) : (
+                    <div className="inline-flex items-center rounded-lg border border-[#D5EBDD] bg-light-green px-3 py-1.5">
+                      <span className="text-ui-lg font-medium text-primary-green">
+                        {adminDesa}
+                      </span>
+                    </div>
+                  )}
 
-                <p className="mt-2 text-ui-sm text-secondary-text">
-                  {selectedKelompok.length === 0
-                    ? "Tidak ada pilihan berarti seluruh kelompok."
-                    : `${selectedKelompok.length} kelompok dipilih.`}
-                </p>
-              </ExportSection>
+                  {isSuperAdmin && (
+                    <p className="mt-2 text-ui-sm text-secondary-text">
+                      {selectedDesa.length === 0
+                        ? "Tidak ada pilihan berarti seluruh desa."
+                        : `${selectedDesa.length} desa dipilih.`}
+                    </p>
+                  )}
+                </ExportSection>
+              )}
+
+              {showUmumFilters && (
+                <ExportSection title="Kelompok">
+                  <MultiSelectChips
+                    options={kelompokOptions}
+                    selected={selectedKelompok}
+                    onToggle={(value) =>
+                      toggleArrayValue(
+                        value,
+                        selectedKelompok,
+                        setSelectedKelompok,
+                      )
+                    }
+                  />
+
+                  <p className="mt-2 text-ui-sm text-secondary-text">
+                    {selectedKelompok.length === 0
+                      ? "Tidak ada pilihan berarti seluruh kelompok."
+                      : `${selectedKelompok.length} kelompok dipilih.`}
+                  </p>
+                </ExportSection>
+              )}
             </div>
 
             <div className="min-w-0 space-y-4 border-t border-border-green pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-              {/* Jenis Kelamin */}
               <ExportSection title="Jenis Kelamin">
                 <MultiSelectChips
                   options={JENIS_KELAMIN_OPTIONS}
@@ -386,21 +519,25 @@ export default function ExportModal({
                 />
               </ExportSection>
 
-              {/* Jenjang */}
-              <ExportSection title="Jenjang">
-                <MultiSelectChips
-                  options={JENJANG_OPTIONS}
-                  selected={selectedJenjang}
-                  onToggle={(value) =>
-                    toggleArrayValue(value, selectedJenjang, setSelectedJenjang)
-                  }
-                />
-              </ExportSection>
+              {showUmumFilters && (
+                <ExportSection title="Jenjang">
+                  <MultiSelectChips
+                    options={JENJANG_OPTIONS}
+                    selected={selectedJenjang}
+                    onToggle={(value) =>
+                      toggleArrayValue(
+                        value,
+                        selectedJenjang,
+                        setSelectedJenjang,
+                      )
+                    }
+                  />
+                </ExportSection>
+              )}
 
-              {/* Kelas */}
               <ExportSection title="Kelas">
                 <MultiSelectChips
-                  options={KELAS_OPTIONS}
+                  options={kelasOptions}
                   selected={selectedKelas}
                   onToggle={(value) =>
                     toggleArrayValue(value, selectedKelas, setSelectedKelas)
@@ -411,7 +548,6 @@ export default function ExportModal({
           </div>
         </div>
 
-        {/* Ringkasan */}
         <div className="shrink-0 border-t border-border-green px-4 py-3 sm:px-6">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-[#DCE9DF] bg-[#F5F9F6] px-3.5 py-2.5">
             <div className="min-w-0">
@@ -434,15 +570,28 @@ export default function ExportModal({
               </span>
 
               <span className="text-ui-base text-secondary-text">
-                {exportMode === "excel" ? "Generus" : "QR"}
+                {exportMode === "excel" ? "Peserta" : "QR"}
               </span>
             </div>
           </div>
 
+          {exportMode === "excel" && filteredData.length > 0 && (
+            <p className="mt-2 text-ui-sm leading-4 text-secondary-text">
+              {umumData.length > 0 && pondokData.length > 0
+                ? `Akan dibuat 2 file Excel: ${umumData.length} peserta Umum dan ${pondokData.length} peserta Pondok.`
+                : umumData.length > 0
+                  ? `Akan dibuat 1 file Excel berisi ${umumData.length} peserta Umum.`
+                  : `Akan dibuat 1 file Excel berisi ${pondokData.length} peserta Pondok.`}
+            </p>
+          )}
+
           {exportMode === "qr" && filteredData.length > 0 && (
             <p className="mt-2 text-ui-sm leading-4 text-secondary-text">
-              File ZIP akan dikelompokkan berdasarkan Desa dan Kelompok untuk
-              peserta Umum, serta Kelas untuk peserta Pondok.
+              {umumData.length > 0 && pondokData.length > 0
+                ? `Akan dibuat 2 file ZIP: ${umumData.length} QR Umum (Desa/Kelompok) dan ${pondokData.length} QR Pondok (Kelas).`
+                : umumData.length > 0
+                  ? `Akan dibuat 1 file ZIP berisi ${umumData.length} QR Umum berdasarkan Desa/Kelompok.`
+                  : `Akan dibuat 1 file ZIP berisi ${pondokData.length} QR Pondok berdasarkan Kelas.`}
             </p>
           )}
 
@@ -456,7 +605,6 @@ export default function ExportModal({
           )}
         </div>
 
-        {/* Footer */}
         <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border-green bg-main-bg px-4 py-3 sm:px-6">
           <Button
             type="button"

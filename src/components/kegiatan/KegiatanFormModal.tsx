@@ -1,33 +1,34 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 
 import type { Kegiatan, FieldErrors } from "../../backend/kegiatan/types";
 
 import {
   DESA_OPTIONS,
-  JENIS_KELAMIN_OPTIONS,
-  KELAS_OPTIONS,
-  KELOMPOK_BY_DESA,
+  UMUM_KELAS_OPTIONS,
+  PONDOK_KELAS_OPTIONS,
   ASAL_PESERTA_OPTIONS,
+  JENJANG_BY_KELAS,
 } from "../../backend/mudamudi/constants";
 
+import { ModalWrapper } from "../common";
+
 import {
-  ModalWrapper,
-  Button,
-  IconButton,
-  PlusIcon,
-  EditIcon,
-  CloseIcon,
-  CheckIcon,
-  InfoIcon,
-  CalendarIcon,
-  LocationIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  AlertTriangleIcon,
-} from "../common";
+  type ActivityForm,
+  type ClientErrors,
+  type GroupMode,
+  STEPS,
+  getKelompokByDesa,
+  getInitialGroupMode,
+  validateActivity,
+} from "./form/FormComponents";
+
+import ActivityInfoStep from "./form/ActivityInfoStep";
+import TargetStep from "./form/TargetStep";
+import ConfirmationStep from "./form/ConfirmationStep";
+import FormFooter from "./form/FormFooter";
 
 type Props = {
   mode: "add" | "edit";
@@ -41,269 +42,18 @@ type Props = {
   onClose: () => void;
 };
 
-type GroupMode = "all" | "specific";
-type KelasOption = (typeof KELAS_OPTIONS)[number];
+type KelasOption =
+  | (typeof UMUM_KELAS_OPTIONS)[number]
+  | (typeof PONDOK_KELAS_OPTIONS)[number];
 
-type ActivityForm = {
-  nama: string;
-  tanggal_mulai: string;
-  tanggal_selesai: string;
-  jam_mulai: string;
-  jam_selesai: string;
-  lokasi: string;
+const isUmumKelas = (kelas: string): boolean =>
+  (UMUM_KELAS_OPTIONS as readonly string[]).includes(kelas);
+
+const getJenjangByKelas = (kelas: string): string[] => {
+  if (!isUmumKelas(kelas)) return [];
+
+  return [...(JENJANG_BY_KELAS[kelas as keyof typeof JENJANG_BY_KELAS] ?? [])];
 };
-
-type ClientErrors = Partial<Record<keyof ActivityForm, string>>;
-
-const STEPS = [
-  { number: 1, title: "Informasi", description: "Informasi kegiatan" },
-  { number: 2, title: "Sasaran", description: "Kriteria peserta" },
-  { number: 3, title: "Konfirmasi", description: "Periksa kembali" },
-];
-
-const JENJANG_BY_KELAS: Record<string, string[]> = {
-  PAUD: ["Belum Sekolah", "PAUD"],
-  TK: ["TK"],
-  "Caberawit A": ["SD-1", "SD-2", "SD-3"],
-  "Caberawit B": ["SD-4", "SD-5", "SD-6"],
-  "Pra Remaja": ["SMP-1", "SMP-2", "SMP-3"],
-  Remaja: ["SMA-1", "SMA-2", "SMA-3"],
-  "Usia Nikah": ["Kuliah", "Kerja"],
-  MT: ["MT"],
-};
-
-const styles = {
-  section: "space-y-4",
-  sectionTitle: "text-ui-base font-semibold text-primary-text",
-  description: "text-ui-sm leading-4 text-secondary-text",
-  label: "mb-1.5 block text-ui-sm font-semibold text-primary-text",
-  input:
-    "h-9 w-full min-w-0 rounded-lg border border-border-green bg-white px-3 text-ui-sm text-primary-text outline-none transition placeholder:text-secondary-text/70 focus:border-primary-green focus:ring-2 focus:ring-accent-green/20 disabled:cursor-not-allowed disabled:bg-main-bg",
-  option:
-    "flex min-h-9 min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 transition",
-  optionText: "min-w-0 wrap-break-word text-ui-sm leading-4 text-primary-text",
-  selected: "border-primary-green bg-light-green",
-  unselected:
-    "border-border-green bg-white hover:border-accent-green/50 hover:bg-main-bg",
-  action:
-    "shrink-0 text-ui-sm font-semibold text-primary-green transition hover:text-hover-green disabled:cursor-not-allowed disabled:opacity-50",
-  divider: "border-t border-border-green pt-4",
-};
-
-function getKelompokByDesa(desa: string[]): string[] {
-  const result = new Set<string>();
-
-  for (const namaDesa of desa) {
-    const daftar = KELOMPOK_BY_DESA[namaDesa as keyof typeof KELOMPOK_BY_DESA];
-    daftar?.forEach((kelompok) => result.add(kelompok));
-  }
-
-  return [...result];
-}
-
-function getInitialGroupMode(initialData: Kegiatan | undefined): GroupMode {
-  return !initialData?.kelompok || initialData.kelompok.length === 0
-    ? "all"
-    : "specific";
-}
-
-function formatDate(value: string): string {
-  if (!value) return "Belum diisi";
-
-  const [year, month, day] = value.split("-");
-  if (!year || !month || !day) return value;
-
-  const date = new Date(Number(year), Number(month) - 1, Number(day));
-
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(date);
-}
-
-function formatTime(value: string): string {
-  return value ? value.slice(0, 5) : "Belum diisi";
-}
-
-function validateActivity(activity: ActivityForm): ClientErrors {
-  const errors: ClientErrors = {};
-
-  if (!activity.nama.trim()) {
-    errors.nama = "Nama kegiatan wajib diisi.";
-  }
-
-  if (!activity.tanggal_mulai) {
-    errors.tanggal_mulai = "Tanggal mulai wajib diisi.";
-  }
-
-  if (!activity.tanggal_selesai) {
-    errors.tanggal_selesai = "Tanggal selesai wajib diisi.";
-  }
-
-  if (
-    activity.tanggal_mulai &&
-    activity.tanggal_selesai &&
-    activity.tanggal_selesai < activity.tanggal_mulai
-  ) {
-    errors.tanggal_selesai =
-      "Tanggal selesai harus setelah atau sama dengan tanggal mulai.";
-  }
-
-  if (!activity.jam_mulai) {
-    errors.jam_mulai = "Jam mulai wajib diisi.";
-  }
-
-  if (!activity.jam_selesai) {
-    errors.jam_selesai = "Jam selesai wajib diisi.";
-  }
-
-  if (
-    activity.tanggal_mulai &&
-    activity.tanggal_selesai &&
-    activity.tanggal_mulai === activity.tanggal_selesai &&
-    activity.jam_mulai &&
-    activity.jam_selesai &&
-    activity.jam_selesai <= activity.jam_mulai
-  ) {
-    errors.jam_selesai =
-      "Jika tanggalnya sama, jam selesai harus setelah jam mulai.";
-  }
-
-  if (!activity.lokasi.trim()) {
-    errors.lokasi = "Lokasi wajib diisi.";
-  }
-
-  return errors;
-}
-
-function SectionHeading({
-  icon,
-  title,
-  description,
-}: {
-  icon: ReactNode;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-light-green text-primary-green">
-        {icon}
-      </span>
-
-      <div className="min-w-0">
-        <h3 className="text-ui-base font-semibold text-primary-text">
-          {title}
-        </h3>
-        <p className="text-ui-sm leading-4 text-secondary-text">
-          {description}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function ChoiceLabel({
-  checked,
-  disabled,
-  children,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <label
-      className={`${styles.option} ${
-        checked ? styles.selected : styles.unselected
-      } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
-    >
-      {children}
-    </label>
-  );
-}
-
-function ModeOption({
-  checked,
-  disabled,
-  title,
-  description,
-  onClick,
-}: {
-  checked: boolean;
-  disabled: boolean;
-  title: string;
-  description: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={checked}
-      className={`flex min-w-0 items-start gap-2.5 rounded-lg border p-2.5 text-left transition ${
-        checked ? styles.selected : styles.unselected
-      } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
-    >
-      <span
-        className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-          checked ? "border-primary-green" : "border-border-green"
-        }`}
-      >
-        {checked && (
-          <span className="h-1.5 w-1.5 rounded-full bg-primary-green" />
-        )}
-      </span>
-
-      <span className="min-w-0">
-        <span className="block text-ui-sm font-semibold text-primary-text">
-          {title}
-        </span>
-        <span className="mt-0.5 block text-ui-sm leading-4 text-secondary-text">
-          {description}
-        </span>
-      </span>
-    </button>
-  );
-}
-
-function SummaryValue({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="min-w-0">
-      <p className="text-ui-sm text-secondary-text">{label}</p>
-      <div className="mt-0.5 wrap-break-word text-ui-sm font-medium leading-4 text-primary-text">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function SectionAction({
-  onClick,
-  disabled,
-}: {
-  onClick: () => void;
-  disabled: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={styles.action}
-    >
-      Ubah
-    </button>
-  );
-}
 
 export default function KegiatanFormModal({
   mode,
@@ -319,15 +69,31 @@ export default function KegiatanFormModal({
   const navigationLockRef = useRef(false);
   const submitLockRef = useRef(false);
 
+  // --------------------------------------------------
+  // Initial data
+  // --------------------------------------------------
+
   const initialDesa = useMemo<string[]>(() => {
-    if (isSuperAdmin) {
-      return (initialData?.desa ?? []).filter((desa) =>
-        DESA_OPTIONS.includes(desa as (typeof DESA_OPTIONS)[number]),
-      );
+    if (!isSuperAdmin) {
+      return desaAdmin ? [desaAdmin] : [];
     }
 
-    return desaAdmin ? [desaAdmin] : [];
+    return (initialData?.desa ?? []).filter((desa) =>
+      (DESA_OPTIONS as readonly string[]).includes(desa),
+    );
   }, [isSuperAdmin, initialData?.desa, desaAdmin]);
+
+  const initialAsalPeserta = useMemo<string[]>(() => {
+    const asal = initialData?.asal_peserta?.length
+      ? initialData.asal_peserta
+      : ["Umum"];
+
+    return isSuperAdmin ? [...asal] : ["Umum"];
+  }, [initialData?.asal_peserta, isSuperAdmin]);
+
+  // --------------------------------------------------
+  // Form state
+  // --------------------------------------------------
 
   const [currentStep, setCurrentStep] = useState(1);
   const [stepError, setStepError] = useState("");
@@ -343,9 +109,9 @@ export default function KegiatanFormModal({
   });
 
   const [selectedDesa, setSelectedDesa] = useState<string[]>(initialDesa);
-  const [selectedAsalPeserta, setSelectedAsalPeserta] = useState<string[]>(
-    initialData?.asal_peserta?.length ? initialData.asal_peserta : ["Umum"],
-  );
+
+  const [selectedAsalPeserta, setSelectedAsalPeserta] =
+    useState<string[]>(initialAsalPeserta);
 
   const [groupMode, setGroupMode] = useState<GroupMode>(() =>
     getInitialGroupMode(initialData),
@@ -359,8 +125,7 @@ export default function KegiatanFormModal({
     initialData?.kelas ?? [],
   );
 
-  const initialJenjang =
-    (initialData as Kegiatan & { jenjang?: string[] })?.jenjang ?? [];
+  const initialJenjang = initialData?.jenjang ?? [];
 
   const [selectedJenjang, setSelectedJenjang] =
     useState<string[]>(initialJenjang);
@@ -372,6 +137,56 @@ export default function KegiatanFormModal({
   const [jenisKelamin, setJenisKelamin] = useState(
     initialData?.jenis_kelamin ?? "",
   );
+
+  // --------------------------------------------------
+  // Derived target data
+  // --------------------------------------------------
+
+  const isUmumSelected = selectedAsalPeserta.includes("Umum");
+  const isPondokSelected = selectedAsalPeserta.includes("Pondok");
+
+  const isPondokOnly = isPondokSelected && !isUmumSelected;
+
+  const availableKelas = useMemo<KelasOption[]>(() => {
+    const result: KelasOption[] = [];
+
+    if (isUmumSelected) {
+      result.push(...UMUM_KELAS_OPTIONS);
+    }
+
+    if (isPondokSelected) {
+      result.push(...PONDOK_KELAS_OPTIONS);
+    }
+
+    return [...new Set(result)];
+  }, [isUmumSelected, isPondokSelected]);
+
+  const allKelasSelected =
+    availableKelas.length > 0 &&
+    availableKelas.every((kelas) => selectedKelas.includes(kelas));
+
+  const selectedKelasEffective: KelasOption[] =
+    selectedKelas.length === 0 || allKelasSelected
+      ? [...availableKelas]
+      : availableKelas.filter((kelas) => selectedKelas.includes(kelas));
+
+  const availableJenjang = useMemo<string[]>(() => {
+    if (!isUmumSelected) return [];
+
+    return [
+      ...new Set(
+        selectedKelasEffective.flatMap((kelas) => getJenjangByKelas(kelas)),
+      ),
+    ];
+  }, [isUmumSelected, selectedKelasEffective]);
+
+  const effectiveJenjang = selectedJenjang.filter((jenjang) =>
+    availableJenjang.includes(jenjang),
+  );
+
+  const allJenjangSelected =
+    availableJenjang.length > 0 &&
+    availableJenjang.every((jenjang) => effectiveJenjang.includes(jenjang));
 
   const availableKelompok = useMemo(
     () => getKelompokByDesa(selectedDesa),
@@ -386,34 +201,13 @@ export default function KegiatanFormModal({
     availableKelompok.length > 0 &&
     availableKelompok.every((kelompok) => effectiveKelompok.includes(kelompok));
 
-  const allKelasSelected =
-    KELAS_OPTIONS.length > 0 &&
-    KELAS_OPTIONS.every((kelas) => selectedKelas.includes(kelas));
-
-  const selectedKelasEffective =
-    selectedKelas.length === 0 || allKelasSelected
-      ? [...KELAS_OPTIONS]
-      : KELAS_OPTIONS.filter((kelas) => selectedKelas.includes(kelas));
-
-  const availableJenjang = selectedKelasEffective.flatMap(
-    (kelas) => JENJANG_BY_KELAS[kelas] ?? [],
-  );
-
-  const effectiveJenjang = selectedJenjang.filter((jenjang) =>
-    availableJenjang.includes(jenjang),
-  );
-
-  const allJenjangSelected =
-    availableJenjang.length > 0 &&
-    availableJenjang.every((jenjang) => effectiveJenjang.includes(jenjang));
-
   const kelasLabel =
     selectedKelas.length === 0 || allKelasSelected
       ? "Semua kelas"
       : `${selectedKelasEffective.length} kelas`;
 
   const jenjangLabel =
-    jenjangMode === "all" || allJenjangSelected
+    !isUmumSelected || jenjangMode === "all" || allJenjangSelected
       ? "Semua jenjang"
       : `${effectiveJenjang.length} jenjang`;
 
@@ -424,12 +218,21 @@ export default function KegiatanFormModal({
       ? "Umum dan Pondok"
       : selectedAsalPeserta.join(", ") || "Belum dipilih";
 
+  // --------------------------------------------------
+  // Activity handlers
+  // --------------------------------------------------
+
   function updateActivity(field: keyof ActivityForm, value: string) {
-    const nextActivity = { ...activity, [field]: value };
+    const nextActivity = {
+      ...activity,
+      [field]: value,
+    };
+
     setActivity(nextActivity);
 
     setClientErrors((current) => {
       const validation = validateActivity(nextActivity);
+
       const nextErrors: ClientErrors = {
         ...current,
         [field]: validation[field],
@@ -455,12 +258,59 @@ export default function KegiatanFormModal({
     setStepError("");
   }
 
+  // --------------------------------------------------
+  // Target handlers
+  // --------------------------------------------------
+
   function toggleAsalPeserta(asal: string) {
-    setSelectedAsalPeserta((current) =>
-      current.includes(asal)
-        ? current.filter((item) => item !== asal)
-        : [...current, asal],
-    );
+    if (!isSuperAdmin && asal === "Pondok") return;
+
+    const nextAsal = selectedAsalPeserta.includes(asal)
+      ? selectedAsalPeserta.filter((item) => item !== asal)
+      : [...selectedAsalPeserta, asal];
+
+    const nextAvailableKelas: KelasOption[] = [];
+
+    if (nextAsal.includes("Umum")) {
+      nextAvailableKelas.push(...UMUM_KELAS_OPTIONS);
+    }
+
+    if (nextAsal.includes("Pondok")) {
+      nextAvailableKelas.push(...PONDOK_KELAS_OPTIONS);
+    }
+
+    const uniqueAvailableKelas = [...new Set(nextAvailableKelas)];
+
+    const previousWasAll =
+      selectedKelas.length === 0 ||
+      (availableKelas.length > 0 &&
+        availableKelas.every((kelas) => selectedKelas.includes(kelas)));
+
+    setSelectedAsalPeserta(nextAsal);
+
+    setSelectedKelas((current) => {
+      if (previousWasAll) return [];
+
+      const retained = current.filter((kelas) =>
+        uniqueAvailableKelas.includes(kelas as KelasOption),
+      );
+
+      return retained;
+    });
+
+    if (!nextAsal.includes("Umum")) {
+      setSelectedJenjang([]);
+      setJenjangMode("all");
+    } else {
+      const nextJenjang = uniqueAvailableKelas.flatMap((kelas) =>
+        getJenjangByKelas(kelas),
+      );
+
+      setSelectedJenjang((current) =>
+        current.filter((jenjang) => nextJenjang.includes(jenjang)),
+      );
+    }
+
     setStepError("");
   }
 
@@ -470,6 +320,7 @@ export default function KegiatanFormModal({
       : [...selectedDesa, desa];
 
     const nextAvailable = getKelompokByDesa(nextDesa);
+
     const addedDesa = nextDesa.filter((item) => !selectedDesa.includes(item));
 
     setSelectedDesa(nextDesa);
@@ -504,6 +355,7 @@ export default function KegiatanFormModal({
         ? current.filter((item) => item !== kelompok)
         : [...current, kelompok],
     );
+
     setStepError("");
   }
 
@@ -518,6 +370,7 @@ export default function KegiatanFormModal({
             ]),
           ],
     );
+
     setStepError("");
   }
 
@@ -527,15 +380,11 @@ export default function KegiatanFormModal({
       : [...selectedKelasEffective, kelas];
 
     const normalizedKelas =
-      nextKelas.length === KELAS_OPTIONS.length ? [] : nextKelas;
+      nextKelas.length === availableKelas.length ? [] : nextKelas;
 
-    const addedKelas = nextKelas.filter(
-      (item) => !selectedKelasEffective.includes(item),
-    );
-
-    const nextAvailableJenjang = nextKelas.flatMap(
-      (item) => JENJANG_BY_KELAS[item] ?? [],
-    );
+    const nextAvailableJenjang = [
+      ...new Set(nextKelas.flatMap((item) => getJenjangByKelas(item))),
+    ];
 
     setSelectedKelas(normalizedKelas);
 
@@ -546,8 +395,12 @@ export default function KegiatanFormModal({
 
       if (jenjangMode === "all") return [];
 
-      const addedJenjang = addedKelas.flatMap(
-        (item) => JENJANG_BY_KELAS[item] ?? [],
+      const addedKelas = nextKelas.filter(
+        (item) => !selectedKelasEffective.includes(item),
+      );
+
+      const addedJenjang = addedKelas.flatMap((item) =>
+        getJenjangByKelas(item),
       );
 
       return [...new Set([...retained, ...addedJenjang])].filter((jenjang) =>
@@ -583,7 +436,9 @@ export default function KegiatanFormModal({
   function toggleJenjang(jenjang: string) {
     setSelectedJenjang((current) => {
       const currentEffective =
-        jenjangMode === "all" ? availableJenjang : current;
+        jenjangMode === "all"
+          ? availableJenjang
+          : current.filter((item) => availableJenjang.includes(item));
 
       return currentEffective.includes(jenjang)
         ? currentEffective.filter((item) => item !== jenjang)
@@ -596,12 +451,14 @@ export default function KegiatanFormModal({
 
   function toggleAllJenjang() {
     setSelectedJenjang(allJenjangSelected ? [] : [...availableJenjang]);
+
     setJenjangMode("specific");
     setStepError("");
   }
 
   function toggleAllJenjangForKelas(kelas: string) {
-    const jenjangKelas = JENJANG_BY_KELAS[kelas] ?? [];
+    const jenjangKelas = getJenjangByKelas(kelas);
+
     const currentEffective =
       jenjangMode === "all" ? availableJenjang : effectiveJenjang;
 
@@ -618,21 +475,55 @@ export default function KegiatanFormModal({
     setStepError("");
   }
 
-  function renderError(message?: string) {
-    if (!message) return null;
+  // --------------------------------------------------
+  // Validation
+  // --------------------------------------------------
 
-    return (
-      <p
-        role="alert"
-        className="mt-1.5 text-ui-sm leading-4 text-status-danger"
-      >
-        {message}
-      </p>
-    );
-  }
+  function validateTarget(): boolean {
+    if (selectedAsalPeserta.length === 0) {
+      setStepError("Pilih minimal satu asal peserta: Umum atau Pondok.");
+      return false;
+    }
 
-  function getFieldError(field: keyof ActivityForm) {
-    return clientErrors[field] || fieldErrors[field];
+    if (!isSuperAdmin && isPondokSelected) {
+      setStepError("Admin desa hanya dapat menargetkan peserta Umum.");
+      return false;
+    }
+
+    if (isUmumSelected && selectedDesa.length === 0) {
+      setStepError("Pilih setidaknya satu desa sebagai sasaran kegiatan.");
+      return false;
+    }
+
+    if (
+      isUmumSelected &&
+      groupMode === "specific" &&
+      effectiveKelompok.length === 0
+    ) {
+      setStepError("Pilih setidaknya satu kelompok atau pilih semua kelompok.");
+      return false;
+    }
+
+    if (isUmumSelected && jenjangMode === "specific") {
+      if (effectiveJenjang.length === 0) {
+        setStepError("Pilih minimal satu jenjang atau pilih semua jenjang.");
+        return false;
+      }
+
+      for (const kelas of selectedKelasEffective) {
+        const jenjangKelas = getJenjangByKelas(kelas);
+
+        if (
+          jenjangKelas.length > 0 &&
+          !jenjangKelas.some((jenjang) => effectiveJenjang.includes(jenjang))
+        ) {
+          setStepError(`Pilih minimal satu jenjang untuk kelas ${kelas}.`);
+          return false;
+        }
+      }
+    }
+
+    return true;
   }
 
   function validateCurrentStep(): boolean {
@@ -640,6 +531,7 @@ export default function KegiatanFormModal({
 
     if (currentStep === 1) {
       const errors = validateActivity(activity);
+
       setClientErrors(errors);
 
       if (Object.keys(errors).length > 0) {
@@ -651,47 +543,15 @@ export default function KegiatanFormModal({
     }
 
     if (currentStep === 2) {
-      if (selectedAsalPeserta.length === 0) {
-        setStepError("Pilih minimal satu asal peserta: Umum atau Pondok.");
-        return false;
-      }
-
-      if (selectedDesa.length === 0) {
-        setStepError("Pilih setidaknya satu desa sebagai sasaran kegiatan.");
-        return false;
-      }
-
-      if (groupMode === "specific" && effectiveKelompok.length === 0) {
-        setStepError(
-          "Pilih setidaknya satu kelompok atau pilih semua kelompok.",
-        );
-        return false;
-      }
-
-      if (jenjangMode === "specific") {
-        if (effectiveJenjang.length === 0) {
-          setStepError("Pilih minimal satu jenjang atau pilih semua jenjang.");
-          return false;
-        }
-
-        for (const kelas of selectedKelasEffective) {
-          const jenjangKelas = JENJANG_BY_KELAS[kelas] ?? [];
-
-          if (
-            jenjangKelas.length > 0 &&
-            !jenjangKelas.some((jenjang) => effectiveJenjang.includes(jenjang))
-          ) {
-            setStepError(`Pilih minimal satu jenjang untuk kelas ${kelas}.`);
-            return false;
-          }
-        }
-      }
-
-      return true;
+      return validateTarget();
     }
 
     return true;
   }
+
+  // --------------------------------------------------
+  // Navigation
+  // --------------------------------------------------
 
   function goToStep(nextStep: number) {
     if (
@@ -706,6 +566,7 @@ export default function KegiatanFormModal({
     }
 
     navigationLockRef.current = true;
+
     setCurrentStep(nextStep);
     setStepError("");
 
@@ -727,6 +588,7 @@ export default function KegiatanFormModal({
     if (!validateCurrentStep()) return;
 
     navigationLockRef.current = true;
+
     setCurrentStep((current) => current + 1);
     setStepError("");
 
@@ -734,6 +596,10 @@ export default function KegiatanFormModal({
       navigationLockRef.current = false;
     });
   }
+
+  // --------------------------------------------------
+  // Submit and close
+  // --------------------------------------------------
 
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -748,6 +614,7 @@ export default function KegiatanFormModal({
     }
 
     const errors = validateActivity(activity);
+
     setClientErrors(errors);
 
     if (Object.keys(errors).length > 0) {
@@ -757,39 +624,7 @@ export default function KegiatanFormModal({
       return;
     }
 
-    if (selectedAsalPeserta.length === 0) {
-      setStepError("Pilih minimal satu asal peserta: Umum atau Pondok.");
-      return;
-    }
-
-    if (selectedDesa.length === 0) {
-      setStepError("Pilih setidaknya satu desa sebagai sasaran kegiatan.");
-      return;
-    }
-
-    if (groupMode === "specific" && effectiveKelompok.length === 0) {
-      setStepError("Pilih setidaknya satu kelompok atau pilih semua kelompok.");
-      return;
-    }
-
-    if (jenjangMode === "specific") {
-      if (effectiveJenjang.length === 0) {
-        setStepError("Pilih minimal satu jenjang.");
-        return;
-      }
-
-      for (const kelas of selectedKelasEffective) {
-        const jenjangKelas = JENJANG_BY_KELAS[kelas] ?? [];
-
-        if (
-          jenjangKelas.length > 0 &&
-          !jenjangKelas.some((jenjang) => effectiveJenjang.includes(jenjang))
-        ) {
-          setStepError(`Pilih minimal satu jenjang untuk kelas ${kelas}.`);
-          return;
-        }
-      }
-    }
+    if (!validateTarget()) return;
 
     setStepError("");
     submitLockRef.current = true;
@@ -798,6 +633,7 @@ export default function KegiatanFormModal({
       await onSubmit(event);
     } catch (submitError) {
       console.error("Gagal menyimpan kegiatan:", submitError);
+
       setStepError(
         "Terjadi kesalahan saat menyimpan kegiatan. Silakan coba kembali.",
       );
@@ -808,27 +644,38 @@ export default function KegiatanFormModal({
 
   function handleClose() {
     if (loading || submitLockRef.current) return;
+
     onClose();
   }
 
-  const jenjangFieldError = (fieldErrors as FieldErrors & { jenjang?: string })
-    .jenjang;
+  function getFieldError(field: keyof ActivityForm) {
+    return clientErrors[field] || fieldErrors[field];
+  }
+
+  const jenjangFieldError = fieldErrors.jenjang;
 
   const canSubmit =
     !loading &&
     !submitLockRef.current &&
     selectedAsalPeserta.length > 0 &&
-    selectedDesa.length > 0 &&
-    (groupMode !== "specific" || effectiveKelompok.length > 0) &&
-    (jenjangMode !== "specific" ||
+    (!isUmumSelected ||
+      (selectedDesa.length > 0 &&
+        (groupMode !== "specific" || effectiveKelompok.length > 0))) &&
+    (!isUmumSelected ||
+      jenjangMode !== "specific" ||
       (effectiveJenjang.length > 0 &&
         selectedKelasEffective.every((kelas) => {
-          const options = JENJANG_BY_KELAS[kelas] ?? [];
+          const options = getJenjangByKelas(kelas);
+
           return (
             options.length === 0 ||
             options.some((jenjang) => effectiveJenjang.includes(jenjang))
           );
         })));
+
+  // --------------------------------------------------
+  // Form
+  // --------------------------------------------------
 
   return (
     <ModalWrapper
@@ -842,6 +689,7 @@ export default function KegiatanFormModal({
         className="flex max-h-[90dvh] min-h-0 w-full flex-col overflow-hidden bg-card-bg"
       >
         {/* Hidden inputs */}
+
         {selectedAsalPeserta.map((asal) => (
           <input
             key={`hidden-asal-${asal}`}
@@ -851,16 +699,18 @@ export default function KegiatanFormModal({
           />
         ))}
 
-        {selectedDesa.map((desa) => (
-          <input
-            key={`hidden-desa-${desa}`}
-            type="hidden"
-            name="desa"
-            value={desa}
-          />
-        ))}
+        {isUmumSelected &&
+          selectedDesa.map((desa) => (
+            <input
+              key={`hidden-desa-${desa}`}
+              type="hidden"
+              name="desa"
+              value={desa}
+            />
+          ))}
 
-        {groupMode === "specific" &&
+        {isUmumSelected &&
+          groupMode === "specific" &&
           effectiveKelompok.map((kelompok) => (
             <input
               key={`hidden-kelompok-${kelompok}`}
@@ -879,59 +729,38 @@ export default function KegiatanFormModal({
           />
         ))}
 
-        {(jenjangMode === "all" ? availableJenjang : effectiveJenjang).map(
-          (jenjang) => (
-            <input
-              key={`hidden-jenjang-${jenjang}`}
-              type="hidden"
-              name="jenjang"
-              value={jenjang}
-            />
-          ),
-        )}
+        {isUmumSelected &&
+          (jenjangMode === "all" ? availableJenjang : effectiveJenjang).map(
+            (jenjang) => (
+              <input
+                key={`hidden-jenjang-${jenjang}`}
+                type="hidden"
+                name="jenjang"
+                value={jenjang}
+              />
+            ),
+          )}
 
         <input type="hidden" name="jenis_kelamin" value={jenisKelamin} />
 
         {/* Header */}
+
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-green px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                mode === "add"
-                  ? "bg-light-green text-primary-green"
-                  : "bg-status-info-bg text-status-info"
-              }`}
-            >
-              {mode === "add" ? (
-                <PlusIcon className="h-4 w-4" />
-              ) : (
-                <EditIcon className="h-4 w-4" />
-              )}
-            </span>
-
             <div className="min-w-0">
               <h2 className="text-ui-lg font-semibold leading-5 text-primary-text">
                 {mode === "add" ? "Tambah Kegiatan" : "Edit Kegiatan"}
               </h2>
+
               <p className="mt-0.5 text-ui-sm text-secondary-text">
                 Langkah {currentStep} dari 3
               </p>
             </div>
           </div>
-
-          <IconButton
-            type="button"
-            label="Tutup formulir"
-            variant="ghost"
-            size="md"
-            onClick={handleClose}
-            disabled={loading}
-          >
-            <CloseIcon className="h-4 w-4" />
-          </IconButton>
         </header>
 
         {/* Step indicator */}
+
         <div className="shrink-0 border-b border-border-green px-4 py-3 sm:px-5">
           <div className="grid grid-cols-3 gap-3">
             {STEPS.map((step) => {
@@ -944,7 +773,9 @@ export default function KegiatanFormModal({
                   key={step.number}
                   type="button"
                   onClick={() => {
-                    if (canVisit) goToStep(step.number);
+                    if (canVisit) {
+                      goToStep(step.number);
+                    }
                   }}
                   disabled={loading || !canVisit}
                   aria-current={active ? "step" : undefined}
@@ -966,11 +797,7 @@ export default function KegiatanFormModal({
                           : "bg-main-bg text-secondary-text"
                       }`}
                     >
-                      {completed ? (
-                        <CheckIcon className="h-3 w-3" />
-                      ) : (
-                        step.number
-                      )}
+                      {completed ? "✓" : step.number}
                     </span>
 
                     <span
@@ -987,815 +814,79 @@ export default function KegiatanFormModal({
           </div>
         </div>
 
-        {/* Form content */}
+        {/* Step content */}
+
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-          {/* STEP 1 */}
-          <section hidden={currentStep !== 1} className={styles.section}>
-            <SectionHeading
-              icon={<InfoIcon className="h-4 w-4" />}
-              title="Informasi Kegiatan"
-              description="Lengkapi nama, jadwal, dan lokasi pelaksanaan."
-            />
-
-            <div>
-              <label htmlFor="nama" className={styles.label}>
-                Nama kegiatan <span className="text-status-danger">*</span>
-              </label>
-              <input
-                id="nama"
-                name="nama"
-                type="text"
-                required
-                maxLength={150}
-                placeholder="Contoh: Pengajian Rutin"
-                value={activity.nama}
-                onChange={(event) => updateActivity("nama", event.target.value)}
-                disabled={loading}
-                aria-invalid={Boolean(getFieldError("nama"))}
-                className={styles.input}
-              />
-              {renderError(getFieldError("nama"))}
-            </div>
-
-            <div className={styles.divider}>
-              <h4 className="mb-3 text-ui-sm font-semibold text-primary-text">
-                Jadwal kegiatan
-              </h4>
-
-              <div className="grid grid-cols-2 gap-x-3 gap-y-3">
-                <div className="min-w-0">
-                  <label htmlFor="tanggal_mulai" className={styles.label}>
-                    Tanggal mulai <span className="text-status-danger">*</span>
-                  </label>
-                  <input
-                    id="tanggal_mulai"
-                    name="tanggal_mulai"
-                    type="date"
-                    required
-                    value={activity.tanggal_mulai}
-                    onChange={(event) =>
-                      updateActivity("tanggal_mulai", event.target.value)
-                    }
-                    disabled={loading}
-                    aria-invalid={Boolean(getFieldError("tanggal_mulai"))}
-                    className={styles.input}
-                  />
-                  {renderError(getFieldError("tanggal_mulai"))}
-                </div>
-
-                <div className="min-w-0">
-                  <label htmlFor="tanggal_selesai" className={styles.label}>
-                    Tanggal selesai{" "}
-                    <span className="text-status-danger">*</span>
-                  </label>
-                  <input
-                    id="tanggal_selesai"
-                    name="tanggal_selesai"
-                    type="date"
-                    required
-                    min={activity.tanggal_mulai || undefined}
-                    value={activity.tanggal_selesai}
-                    onChange={(event) =>
-                      updateActivity("tanggal_selesai", event.target.value)
-                    }
-                    disabled={loading}
-                    aria-invalid={Boolean(getFieldError("tanggal_selesai"))}
-                    className={styles.input}
-                  />
-                  {renderError(getFieldError("tanggal_selesai"))}
-                </div>
-
-                <div className="min-w-0">
-                  <label htmlFor="jam_mulai" className={styles.label}>
-                    Jam mulai <span className="text-status-danger">*</span>
-                  </label>
-                  <input
-                    id="jam_mulai"
-                    name="jam_mulai"
-                    type="time"
-                    required
-                    value={activity.jam_mulai}
-                    onChange={(event) =>
-                      updateActivity("jam_mulai", event.target.value)
-                    }
-                    disabled={loading}
-                    aria-invalid={Boolean(getFieldError("jam_mulai"))}
-                    className={styles.input}
-                  />
-                  {renderError(getFieldError("jam_mulai"))}
-                </div>
-
-                <div className="min-w-0">
-                  <label htmlFor="jam_selesai" className={styles.label}>
-                    Jam selesai <span className="text-status-danger">*</span>
-                  </label>
-                  <input
-                    id="jam_selesai"
-                    name="jam_selesai"
-                    type="time"
-                    required
-                    value={activity.jam_selesai}
-                    onChange={(event) =>
-                      updateActivity("jam_selesai", event.target.value)
-                    }
-                    disabled={loading}
-                    aria-invalid={Boolean(getFieldError("jam_selesai"))}
-                    className={styles.input}
-                  />
-                  {renderError(getFieldError("jam_selesai"))}
-                </div>
-              </div>
-            </div>
-
-            <div className={styles.divider}>
-              <label htmlFor="lokasi" className={styles.label}>
-                Lokasi kegiatan <span className="text-status-danger">*</span>
-              </label>
-              <input
-                id="lokasi"
-                name="lokasi"
-                type="text"
-                required
-                maxLength={200}
-                placeholder="Contoh: Balai Desa Pandak"
-                value={activity.lokasi}
-                onChange={(event) =>
-                  updateActivity("lokasi", event.target.value)
-                }
-                disabled={loading}
-                aria-invalid={Boolean(getFieldError("lokasi"))}
-                className={styles.input}
-              />
-              {renderError(getFieldError("lokasi"))}
-            </div>
-          </section>
-
-          {/* STEP 2 */}
-          <section hidden={currentStep !== 2} className={styles.section}>
-            <SectionHeading
-              icon={<LocationIcon className="h-4 w-4" />}
-              title="Sasaran Kegiatan"
-              description="Tentukan wilayah dan kriteria peserta kegiatan."
-            />
-
-            {/* Asal peserta */}
-            <div>
-              <div className="mb-2">
-                <h4 className={styles.sectionTitle}>
-                  Asal peserta <span className="text-status-danger">*</span>
-                </h4>
-                <p className={styles.description}>
-                  Pilih satu atau kedua kategori peserta.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                {ASAL_PESERTA_OPTIONS.map((asal) => {
-                  const checked = selectedAsalPeserta.includes(asal);
-
-                  return (
-                    <ChoiceLabel
-                      key={asal}
-                      checked={checked}
-                      disabled={loading}
-                    >
-                      <input
-                        type="checkbox"
-                        value={asal}
-                        checked={checked}
-                        onChange={() => toggleAsalPeserta(asal)}
-                        disabled={loading}
-                        className="h-3.5 w-3.5 shrink-0 accent-primary-green"
-                      />
-                      <span className={styles.optionText}>{asal}</span>
-                    </ChoiceLabel>
-                  );
-                })}
-              </div>
-
-              {selectedAsalPeserta.length === 0 && (
-                <p className="mt-1.5 text-ui-sm text-status-danger">
-                  Pilih minimal satu asal peserta.
-                </p>
-              )}
-            </div>
-
-            {/* Desa */}
-            <div className={styles.divider}>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <div>
-                  <h4 className={styles.sectionTitle}>
-                    Desa <span className="text-status-danger">*</span>
-                  </h4>
-                  <p className={styles.description}>
-                    {isSuperAdmin
-                      ? "Pilih desa yang menjadi sasaran kegiatan."
-                      : "Wilayah mengikuti profil admin."}
-                  </p>
-                </div>
-
-                {isSuperAdmin && (
-                  <span className="shrink-0 text-ui-sm tabular-nums text-secondary-text">
-                    {selectedDesa.length} dipilih
-                  </span>
-                )}
-              </div>
-
-              {isSuperAdmin ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {DESA_OPTIONS.map((desa) => {
-                    const checked = selectedDesa.includes(desa);
-
-                    return (
-                      <ChoiceLabel
-                        key={desa}
-                        checked={checked}
-                        disabled={loading}
-                      >
-                        <input
-                          type="checkbox"
-                          value={desa}
-                          checked={checked}
-                          onChange={() => toggleDesa(desa)}
-                          disabled={loading}
-                          className="h-3.5 w-3.5 shrink-0 accent-primary-green"
-                        />
-                        <span className={styles.optionText}>{desa}</span>
-                      </ChoiceLabel>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2.5 rounded-lg bg-light-green p-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-primary-green">
-                    <LocationIcon className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-ui-sm font-semibold text-primary-text">
-                      {desaAdmin || "Desa belum ditetapkan"}
-                    </p>
-                    <p className="text-ui-sm text-secondary-text">
-                      Mengikuti wilayah pada profil admin.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {renderError(fieldErrors.desa)}
-            </div>
-
-            {/* Kelompok */}
-            <div className={styles.divider}>
-              <div className="mb-2">
-                <h4 className={styles.sectionTitle}>Kelompok</h4>
-                <p className={styles.description}>
-                  Tentukan apakah kegiatan berlaku untuk semua kelompok atau
-                  kelompok tertentu.
-                </p>
-              </div>
-
-              {selectedDesa.length === 0 ? (
-                <p className="rounded-lg bg-main-bg px-3 py-3 text-ui-sm text-secondary-text">
-                  Pilih desa terlebih dahulu untuk menampilkan kelompok.
-                </p>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 gap-2">
-                    <ModeOption
-                      checked={groupMode === "all"}
-                      disabled={loading}
-                      title="Semua kelompok"
-                      description="Seluruh kelompok di desa terpilih."
-                      onClick={() => changeGroupMode("all")}
-                    />
-                    <ModeOption
-                      checked={groupMode === "specific"}
-                      disabled={loading}
-                      title="Kelompok tertentu"
-                      description="Pilih kelompok sasaran."
-                      onClick={() => changeGroupMode("specific")}
-                    />
-                  </div>
-
-                  {groupMode === "specific" && (
-                    <div className="mt-3 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="text-ui-sm font-semibold text-primary-text">
-                            Pilih kelompok
-                          </p>
-                          <p className="text-ui-sm text-secondary-text">
-                            {effectiveKelompok.length} dari{" "}
-                            {availableKelompok.length} dipilih
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={toggleAllKelompok}
-                          disabled={loading}
-                          className={styles.action}
-                        >
-                          {allKelompokSelected ? "Hapus semua" : "Pilih semua"}
-                        </button>
-                      </div>
-
-                      {selectedDesa.map((desa) => {
-                        const kelompokDesa =
-                          KELOMPOK_BY_DESA[
-                            desa as keyof typeof KELOMPOK_BY_DESA
-                          ] ?? [];
-
-                        const jumlahTerpilih = kelompokDesa.filter((item) =>
-                          effectiveKelompok.includes(item),
-                        ).length;
-
-                        return (
-                          <div
-                            key={desa}
-                            className="border-t border-border-green pt-3 first:border-0 first:pt-0"
-                          >
-                            <div className="mb-2 flex items-center justify-between gap-2">
-                              <h5 className="text-ui-sm font-semibold text-primary-text">
-                                {desa}
-                              </h5>
-                              <span className="text-ui-sm tabular-nums text-secondary-text">
-                                {jumlahTerpilih}/{kelompokDesa.length}
-                              </span>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-2">
-                              {kelompokDesa.map((kelompok) => {
-                                const checked =
-                                  effectiveKelompok.includes(kelompok);
-
-                                return (
-                                  <ChoiceLabel
-                                    key={`${desa}-${kelompok}`}
-                                    checked={checked}
-                                    disabled={loading}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      value={kelompok}
-                                      checked={checked}
-                                      onChange={() => toggleKelompok(kelompok)}
-                                      disabled={loading}
-                                      className="h-3.5 w-3.5 shrink-0 accent-primary-green"
-                                    />
-                                    <span className={styles.optionText}>
-                                      {kelompok}
-                                    </span>
-                                  </ChoiceLabel>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {groupMode === "all" && (
-                    <p className="mt-2 rounded-lg bg-main-bg px-3 py-2 text-ui-sm text-secondary-text">
-                      Berlaku untuk seluruh kelompok di{" "}
-                      {selectedDesa.length === 1
-                        ? `Desa ${selectedDesa[0]}.`
-                        : `${selectedDesa.length} desa terpilih.`}
-                    </p>
-                  )}
-                </>
-              )}
-
-              {renderError(fieldErrors.kelompok)}
-            </div>
-
-            {/* Kelas */}
-            <div className={styles.divider}>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <div>
-                  <h4 className={styles.sectionTitle}>Kelas peserta</h4>
-                  <p className={styles.description}>
-                    Pilih kelas yang menjadi sasaran kegiatan.
-                  </p>
-                </div>
-                <span className="shrink-0 text-ui-sm text-secondary-text">
-                  {kelasLabel}
-                </span>
-              </div>
-
-              <div className="mb-2 flex justify-end">
-                <button
-                  type="button"
-                  onClick={toggleAllKelas}
-                  disabled={
-                    loading || selectedKelas.length === 0 || allKelasSelected
-                  }
-                  className={styles.action}
-                >
-                  {selectedKelas.length === 0 || allKelasSelected
-                    ? "Semua kelas dipilih"
-                    : "Pilih semua kelas"}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                {KELAS_OPTIONS.map((kelas) => {
-                  const checked = selectedKelasEffective.includes(kelas);
-                  const jumlahJenjang = JENJANG_BY_KELAS[kelas]?.length ?? 0;
-
-                  return (
-                    <ChoiceLabel
-                      key={kelas}
-                      checked={checked}
-                      disabled={loading}
-                    >
-                      <input
-                        type="checkbox"
-                        value={kelas}
-                        checked={checked}
-                        onChange={() => toggleKelas(kelas)}
-                        disabled={loading}
-                        className="h-3.5 w-3.5 shrink-0 accent-primary-green"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-ui-sm font-medium text-primary-text">
-                          {kelas}
-                        </span>
-                        <span className="mt-0.5 block text-ui-xs text-secondary-text">
-                          {jumlahJenjang > 0
-                            ? `${jumlahJenjang} jenjang`
-                            : "Tidak memiliki jenjang"}
-                        </span>
-                      </span>
-                    </ChoiceLabel>
-                  );
-                })}
-              </div>
-
-              {renderError(fieldErrors.kelas)}
-            </div>
-
-            {/* Jenjang */}
-            <div className={styles.divider}>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <div>
-                  <h4 className={styles.sectionTitle}>Jenjang peserta</h4>
-                  <p className={styles.description}>
-                    Atur jenjang dari kelas yang sudah dipilih.
-                  </p>
-                </div>
-                <span className="shrink-0 text-ui-sm text-secondary-text">
-                  {jenjangLabel}
-                </span>
-              </div>
-
-              {selectedKelasEffective.length === 0 ? (
-                <p className="rounded-lg bg-main-bg px-3 py-3 text-ui-sm text-secondary-text">
-                  Pilih kelas terlebih dahulu.
-                </p>
-              ) : availableJenjang.length === 0 ? (
-                <p className="rounded-lg bg-main-bg px-3 py-3 text-ui-sm text-secondary-text">
-                  Kelas yang dipilih tidak memiliki pilihan jenjang.
-                </p>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 gap-2">
-                    <ModeOption
-                      checked={jenjangMode === "all"}
-                      disabled={loading}
-                      title="Semua jenjang"
-                      description="Seluruh jenjang dari kelas terpilih."
-                      onClick={() => changeJenjangMode("all")}
-                    />
-                    <ModeOption
-                      checked={jenjangMode === "specific"}
-                      disabled={loading}
-                      title="Jenjang tertentu"
-                      description="Pilih jenjang sesuai sasaran."
-                      onClick={() => changeJenjangMode("specific")}
-                    />
-                  </div>
-
-                  {jenjangMode === "specific" && (
-                    <div className="mt-3 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="text-ui-sm font-semibold text-primary-text">
-                            Pilih jenjang
-                          </p>
-                          <p className="text-ui-sm text-secondary-text">
-                            {effectiveJenjang.length} dari{" "}
-                            {availableJenjang.length} dipilih
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={toggleAllJenjang}
-                          disabled={loading}
-                          className={styles.action}
-                        >
-                          {allJenjangSelected ? "Hapus semua" : "Pilih semua"}
-                        </button>
-                      </div>
-
-                      {selectedKelasEffective.map((kelas) => {
-                        const jenjangKelas = JENJANG_BY_KELAS[kelas] ?? [];
-
-                        if (jenjangKelas.length === 0) return null;
-
-                        const jumlahTerpilih = jenjangKelas.filter((jenjang) =>
-                          effectiveJenjang.includes(jenjang),
-                        ).length;
-
-                        const semuaJenjangKelasDipilih = jenjangKelas.every(
-                          (jenjang) => effectiveJenjang.includes(jenjang),
-                        );
-
-                        return (
-                          <div
-                            key={kelas}
-                            className="border-t border-border-green pt-3 first:border-0 first:pt-0"
-                          >
-                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                              <div>
-                                <h5 className="text-ui-sm font-semibold text-primary-text">
-                                  {kelas}
-                                </h5>
-                                <p className="text-ui-xs text-secondary-text">
-                                  {jumlahTerpilih}/{jenjangKelas.length} dipilih
-                                </p>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => toggleAllJenjangForKelas(kelas)}
-                                disabled={loading}
-                                className={styles.action}
-                              >
-                                {semuaJenjangKelasDipilih
-                                  ? "Batal pilih semua"
-                                  : "Pilih semua"}
-                              </button>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-2">
-                              {jenjangKelas.map((jenjang) => {
-                                const checked =
-                                  effectiveJenjang.includes(jenjang);
-
-                                return (
-                                  <ChoiceLabel
-                                    key={`${kelas}-${jenjang}`}
-                                    checked={checked}
-                                    disabled={loading}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      value={jenjang}
-                                      checked={checked}
-                                      onChange={() => toggleJenjang(jenjang)}
-                                      disabled={loading}
-                                      className="h-3.5 w-3.5 shrink-0 accent-primary-green"
-                                    />
-                                    <span className={styles.optionText}>
-                                      {jenjang}
-                                    </span>
-                                  </ChoiceLabel>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {jenjangMode === "all" && (
-                    <p className="mt-2 rounded-lg bg-main-bg px-3 py-2 text-ui-sm text-secondary-text">
-                      Semua jenjang dari kelas terpilih akan menjadi sasaran.
-                    </p>
-                  )}
-                </>
-              )}
-
-              {renderError(jenjangFieldError)}
-            </div>
-
-            {/* Jenis kelamin */}
-            <div className={styles.divider}>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <div>
-                  <h4 className={styles.sectionTitle}>Jenis kelamin</h4>
-                  <p className={styles.description}>
-                    Tentukan jenis kelamin peserta.
-                  </p>
-                </div>
-                <span className="shrink-0 text-ui-sm text-secondary-text">
-                  {jenisKelaminLabel}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                {(["", ...JENIS_KELAMIN_OPTIONS] as string[]).map((option) => {
-                  const checked = jenisKelamin === option;
-
-                  return (
-                    <label
-                      key={option || "semua"}
-                      className={`flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 transition ${
-                        checked ? styles.selected : styles.unselected
-                      } ${loading ? "cursor-not-allowed opacity-60" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        value={option}
-                        checked={checked}
-                        onChange={() => {
-                          setJenisKelamin(option);
-                          setStepError("");
-                        }}
-                        disabled={loading}
-                        className="h-3.5 w-3.5 shrink-0 accent-primary-green"
-                      />
-                      <span className="wrap-break-word text-center text-ui-sm font-medium text-primary-text">
-                        {option || "Semua"}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-
-              {renderError(fieldErrors.jenis_kelamin)}
-            </div>
-          </section>
-
-          {/* STEP 3 */}
-          <section hidden={currentStep !== 3} className={styles.section}>
-            <SectionHeading
-              icon={<CheckIcon className="h-4 w-4" />}
-              title="Periksa Kembali"
-              description="Pastikan informasi dan sasaran kegiatan sudah sesuai."
-            />
-
-            {/* Informasi kegiatan */}
-            <div className="rounded-xl border border-border-green p-3.5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h4 className={styles.sectionTitle}>Informasi kegiatan</h4>
-                <SectionAction onClick={() => goToStep(1)} disabled={loading} />
-              </div>
-
-              <div className="space-y-3">
-                <SummaryValue label="Nama kegiatan">
-                  {activity.nama.trim() || "Belum diisi"}
-                </SummaryValue>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <SummaryValue label="Tanggal mulai">
-                    {formatDate(activity.tanggal_mulai)}
-                  </SummaryValue>
-                  <SummaryValue label="Tanggal selesai">
-                    {formatDate(activity.tanggal_selesai)}
-                  </SummaryValue>
-                  <SummaryValue label="Jam mulai">
-                    {formatTime(activity.jam_mulai)}
-                  </SummaryValue>
-                  <SummaryValue label="Jam selesai">
-                    {formatTime(activity.jam_selesai)}
-                  </SummaryValue>
-                </div>
-
-                <div className="border-t border-border-green pt-2.5">
-                  <SummaryValue label="Lokasi">
-                    {activity.lokasi.trim() || "Belum diisi"}
-                  </SummaryValue>
-                </div>
-              </div>
-            </div>
-
-            {/* Sasaran peserta */}
-            <div className="rounded-xl border border-border-green p-3.5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h4 className={styles.sectionTitle}>Sasaran peserta</h4>
-                <SectionAction onClick={() => goToStep(2)} disabled={loading} />
-              </div>
-
-              <div className="space-y-3">
-                <SummaryValue label="Asal peserta">
-                  {asalPesertaLabel}
-                </SummaryValue>
-
-                <div className="border-t border-border-green pt-3">
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <p className="text-ui-sm text-secondary-text">Desa</p>
-                    <span className="text-ui-sm text-secondary-text">
-                      {selectedDesa.length} dipilih
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedDesa.map((desa) => (
-                      <span
-                        key={desa}
-                        className="rounded-md bg-light-green px-2 py-1 text-ui-sm font-medium text-primary-green"
-                      >
-                        {desa}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="border-t border-border-green pt-3">
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <p className="text-ui-sm text-secondary-text">Kelompok</p>
-                    <span className="text-ui-sm text-secondary-text">
-                      {groupMode === "all"
-                        ? "Semua kelompok"
-                        : `${effectiveKelompok.length} dipilih`}
-                    </span>
-                  </div>
-
-                  {groupMode === "all" ? (
-                    <p className="text-ui-sm font-medium text-primary-text">
-                      Seluruh kelompok di desa terpilih
-                    </p>
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                      {effectiveKelompok.map((kelompok) => (
-                        <span
-                          key={kelompok}
-                          className="rounded-md bg-main-bg px-2 py-1 text-ui-sm font-medium text-primary-text"
-                        >
-                          {kelompok}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="border-t border-border-green pt-3">
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <p className="text-ui-sm text-secondary-text">
-                      Kelas dan jenjang
-                    </p>
-                    <span className="text-ui-sm text-secondary-text">
-                      {kelasLabel} · {jenjangLabel}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2">
-                    {selectedKelasEffective.map((kelas) => {
-                      const jenjangKelas = JENJANG_BY_KELAS[kelas] ?? [];
-
-                      const jenjangSummary =
-                        jenjangMode === "all"
-                          ? jenjangKelas
-                          : jenjangKelas.filter((jenjang) =>
-                              effectiveJenjang.includes(jenjang),
-                            );
-
-                      return (
-                        <div key={kelas}>
-                          <p className="text-ui-sm font-medium text-primary-text">
-                            {kelas}
-                          </p>
-
-                          {jenjangKelas.length > 0 && (
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              {jenjangSummary.map((jenjang) => (
-                                <span
-                                  key={`${kelas}-${jenjang}`}
-                                  className="rounded-md bg-main-bg px-2 py-1 text-ui-xs text-secondary-text"
-                                >
-                                  {jenjang}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="border-t border-border-green pt-3">
-                  <SummaryValue label="Jenis kelamin">
-                    {jenisKelaminLabel}
-                  </SummaryValue>
-                </div>
-              </div>
-            </div>
-
-            {/* Catatan */}
-            <div className="flex items-start gap-2 rounded-lg bg-light-green px-3 py-2.5">
-              <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-green" />
-              <p className="text-ui-sm leading-4 text-primary-green">
-                Pastikan informasi dan sasaran sudah sesuai. Data hanya dikirim
-                setelah kamu menekan tombol simpan.
-              </p>
-            </div>
-          </section>
+          <ActivityInfoStep
+            hidden={currentStep !== 1}
+            activity={activity}
+            loading={loading}
+            fieldErrors={fieldErrors}
+            getFieldError={getFieldError}
+            updateActivity={updateActivity}
+          />
+
+          <TargetStep
+            hidden={currentStep !== 2}
+            loading={loading}
+            isSuperAdmin={isSuperAdmin}
+            desaAdmin={desaAdmin}
+            selectedAsalPeserta={selectedAsalPeserta}
+            toggleAsalPeserta={toggleAsalPeserta}
+            selectedDesa={selectedDesa}
+            toggleDesa={toggleDesa}
+            selectedKelompok={selectedKelompok}
+            effectiveKelompok={effectiveKelompok}
+            availableKelompok={availableKelompok}
+            allKelompokSelected={allKelompokSelected}
+            groupMode={groupMode}
+            changeGroupMode={changeGroupMode}
+            toggleKelompok={toggleKelompok}
+            toggleAllKelompok={toggleAllKelompok}
+            availableKelas={availableKelas}
+            selectedKelasEffective={selectedKelasEffective}
+            selectedKelas={selectedKelas}
+            allKelasSelected={allKelasSelected}
+            kelasLabel={kelasLabel}
+            toggleKelas={toggleKelas}
+            toggleAllKelas={toggleAllKelas}
+            isUmumSelected={isUmumSelected}
+            isPondokSelected={isPondokSelected}
+            isPondokOnly={isPondokOnly}
+            availableJenjang={availableJenjang}
+            effectiveJenjang={effectiveJenjang}
+            allJenjangSelected={allJenjangSelected}
+            jenjangMode={jenjangMode}
+            jenjangLabel={jenjangLabel}
+            changeJenjangMode={changeJenjangMode}
+            toggleJenjang={toggleJenjang}
+            toggleAllJenjang={toggleAllJenjang}
+            toggleAllJenjangForKelas={toggleAllJenjangForKelas}
+            jenisKelamin={jenisKelamin}
+            setJenisKelamin={setJenisKelamin}
+            fieldErrors={fieldErrors}
+            jenjangFieldError={jenjangFieldError}
+            setStepError={setStepError}
+          />
+
+          <ConfirmationStep
+            hidden={currentStep !== 3}
+            activity={activity}
+            selectedAsalPeserta={selectedAsalPeserta}
+            asalPesertaLabel={asalPesertaLabel}
+            selectedDesa={selectedDesa}
+            isUmumSelected={isUmumSelected}
+            groupMode={groupMode}
+            effectiveKelompok={effectiveKelompok}
+            selectedKelasEffective={selectedKelasEffective}
+            kelasLabel={kelasLabel}
+            jenjangMode={jenjangMode}
+            jenjangLabel={jenjangLabel}
+            effectiveJenjang={effectiveJenjang}
+            jenisKelaminLabel={jenisKelaminLabel}
+            goToStep={goToStep}
+            loading={loading}
+          />
 
           {(stepError || error) && (
             <div
@@ -1808,76 +899,16 @@ export default function KegiatanFormModal({
         </div>
 
         {/* Footer */}
-        <footer className="flex shrink-0 flex-col gap-2.5 border-t border-border-green bg-card-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <p className="text-ui-sm leading-4 text-secondary-text">
-            {currentStep < 3 ? (
-              <>
-                <span className="text-status-danger">*</span> Wajib diisi
-              </>
-            ) : (
-              "Periksa ringkasan sebelum konfirmasi."
-            )}
-          </p>
 
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={handleClose}
-              disabled={loading}
-              className="w-full sm:w-auto"
-            >
-              Batal
-            </Button>
-
-            {currentStep > 1 && (
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                onClick={() => goToStep(currentStep - 1)}
-                disabled={loading}
-                leftIcon={<ChevronLeftIcon className="h-4 w-4" />}
-                className="w-full sm:w-auto"
-              >
-                Kembali
-              </Button>
-            )}
-
-            {currentStep < 3 ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                onClick={handleNext}
-                disabled={loading}
-                rightIcon={<ChevronRightIcon className="h-4 w-4" />}
-                className="w-full sm:w-auto"
-              >
-                Lanjut
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                disabled={!canSubmit}
-                isLoading={loading}
-                leftIcon={
-                  !loading ? <CheckIcon className="h-4 w-4" /> : undefined
-                }
-                className="w-full sm:min-w-36 sm:w-auto"
-              >
-                {loading
-                  ? "Menyimpan..."
-                  : mode === "add"
-                    ? "Simpan Kegiatan"
-                    : "Simpan Perubahan"}
-              </Button>
-            )}
-          </div>
-        </footer>
+        <FormFooter
+          currentStep={currentStep}
+          mode={mode}
+          loading={loading}
+          canSubmit={canSubmit}
+          handleClose={handleClose}
+          handleNext={handleNext}
+          goToStep={goToStep}
+        />
       </form>
     </ModalWrapper>
   );

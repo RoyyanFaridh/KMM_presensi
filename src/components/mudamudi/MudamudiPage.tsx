@@ -47,6 +47,7 @@ type Props = {
 };
 
 type ExportMode = "excel" | "qr";
+type ImportMode = "umum" | "pondok";
 type DataTab = "umum" | "pondok";
 
 function ExcelIcon() {
@@ -77,19 +78,27 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
   const router = useRouter();
 
   const exportDropdownRef = useRef<HTMLDivElement>(null);
+  const importDropdownRef = useRef<HTMLDivElement>(null);
   const submittingRef = useRef(false);
 
   const [modal, setModal] = useState<ModalState | null>(null);
   const [detailData, setDetailData] = useState<Mudamudi | null>(null);
   const [qrData, setQrData] = useState<Mudamudi | null>(null);
 
+  // Export
   const [showExportModal, setShowExportModal] = useState(false);
   const [showExportDropdown, setShowExportDropdown] = useState(false);
   const [exportMode, setExportMode] = useState<ExportMode>("excel");
-  const [showImportModal, setShowImportModal] = useState(false);
 
+  // Import
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [showImportDropdown, setShowImportDropdown] = useState(false);
+  const [importMode, setImportMode] = useState<ImportMode>("umum");
+
+  // Tab data
   const [activeTab, setActiveTab] = useState<DataTab>("umum");
 
+  // Form
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -119,8 +128,6 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     const nextTab = tab as DataTab;
 
     setActiveTab(nextTab);
-
-    // Asal peserta sudah ditentukan oleh tab.
     filter.setFilterAsalPeserta([]);
 
     // Data Pondok tidak menggunakan data lokasi dan jenjang.
@@ -131,14 +138,23 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     }
   }
 
-  // Menutup dropdown export ketika klik di luar area dropdown.
+  // Menutup dropdown ketika klik di luar area dropdown.
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
+      const target = event.target as Node;
+
       if (
         exportDropdownRef.current &&
-        !exportDropdownRef.current.contains(event.target as Node)
+        !exportDropdownRef.current.contains(target)
       ) {
         setShowExportDropdown(false);
+      }
+
+      if (
+        importDropdownRef.current &&
+        !importDropdownRef.current.contains(target)
+      ) {
+        setShowImportDropdown(false);
       }
     }
 
@@ -149,13 +165,14 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     };
   }, []);
 
-  // Menutup dropdown export dengan tombol Escape.
+  // Menutup dropdown dengan tombol Escape.
   useEffect(() => {
-    if (!showExportDropdown) return;
+    if (!showExportDropdown && !showImportDropdown) return;
 
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setShowExportDropdown(false);
+        setShowImportDropdown(false);
       }
     }
 
@@ -164,7 +181,7 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     return () => {
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [showExportDropdown]);
+  }, [showExportDropdown, showImportDropdown]);
 
   function closeModal() {
     if (submittingRef.current) return;
@@ -216,10 +233,21 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
     setModal({ type: "delete", data });
   }
 
+  // Membuka modal Export sesuai jenis ekspor.
   function openExportModal(mode: ExportMode) {
     setExportMode(mode);
     setShowExportDropdown(false);
     setShowExportModal(true);
+  }
+
+  // Membuka modal Import sesuai asal peserta.
+  function openImportModal(mode: ImportMode) {
+    // Admin Desa hanya boleh mengakses Import Generus.
+    if (mode === "pondok" && !isSuperAdmin) return;
+
+    setImportMode(mode);
+    setShowImportDropdown(false);
+    setShowImportModal(true);
   }
 
   function getValidatedFormData(form: HTMLFormElement) {
@@ -352,7 +380,6 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
   function renderDataPanel(tab: DataTab) {
     const asalPeserta = tab === "umum" ? "Umum" : "Pondok";
 
-    // Pisahkan data berdasarkan tab setelah filter umum diterapkan.
     const tabData = filter.displayedData.filter(
       (item) => item.asal_peserta === asalPeserta,
     );
@@ -410,31 +437,119 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
         className="shrink-0"
         actions={
           <>
-            {/* Import */}
-            <button
-              type="button"
-              onClick={() => setShowImportModal(true)}
-              aria-label="Import data"
-              title="Import data"
-              className={[
-                "inline-flex h-9 w-9 shrink-0 items-center justify-center",
-                "rounded-xl border border-border-green bg-white",
-                "text-primary-text shadow-xs transition-colors",
-                "hover:border-accent-green/50 hover:bg-main-bg",
-                "active:bg-light-green",
-                "md:h-9 md:w-auto md:gap-1.5 md:px-3.5",
-                "md:text-ui-lg md:font-medium",
-              ].join(" ")}
-            >
-              <UploadIcon className="h-4 w-4" />
-              <span className="hidden md:inline">Import</span>
-            </button>
+            {/* Import dropdown */}
+            <div ref={importDropdownRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportDropdown((current) => !current);
+                  setShowExportDropdown(false);
+                }}
+                aria-label="Import data"
+                aria-expanded={showImportDropdown}
+                aria-haspopup="menu"
+                title="Import data"
+                className={[
+                  "inline-flex h-9 min-w-9 shrink-0 items-center justify-center",
+                  "gap-2 rounded-xl border border-border-green bg-white",
+                  "px-2.5 text-primary-text shadow-xs transition-colors",
+                  "hover:border-accent-green/50 hover:bg-main-bg",
+                  "active:bg-light-green",
+                  "md:min-w-26 md:px-3.5",
+                ].join(" ")}
+              >
+                <UploadIcon className="h-4 w-4" />
+
+                <span className="hidden text-ui-lg font-medium md:inline">
+                  Import
+                </span>
+
+                <ChevronDownIcon
+                  className={`hidden h-3.5 w-3.5 transition-transform duration-200 md:block ${
+                    showImportDropdown ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {showImportDropdown && (
+                <div
+                  role="menu"
+                  aria-label="Pilihan impor"
+                  className={[
+                    "absolute right-0 z-50 mt-2 w-56 overflow-hidden",
+                    "rounded-xl border border-border-green bg-white p-1.5",
+                    "shadow-lg",
+                  ].join(" ")}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => openImportModal("umum")}
+                    className={[
+                      "flex w-full items-center gap-3 rounded-lg px-3 py-2.5",
+                      "text-left transition-colors hover:bg-main-bg",
+                      "focus-visible:outline-none focus-visible:ring-2",
+                      "focus-visible:ring-accent-green/50",
+                    ].join(" ")}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-green bg-light-green text-primary-green">
+                      <ExcelIcon />
+                    </span>
+
+                    <span className="min-w-0">
+                      <span className="block text-ui-lg font-semibold text-primary-text">
+                        Import Generus
+                      </span>
+
+                      <span className="mt-0.5 block text-ui-sm text-secondary-text">
+                        Impor data Generus Umum
+                      </span>
+                    </span>
+                  </button>
+
+                  {isSuperAdmin && (
+                    <>
+                      <div className="my-1 border-t border-border-green" />
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => openImportModal("pondok")}
+                        className={[
+                          "flex w-full items-center gap-3 rounded-lg px-3 py-2.5",
+                          "text-left transition-colors hover:bg-main-bg",
+                          "focus-visible:outline-none focus-visible:ring-2",
+                          "focus-visible:ring-accent-green/50",
+                        ].join(" ")}
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-green bg-light-green text-primary-green">
+                          <ExcelIcon />
+                        </span>
+
+                        <span className="min-w-0">
+                          <span className="block text-ui-lg font-semibold text-primary-text">
+                            Import Pondok
+                          </span>
+
+                          <span className="mt-0.5 block text-ui-sm text-secondary-text">
+                            Impor data peserta Pondok
+                          </span>
+                        </span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Export dropdown */}
             <div ref={exportDropdownRef} className="relative">
               <button
                 type="button"
-                onClick={() => setShowExportDropdown((current) => !current)}
+                onClick={() => {
+                  setShowExportDropdown((current) => !current);
+                  setShowImportDropdown(false);
+                }}
                 aria-label="Export data"
                 aria-expanded={showExportDropdown}
                 aria-haspopup="menu"
@@ -553,6 +668,7 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
         }
       />
 
+      {/* Tab Generus dan Pondok */}
       {isSuperAdmin ? (
         <Tabs
           selectedKey={activeTab}
@@ -595,6 +711,7 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
       {/* QR */}
       {qrData && <MudamudiQRModal data={qrData} onClose={closeQRModal} />}
 
+      {/* Tambah */}
       {modal?.type === "add" && (
         <MudamudiFormModal
           mode="add"
@@ -647,6 +764,8 @@ export default function MudamudiPage({ initialData, adminDesa }: Props) {
       {/* Import */}
       {showImportModal && (
         <ImportModal
+          initialMode={importMode}
+          adminDesa={adminDesa}
           onClose={() => setShowImportModal(false)}
           onSuccess={handleImportSuccess}
         />

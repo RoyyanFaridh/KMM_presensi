@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { Mudamudi } from "./types";
+import type { Mudamudi } from "./types";
 
 import {
   ASAL_PESERTA_OPTIONS,
@@ -8,6 +8,8 @@ import {
   JENJANG_OPTIONS,
   JENJANG_BY_KELAS,
   KELOMPOK_BY_DESA,
+  KELAS_OPTIONS,
+  PONDOK_KELAS_OPTIONS,
   calculateKelasFromJenjang,
 } from "./constants";
 
@@ -36,6 +38,10 @@ const FONT_NAME = "Arial";
 const FONT_SIZE = 10;
 const VALIDATION_LAST_ROW = 1000;
 
+const ALL_KELAS_OPTIONS = Array.from(
+  new Set([...KELAS_OPTIONS, ...PONDOK_KELAS_OPTIONS]),
+);
+
 const BORDER_STYLE: Partial<ExcelJS.Borders> = {
   top: { style: "thin", color: { argb: "FFD9D9D9" } },
   bottom: { style: "thin", color: { argb: "FFD9D9D9" } },
@@ -43,19 +49,12 @@ const BORDER_STYLE: Partial<ExcelJS.Borders> = {
   right: { style: "thin", color: { argb: "FFD9D9D9" } },
 };
 
-/**
- * Mapping jenjang ke kelas berdasarkan constants.ts.
- */
 const JENJANG_KELAS_MAP: Record<string, string> = Object.fromEntries(
   Object.entries(JENJANG_BY_KELAS).flatMap(([kelas, jenjangList]) =>
     jenjangList.map((jenjang) => [jenjang, kelas]),
   ),
 );
 
-/**
- * Mengambil urutan kelompok berdasarkan desa.
- * Nilai null atau tidak dikenal ditempatkan di urutan terakhir.
- */
 function getKelompokIndex(
   desa: string | null,
   kelompok: string | null,
@@ -71,16 +70,24 @@ function getKelompokIndex(
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 }
 
-/**
- * Mengambil urutan desa.
- * Nilai null atau tidak dikenal ditempatkan di urutan terakhir.
- */
 function getDesaIndex(desa: string | null): number {
   if (!desa) return Number.MAX_SAFE_INTEGER;
 
   const index = (DESA_OPTIONS as readonly string[]).indexOf(desa);
 
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+function normalizeAsalPeserta(value: string | null | undefined): string {
+  if (!value?.trim()) return "Umum";
+
+  const normalized = value.trim().toLocaleLowerCase("id-ID");
+
+  return (
+    ASAL_PESERTA_OPTIONS.find(
+      (option) => option.toLocaleLowerCase("id-ID") === normalized,
+    ) ?? "Umum"
+  );
 }
 
 /**
@@ -93,12 +100,10 @@ function sortByDesaThenKelompokThenNama(data: Mudamudi[]): Mudamudi[] {
     const asalA = normalizeAsalPeserta(a.asal_peserta);
     const asalB = normalizeAsalPeserta(b.asal_peserta);
 
-    // Umum ditampilkan lebih dahulu daripada Pondok.
     if (asalA !== asalB) {
       return asalA === "Umum" ? -1 : 1;
     }
 
-    // Pondok tidak memiliki desa dan kelompok.
     if (asalA === "Pondok") {
       return a.nama.localeCompare(b.nama, "id", {
         sensitivity: "base",
@@ -134,20 +139,6 @@ function toCapitalEachWord(value: string | null | undefined): string {
     );
 }
 
-function normalizeAsalPeserta(value: string | null | undefined): string {
-  if (!value?.trim()) {
-    return "Umum";
-  }
-
-  const normalized = value.trim().toLocaleLowerCase("id-ID");
-
-  return (
-    ASAL_PESERTA_OPTIONS.find(
-      (option) => option.toLocaleLowerCase("id-ID") === normalized,
-    ) ?? "Umum"
-  );
-}
-
 function getTimestamp(): string {
   const now = new Date();
 
@@ -175,7 +166,7 @@ function setCellAlignment(
 
 function applyDataValidation(
   sheet: ExcelJS.Worksheet,
-  column: "E" | "F" | "K",
+  column: "E" | "F" | "K" | "L",
   values: readonly string[],
   promptTitle: string,
   prompt: string,
@@ -200,22 +191,21 @@ function applyDataValidation(
 
 /**
  * Kolom K = Jenjang
- * Kolom L = Kelas hasil formula
- * Kolom N = Kelas Awal (hidden, fallback)
+ * Kolom L = Kelas
  *
- * Untuk Umum:
- * Kelas dihitung berdasarkan jenjang.
+ * Umum:
+ * Kelas dihitung dari Jenjang menggunakan formula.
  *
- * Untuk Pondok:
- * Jenjang kosong, sehingga kelas menggunakan Kelas Awal.
+ * Pondok:
+ * Kelas ditulis langsung sebagai nilai biasa,
+ * sehingga bisa diedit tanpa memerlukan Jenjang.
  */
 function getKelasFormula(rowNumber: number): string {
   const jenjangCell = `K${rowNumber}`;
-  const kelasAwalCell = `N${rowNumber}`;
 
   const mappings = Object.entries(JENJANG_KELAS_MAP);
 
-  let formula = kelasAwalCell;
+  let formula = '""';
 
   for (let index = mappings.length - 1; index >= 0; index--) {
     const [jenjang, kelas] = mappings[index];
@@ -223,7 +213,7 @@ function getKelasFormula(rowNumber: number): string {
     formula = `IF(${jenjangCell}="${jenjang}","${kelas}",${formula})`;
   }
 
-  return `IF(${jenjangCell}="","${kelasAwalCell}",${formula})`;
+  return `IF(${jenjangCell}="","",${formula})`;
 }
 
 function getKelasFormulaResult(
@@ -248,9 +238,10 @@ function unlockEditableCells(sheet: ExcelJS.Worksheet): void {
    * I = No HP
    * J = Pekerjaan
    * K = Jenjang
-   * L = Kelas (formula, locked)
+   * L = Kelas
    * M = Alamat
-   * N = Kelas Awal (hidden, locked)
+   *
+   * Kolom L dibuat editable agar kelas Pondok dapat diubah.
    */
   const editableColumns = [
     "A",
@@ -264,6 +255,7 @@ function unlockEditableCells(sheet: ExcelJS.Worksheet): void {
     "I",
     "J",
     "K",
+    "L",
     "M",
   ];
 
@@ -273,14 +265,6 @@ function unlockEditableCells(sheet: ExcelJS.Worksheet): void {
         locked: false,
       };
     });
-
-    sheet.getCell(`L${rowNumber}`).protection = {
-      locked: true,
-    };
-
-    sheet.getCell(`N${rowNumber}`).protection = {
-      locked: true,
-    };
   }
 }
 
@@ -292,10 +276,11 @@ export async function exportPresensiExcel({
   const activeData = data.filter((item) => !item.deleted_at);
 
   // Admin desa hanya dapat mengekspor data desanya.
-  // Pondok tidak ikut masuk karena desa bernilai null.
-  const scopedData = adminDesa
-    ? activeData.filter((item) => item.desa === adminDesa)
-    : activeData;
+  // Admin daerah dapat mengekspor seluruh data termasuk Pondok.
+  const scopedData =
+    adminDesa === null
+      ? activeData
+      : activeData.filter((item) => item.desa === adminDesa);
 
   const sorted = sortByDesaThenKelompokThenNama(scopedData);
 
@@ -321,8 +306,6 @@ export async function exportPresensiExcel({
     },
   });
 
-  // Struktur kolom mengikuti HEADER.
-  // N digunakan untuk menyimpan Kelas Awal dan disembunyikan.
   sheet.columns = [
     { key: "no", width: 6 },
     { key: "desa", width: 16 },
@@ -337,10 +320,9 @@ export async function exportPresensiExcel({
     { key: "jenjang", width: 16 },
     { key: "kelas", width: 18 },
     { key: "alamat", width: 38 },
-    { key: "kelas_awal", width: 18, hidden: true },
   ];
 
-  const headerRow = sheet.addRow([...HEADER, "Kelas Awal"]);
+  const headerRow = sheet.addRow([...HEADER]);
 
   headerRow.height = 30;
 
@@ -357,26 +339,31 @@ export async function exportPresensiExcel({
 
   sorted.forEach((item, index) => {
     const rowNumber = index + 2;
+    const asalPeserta = normalizeAsalPeserta(item.asal_peserta);
     const kelasAwal = item.kelas ?? "";
+
+    const kelasCell =
+      asalPeserta === "Pondok"
+        ? kelasAwal
+        : {
+            formula: getKelasFormula(rowNumber),
+            result: getKelasFormulaResult(item.jenjang, kelasAwal),
+          };
 
     const row = sheet.addRow([
       index + 1,
       item.desa ?? "",
       item.kelompok ?? "",
       toCapitalEachWord(item.nama),
-      normalizeAsalPeserta(item.asal_peserta),
+      asalPeserta,
       item.jenis_kelamin ?? "",
       item.tempat_lahir ?? "",
       item.tahun_lahir !== null ? item.tahun_lahir : "",
       item.no_hp == null ? "" : String(item.no_hp),
       item.pekerjaan ?? "",
       item.jenjang ?? "",
-      {
-        formula: getKelasFormula(rowNumber),
-        result: getKelasFormulaResult(item.jenjang, kelasAwal),
-      },
+      kelasCell,
       item.alamat ?? "",
-      kelasAwal,
     ]);
 
     row.height = 20;
@@ -401,10 +388,10 @@ export async function exportPresensiExcel({
     // Format tahun lahir.
     row.getCell(8).numFmt = "0";
 
-    // Nomor HP harus berupa teks agar angka 0 di depan tidak hilang.
+    // Nomor HP berupa teks agar angka 0 di depan tidak hilang.
     row.getCell(9).numFmt = "@";
 
-    // Warna teks untuk kelas hasil formula.
+    // Warna teks untuk kolom Kelas.
     row.getCell(12).font = {
       name: FONT_NAME,
       size: FONT_SIZE,
@@ -437,16 +424,23 @@ export async function exportPresensiExcel({
     "K",
     JENJANG_OPTIONS,
     "Jenjang Pendidikan",
-    "Pilih jenjang pendidikan dari daftar yang tersedia.",
+    "Pilih jenjang pendidikan untuk peserta Umum.",
   );
 
-  // Filter mencakup seluruh kolom yang ditampilkan.
+  // Dropdown Kelas gabungan Umum dan Pondok.
+  applyDataValidation(
+    sheet,
+    "L",
+    ALL_KELAS_OPTIONS,
+    "Kelas",
+    "Pilih kelas sesuai asal peserta.",
+  );
+
   sheet.autoFilter = {
     from: "A1",
     to: `M${Math.max(sorted.length + 1, 1)}`,
   };
 
-  // Proteksi formula dan kolom Kelas Awal.
   unlockEditableCells(sheet);
 
   await sheet.protect("", {

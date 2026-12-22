@@ -10,8 +10,8 @@ export type KegiatanTarget = {
 };
 
 export type MudamudiTarget = {
-  desa: string;
-  kelompok: string;
+  desa: string | null;
+  kelompok: string | null;
   asal_peserta: AsalPeserta;
   kelas: string;
   jenjang?: string | null;
@@ -32,27 +32,40 @@ export function getTargetMismatchReasons(
 ): TargetFailureReason[] {
   const reasons: TargetFailureReason[] = [];
 
-  // Validasi desa
-  const matchesDesa =
-    !kegiatan.desa ||
-    kegiatan.desa.length === 0 ||
-    kegiatan.desa.includes(mudamudi.desa);
+  const isUmum = mudamudi.asal_peserta === "Umum";
 
-  if (!matchesDesa) {
-    reasons.push("desa");
+  // 1. Desa, kelompok, dan jenjang hanya berlaku untuk peserta Umum.
+  if (isUmum) {
+    const matchesDesa =
+      !kegiatan.desa ||
+      kegiatan.desa.length === 0 ||
+      (mudamudi.desa !== null && kegiatan.desa.includes(mudamudi.desa));
+
+    if (!matchesDesa) {
+      reasons.push("desa");
+    }
+
+    const matchesKelompok =
+      !kegiatan.kelompok ||
+      kegiatan.kelompok.length === 0 ||
+      (mudamudi.kelompok !== null &&
+        kegiatan.kelompok.includes(mudamudi.kelompok));
+
+    if (!matchesKelompok) {
+      reasons.push("kelompok");
+    }
+
+    const matchesJenjang =
+      !kegiatan.jenjang ||
+      kegiatan.jenjang.length === 0 ||
+      (mudamudi.jenjang != null && kegiatan.jenjang.includes(mudamudi.jenjang));
+
+    if (!matchesJenjang) {
+      reasons.push("jenjang");
+    }
   }
 
-  // Validasi kelompok
-  const matchesKelompok =
-    !kegiatan.kelompok ||
-    kegiatan.kelompok.length === 0 ||
-    kegiatan.kelompok.includes(mudamudi.kelompok);
-
-  if (!matchesKelompok) {
-    reasons.push("kelompok");
-  }
-
-  // Validasi asal peserta
+  // 2. Asal peserta berlaku untuk Umum maupun Pondok.
   const matchesAsalPeserta =
     !kegiatan.asal_peserta ||
     kegiatan.asal_peserta.length === 0 ||
@@ -62,29 +75,24 @@ export function getTargetMismatchReasons(
     reasons.push("asal_peserta");
   }
 
-  // Validasi kelas
+  // 3. Kelas berlaku untuk Umum maupun Pondok.
+  // Caberawit mencakup Caberawit A dan Caberawit B.
+  const isCaberawit =
+    kegiatan.kelas?.includes("Caberawit") &&
+    (mudamudi.kelas === "Caberawit A" || mudamudi.kelas === "Caberawit B");
+
   const matchesKelas =
     !kegiatan.kelas ||
     kegiatan.kelas.length === 0 ||
     kegiatan.kelas.includes(mudamudi.kelas) ||
-    (kegiatan.kelas.includes("Caberawit") &&
-      (mudamudi.kelas === "Caberawit A" || mudamudi.kelas === "Caberawit B"));
+    isCaberawit;
 
   if (!matchesKelas) {
     reasons.push("kelas");
   }
 
-  // Validasi jenjang
-  const matchesJenjang =
-    !kegiatan.jenjang ||
-    kegiatan.jenjang.length === 0 ||
-    (Boolean(mudamudi.jenjang) && kegiatan.jenjang.includes(mudamudi.jenjang!));
-
-  if (!matchesJenjang) {
-    reasons.push("jenjang");
-  }
-
-  // Validasi jenis kelamin
+  // 4. Jenis kelamin berlaku untuk Umum maupun Pondok.
+  // null berarti semua jenis kelamin.
   const matchesJenisKelamin =
     !kegiatan.jenis_kelamin ||
     kegiatan.jenis_kelamin === mudamudi.jenis_kelamin;

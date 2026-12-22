@@ -7,7 +7,7 @@ import {
   importMudamudi,
   previewImportMudamudi,
 } from "../../backend/mudamudi/importActions";
-import type { ImportRow } from "../../backend/mudamudi/importExcel";
+import type { ImportRow } from "../../backend/mudamudi/import/shared";
 
 import {
   ModalWrapper,
@@ -23,6 +23,8 @@ import {
   InfoIcon,
   CheckIcon,
 } from "../common";
+
+export type ImportMode = "umum" | "pondok";
 
 type ImportAction = "insert" | "update";
 
@@ -41,6 +43,8 @@ type ImportWarning = {
 };
 
 type Props = {
+  initialMode: ImportMode;
+  adminDesa: string | null;
   onClose: () => void;
   onSuccess: () => void;
 };
@@ -59,8 +63,20 @@ function getFileFormat(fileName: string): string {
   return fileName.toLowerCase().endsWith(".csv") ? ".csv" : ".xlsx";
 }
 
-export default function ImportModal({ onClose, onSuccess }: Props) {
+export default function ImportModal({
+  initialMode,
+  adminDesa,
+  onClose,
+  onSuccess,
+}: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const isPondok = initialMode === "pondok";
+  const isSuperAdmin = adminDesa === null;
+  const isModeAllowed = !isPondok || isSuperAdmin;
+
+  const modeLabel = isPondok ? "Pondok" : "Generus";
+  const expectedAsalPeserta = isPondok ? "Pondok" : "Umum";
 
   const [file, setFile] = useState<File | null>(null);
   const [previewData, setPreviewData] = useState<PreviewRow[]>([]);
@@ -74,6 +90,20 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
   const [step, setStep] = useState<"upload" | "preview">("upload");
   const [previewReady, setPreviewReady] = useState(false);
   const [showMobileHelp, setShowMobileHelp] = useState(false);
+
+  function createImportFormData(): FormData {
+    const formData = new FormData();
+
+    if (file) {
+      formData.append("file", file, file.name);
+    }
+
+    // Parameter ini akan digunakan backend untuk membedakan
+    // impor Generus Umum dan Pondok.
+    formData.append("asal_peserta", expectedAsalPeserta);
+
+    return formData;
+  }
 
   function clearPreview() {
     setPreviewData([]);
@@ -126,6 +156,11 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
   async function handlePreview() {
     if (loading) return;
 
+    if (!isModeAllowed) {
+      setError("Hanya admin daerah yang dapat mengimpor data Pondok.");
+      return;
+    }
+
     if (!file) {
       setError("Pilih file Excel atau CSV terlebih dahulu.");
       return;
@@ -136,10 +171,7 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
     clearPreview();
 
     try {
-      const formData = new FormData();
-      formData.append("file", file, file.name);
-
-      const result = await previewImportMudamudi(formData);
+      const result = await previewImportMudamudi(createImportFormData());
 
       if (!result.success) {
         setError(result.error || "Gagal memeriksa file.");
@@ -147,28 +179,31 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
         return;
       }
 
-      const data = (result.data ?? []) as PreviewRow[];
-      const importErrors = result.errors ?? [];
-      const importWarnings = result.warnings ?? [];
+      const allData = (result.data ?? []) as PreviewRow[];
+
+      // Tampilkan hanya data yang sesuai dengan mode impor.
+      const data = allData.filter(
+        (item) => (item.asal_peserta || "Umum") === expectedAsalPeserta,
+      );
 
       setPreviewData(data);
-      setErrors(importErrors);
-      setWarnings(importWarnings);
+      setErrors(result.errors ?? []);
+      setWarnings(result.warnings ?? []);
       setNewCount(result.newCount ?? 0);
       setUpdateCount(result.updateCount ?? 0);
-      setReviewCount(result.reviewCount ?? importErrors.length);
+      setReviewCount(result.reviewCount ?? result.errors?.length ?? 0);
       setStep("preview");
       setPreviewReady(true);
 
       if (data.length === 0) {
         setError(
-          importErrors.length > 0
-            ? "Tidak ada data yang lolos validasi. Periksa rincian kesalahan di bawah."
-            : "Tidak ada data yang dapat diproses dari file.",
+          result.errors?.length
+            ? "Tidak ada data yang sesuai dan lolos validasi. Periksa rincian kesalahan."
+            : `Tidak ditemukan data ${modeLabel} yang dapat diproses.`,
         );
       }
     } catch (err) {
-      console.error("Gagal memeriksa file Generus:", err);
+      console.error(`Gagal memeriksa file ${modeLabel}:`, err);
 
       setError(
         err instanceof Error
@@ -182,6 +217,11 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
 
   async function handleImport() {
     if (loading) return;
+
+    if (!isModeAllowed) {
+      setError("Hanya admin daerah yang dapat mengimpor data Pondok.");
+      return;
+    }
 
     if (!file) {
       setError("Pilih file Excel atau CSV terlebih dahulu.");
@@ -197,10 +237,7 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
     setError("");
 
     try {
-      const formData = new FormData();
-      formData.append("file", file, file.name);
-
-      const result = await importMudamudi(formData);
+      const result = await importMudamudi(createImportFormData());
 
       if (result.error) {
         const importedCount = result.imported ?? 0;
@@ -228,7 +265,7 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
       onSuccess();
       onClose();
     } catch (err) {
-      console.error("Gagal mengimpor data Generus:", err);
+      console.error(`Gagal mengimpor data ${modeLabel}:`, err);
 
       setError(
         err instanceof Error
@@ -240,7 +277,9 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
     }
   }
 
-  const canImport = previewReady && previewData.length > 0 && !loading;
+  const canImport =
+    isModeAllowed && previewReady && previewData.length > 0 && !loading;
+
   const totalReady = newCount + updateCount;
 
   const previewColumns: DataTableColumn<PreviewRow>[] = [
@@ -257,34 +296,24 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
       className: "min-w-40 font-semibold text-primary-text",
       cell: (item) => item.nama,
     },
-    {
-      key: "desa",
-      header: "Desa",
-      className: "whitespace-nowrap",
-      cell: (item) =>
-        item.asal_peserta === "Pondok" ? (
-          <span className="text-secondary-text">—</span>
-        ) : (
-          item.desa || <span className="text-secondary-text">—</span>
-        ),
-    },
-    {
-      key: "kelompok",
-      header: "Kelompok",
-      className: "whitespace-nowrap",
-      cell: (item) =>
-        item.asal_peserta === "Pondok" ? (
-          <span className="text-secondary-text">—</span>
-        ) : (
-          item.kelompok || <span className="text-secondary-text">—</span>
-        ),
-    },
-    {
-      key: "asal",
-      header: "Asal Peserta",
-      className: "whitespace-nowrap",
-      cell: (item) => item.asal_peserta || "Umum",
-    },
+    ...(isPondok
+      ? []
+      : [
+          {
+            key: "desa",
+            header: "Desa",
+            className: "whitespace-nowrap",
+            cell: (item: PreviewRow) =>
+              item.desa || <span className="text-secondary-text">—</span>,
+          },
+          {
+            key: "kelompok",
+            header: "Kelompok",
+            className: "whitespace-nowrap",
+            cell: (item: PreviewRow) =>
+              item.kelompok || <span className="text-secondary-text">—</span>,
+          },
+        ]),
     {
       key: "gender",
       header: "Jenis Kelamin",
@@ -298,6 +327,17 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
       cell: (item) =>
         item.tahun_lahir ?? <span className="text-secondary-text">Kosong</span>,
     },
+    ...(isPondok
+      ? []
+      : [
+          {
+            key: "jenjang",
+            header: "Jenjang",
+            className: "whitespace-nowrap",
+            cell: (item: PreviewRow) =>
+              item.jenjang || <span className="text-secondary-text">—</span>,
+          },
+        ]),
     {
       key: "kelas",
       header: "Kelas",
@@ -322,11 +362,60 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
     },
   ];
 
+  const helpContent = isPondok ? (
+    <>
+      <p>
+        <span className="font-semibold text-primary-green">Data Pondok:</span>{" "}
+        Nama, Asal Peserta, Jenis Kelamin, dan Kelas Pondok. Desa, Kelompok,
+        serta Jenjang dikosongkan.
+      </p>
+      <p>
+        Kelas Pondok menggunakan pilihan <strong>Pelajar</strong> atau{" "}
+        <strong>Usia Nikah</strong>.
+      </p>
+    </>
+  ) : (
+    <>
+      <p>
+        <span className="font-semibold text-primary-green">Data Generus:</span>{" "}
+        Nama, Desa, Kelompok, Jenis Kelamin, dan Jenjang. Kelas dihitung
+        otomatis dari Jenjang.
+      </p>
+    </>
+  );
+
+  if (!isModeAllowed) {
+    return (
+      <ModalWrapper
+        size="sm"
+        onClose={onClose}
+        ariaLabel="Akses impor Pondok tidak tersedia"
+      >
+        <div className="space-y-4 bg-card-bg p-5">
+          <div className="flex items-center gap-2">
+            <AlertCircleIcon className="h-5 w-5 text-status-danger" />
+            <h2 className="text-ui-lg font-semibold text-primary-text">
+              Akses tidak tersedia
+            </h2>
+          </div>
+          <p className="text-ui-base text-secondary-text">
+            Fitur Import Pondok hanya dapat digunakan oleh admin daerah.
+          </p>
+          <div className="flex justify-end">
+            <Button type="button" onClick={onClose}>
+              Tutup
+            </Button>
+          </div>
+        </div>
+      </ModalWrapper>
+    );
+  }
+
   return (
     <ModalWrapper
       size="xl"
       onClose={loading ? () => {} : onClose}
-      ariaLabel="Impor data Generus"
+      ariaLabel={`Import data ${modeLabel}`}
     >
       <div className="flex max-h-[85dvh] min-h-0 w-full flex-col overflow-hidden bg-card-bg">
         {/* Header */}
@@ -337,12 +426,18 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
             </div>
 
             <div className="min-w-0">
-              <h2 className="text-ui-lg font-semibold tracking-tight text-primary-text">
-                Import Data Generus
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-ui-lg font-semibold tracking-tight text-primary-text">
+                  Import Data {modeLabel}
+                </h2>
+                <Badge variant={isPondok ? "info" : "success"} size="sm">
+                  {modeLabel}
+                </Badge>
+              </div>
 
               <p className="mt-0.5 text-ui-base leading-4 text-secondary-text">
-                Tambahkan data baru atau perbarui data yang sudah terdaftar
+                Tambahkan data baru atau perbarui data {modeLabel} yang sudah
+                terdaftar.
               </p>
             </div>
           </div>
@@ -399,7 +494,7 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                     <p className="mt-1 text-ui-sm text-secondary-text">
                       {file
                         ? "Ketuk untuk mengganti file"
-                        : "Pilih file database Generus (.xlsx / .csv)"}
+                        : `Pilih file data ${modeLabel} (.xlsx / .csv)`}
                     </p>
                   </div>
 
@@ -434,19 +529,7 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                       </p>
 
                       <div className="mt-1.5 space-y-1 text-ui-sm leading-4 text-secondary-text">
-                        <p>
-                          <span className="font-semibold text-primary-green">
-                            Data Umum:
-                          </span>{" "}
-                          Nama, Desa, Kelompok, Jenis Kelamin, dan Jenjang.
-                        </p>
-                        <p>
-                          <span className="font-semibold text-primary-green">
-                            Data Pondok:
-                          </span>{" "}
-                          Nama, Asal Peserta, Jenis Kelamin, dan Kelas Pondok.
-                          Desa, Kelompok, dan Jenjang dikosongkan.
-                        </p>
+                        {helpContent}
                         <p>
                           Tempat, Tahun Lahir, No HP, Pekerjaan, dan Alamat
                           merupakan data opsional.
@@ -460,15 +543,9 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                         Pencocokan Data
                       </p>
                       <p className="mt-1 text-ui-sm leading-4 text-secondary-text">
-                        Data Umum dicocokkan berdasarkan{" "}
-                        <span className="font-semibold text-primary-text">
-                          nama, desa, kelompok, dan kelas
-                        </span>
-                        . Data Pondok dicocokkan berdasarkan{" "}
-                        <span className="font-semibold text-primary-text">
-                          nama dan kelas
-                        </span>
-                        . Asal peserta menjadi pembeda identitas data.
+                        {isPondok
+                          ? "Data Pondok dicocokkan berdasarkan nama dan kelas. Asal peserta menjadi pembeda identitas data."
+                          : "Data Generus dicocokkan berdasarkan nama, desa, kelompok, dan kelas."}
                       </p>
                     </div>
 
@@ -510,28 +587,9 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                       </p>
                     </div>
 
-                    <div className="mt-3 space-y-2.5 pl-10 text-ui-base leading-4">
-                      <div>
-                        <p className="font-semibold text-primary-green">
-                          Data Umum
-                        </p>
-                        <p className="mt-0.5 text-secondary-text">
-                          Nama, Desa, Kelompok, Jenis Kelamin, dan Jenjang.
-                          Kelas dihitung otomatis dari Jenjang.
-                        </p>
-                      </div>
-
-                      <div>
-                        <p className="font-semibold text-primary-green">
-                          Data Pondok
-                        </p>
-                        <p className="mt-0.5 text-secondary-text">
-                          Nama, Asal Peserta, Jenis Kelamin, dan Kelas. Desa,
-                          Kelompok, serta Jenjang dikosongkan.
-                        </p>
-                      </div>
-
-                      <p className="border-t border-border-green pt-2 text-secondary-text">
+                    <div className="mt-3 space-y-2.5 pl-10 text-ui-base leading-4 text-secondary-text">
+                      {helpContent}
+                      <p className="border-t border-border-green pt-2">
                         Tempat, Tahun Lahir, No HP, Pekerjaan, dan Alamat
                         merupakan data opsional. Kolom NO hanya berfungsi
                         sebagai nomor urut.
@@ -551,15 +609,9 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                     </div>
 
                     <p className="mt-2 pl-10 text-ui-base leading-4 text-secondary-text">
-                      Data Umum dicocokkan berdasarkan{" "}
-                      <span className="font-semibold text-primary-text">
-                        nama, desa, kelompok, dan kelas
-                      </span>
-                      . Data Pondok dicocokkan berdasarkan{" "}
-                      <span className="font-semibold text-primary-text">
-                        nama dan kelas
-                      </span>
-                      .
+                      {isPondok
+                        ? "Data Pondok dicocokkan berdasarkan nama dan kelas. Asal peserta menjadi pembeda identitas data."
+                        : "Data Generus dicocokkan berdasarkan nama, desa, kelompok, dan kelas."}
                     </p>
                   </div>
                 </div>
@@ -570,8 +622,8 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                       Pilih File Excel atau CSV
                     </p>
                     <p className="mt-1 text-ui-base leading-4 text-secondary-text">
-                      Unggah file database Generus yang sudah disiapkan untuk
-                      menambahkan atau memperbarui data.
+                      Unggah file database {modeLabel} untuk menambahkan atau
+                      memperbarui data.
                     </p>
                   </div>
 
@@ -690,14 +742,16 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
 
                   <div>
                     <p className="text-ui-base font-semibold text-primary-text">
-                      Hasil pencocokan data
+                      Hasil pencocokan data {modeLabel}
                     </p>
                     <p className="mt-1 text-ui-sm leading-4 text-secondary-text">
                       {newCount} data akan ditambahkan dan {updateCount} data
-                      akan diperbarui. Data Umum dicocokkan berdasarkan nama,
-                      desa, kelompok, dan kelas. Data Pondok dicocokkan
-                      berdasarkan nama dan kelas. Pembaruan hanya dilakukan jika
-                      ditemukan tepat satu kecocokan.
+                      akan diperbarui.{" "}
+                      {isPondok
+                        ? "Data Pondok dicocokkan berdasarkan nama dan kelas."
+                        : "Data Generus dicocokkan berdasarkan nama, desa, kelompok, dan kelas."}{" "}
+                      Pembaruan hanya dilakukan jika ditemukan tepat satu
+                      kecocokan.
                     </p>
 
                     {reviewCount > 0 && (
@@ -796,7 +850,7 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-ui-base font-semibold text-primary-text">
-                        Preview Data
+                        Preview Data {modeLabel}
                       </p>
                       <p className="mt-0.5 text-ui-sm text-secondary-text">
                         Periksa status setiap baris sebelum mengimpor.
@@ -814,7 +868,7 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
                     keyExtractor={(item, index) =>
                       `${item.asal_peserta}-${item.nama}-${item.desa}-${item.kelompok}-${item.kelas}-${index}`
                     }
-                    caption="Preview data Generus sebelum impor"
+                    caption={`Preview data ${modeLabel} sebelum impor`}
                   />
 
                   {previewData.length > 8 && (
@@ -834,7 +888,7 @@ export default function ImportModal({ onClose, onSuccess }: Props) {
           <p className="text-ui-sm leading-4 text-secondary-text">
             {step === "preview"
               ? `${totalReady} baris siap diproses`
-              : "Periksa data sebelum menjalankan impor."}
+              : `Periksa data ${modeLabel} sebelum menjalankan impor.`}
           </p>
 
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">

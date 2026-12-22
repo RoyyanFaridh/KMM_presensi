@@ -16,6 +16,7 @@ type UpdatePresensiStatusInput = {
 type AdminAccess = Awaited<ReturnType<typeof requireAdmin>>;
 
 type KegiatanAccess = {
+  id: number;
   desa: string[] | null;
   kelompok: string[] | null;
   asal_peserta: ("Umum" | "Pondok")[] | null;
@@ -27,8 +28,8 @@ type KegiatanAccess = {
 
 type MudamudiAccess = {
   id: number;
-  desa: string;
-  kelompok: string;
+  desa: string | null;
+  kelompok: string | null;
   asal_peserta: "Umum" | "Pondok";
   kelas: string;
   jenjang: string | null;
@@ -47,20 +48,42 @@ function canAccessKegiatan(
   kegiatan: KegiatanAccess,
   admin: AdminAccess,
 ): boolean {
-  if (admin.isSuperAdmin) return true;
+  if (admin.isSuperAdmin) {
+    return true;
+  }
 
   return (
     admin.desa !== null &&
     Array.isArray(kegiatan.desa) &&
     kegiatan.desa.length > 0 &&
-    kegiatan.desa.every(
-      (desa) => typeof desa === "string" && desa === admin.desa,
-    )
+    kegiatan.desa.every((desa) => desa === admin.desa)
+  );
+}
+
+function canAccessMudamudi(
+  mudamudi: MudamudiAccess,
+  admin: AdminAccess,
+): boolean {
+  if (admin.isSuperAdmin) {
+    return true;
+  }
+
+  // Pondok hanya dapat diakses oleh admin daerah/superadmin.
+  if (mudamudi.asal_peserta === "Pondok") {
+    return false;
+  }
+
+  // Admin desa hanya dapat mengakses peserta Umum dari desanya.
+  return (
+    admin.desa !== null &&
+    mudamudi.desa !== null &&
+    mudamudi.desa === admin.desa
   );
 }
 
 function normalizeKeterangan(keterangan?: string | null): string | null {
   const value = keterangan?.trim() || null;
+
   return value ? value.slice(0, 500) : null;
 }
 
@@ -89,6 +112,7 @@ async function validateTarget(
   mudamudiId: number,
   admin: AdminAccess,
 ) {
+  // Ambil konfigurasi sasaran kegiatan.
   const { data: kegiatan, error: kegiatanError } = await supabase
     .from("kegiatan")
     .select(
@@ -113,17 +137,20 @@ async function validateTarget(
     };
   }
 
-  if (!canAccessKegiatan(kegiatan as KegiatanAccess, admin)) {
+  const kegiatanAccess = kegiatan as KegiatanAccess;
+
+  // Periksa akses admin terhadap kegiatan.
+  if (!canAccessKegiatan(kegiatanAccess, admin)) {
     return {
       valid: false as const,
       error: "Kamu tidak memiliki akses ke kegiatan ini.",
     };
   }
 
-  // Jika target sudah dibekukan, gunakan snapshot peserta.
-  // Perubahan target kegiatan setelah pembekuan tidak memengaruhi
-  // daftar peserta yang berhak mengikuti kegiatan.
-  if (kegiatan.target_frozen_at) {
+  // Jika target sudah dibekukan, gunakan snapshot.
+  // Perubahan data peserta atau konfigurasi target setelah pembekuan
+  // tidak mengubah daftar peserta yang berhak mengikuti kegiatan.
+  if (kegiatanAccess.target_frozen_at) {
     const { data: snapshot, error: snapshotError } = await supabase
       .from("kegiatan_mudamudi")
       .select("mudamudi_id, desa_snapshot")
@@ -147,7 +174,12 @@ async function validateTarget(
       };
     }
 
-    if (!admin.isSuperAdmin && snapshot.desa_snapshot !== admin.desa) {
+    // Admin desa hanya boleh mengakses snapshot peserta Umum
+    // yang berasal dari desanya. Snapshot Pondok memiliki desa null.
+    if (
+      !admin.isSuperAdmin &&
+      (admin.desa === null || snapshot.desa_snapshot !== admin.desa)
+    ) {
       return {
         valid: false as const,
         error: "Kamu tidak memiliki akses ke data Muda-Mudi ini.",
@@ -183,16 +215,18 @@ async function validateTarget(
     };
   }
 
-  if (!admin.isSuperAdmin && mudamudi.desa !== admin.desa) {
+  const mudamudiAccess = mudamudi as MudamudiAccess;
+
+  // Periksa hak akses peserta.
+  if (!canAccessMudamudi(mudamudiAccess, admin)) {
     return {
       valid: false as const,
       error: "Kamu tidak memiliki akses ke data Muda-Mudi ini.",
     };
   }
 
-  if (
-    !isMudamudiTargeted(kegiatan as KegiatanAccess, mudamudi as MudamudiAccess)
-  ) {
+  // Periksa apakah peserta memenuhi sasaran kegiatan.
+  if (!isMudamudiTargeted(kegiatanAccess, mudamudiAccess)) {
     return {
       valid: false as const,
       error: "Muda-Mudi tidak termasuk sasaran kegiatan.",
@@ -208,6 +242,7 @@ export async function updatePresensiStatus(input: UpdatePresensiStatusInput) {
   const admin = await requireAdmin();
   const supabase = await createClient();
 
+  // Validasi input.
   if (
     input.presensiId !== null &&
     (!Number.isInteger(input.presensiId) || input.presensiId <= 0)
@@ -239,6 +274,7 @@ export async function updatePresensiStatus(input: UpdatePresensiStatusInput) {
     };
   }
 
+  // Validasi akses dan sasaran peserta.
   const targetValidation = await validateTarget(
     supabase,
     input.kegiatanId,
@@ -255,7 +291,9 @@ export async function updatePresensiStatus(input: UpdatePresensiStatusInput) {
 
   const keterangan = normalizeKeterangan(input.keterangan);
 
-  // Update presensi berdasarkan ID yang diberikan.
+  // ==========================================
+  // UPDATE BERDASARKAN ID PRESENSI
+  // ==========================================
   if (input.presensiId !== null) {
     const { data: existingPresensi, error: checkError } = await supabase
       .from("presensi")
@@ -340,8 +378,9 @@ export async function updatePresensiStatus(input: UpdatePresensiStatusInput) {
     };
   }
 
-  // Jika ID presensi tidak diberikan, cari presensi peserta
-  // berdasarkan pasangan kegiatan dan Muda-Mudi.
+  // ==========================================
+  // CARI PRESENSI BERDASARKAN PESERTA + KEGIATAN
+  // ==========================================
   const { data: existingByParticipant, error: existingError } = await supabase
     .from("presensi")
     .select(
@@ -411,7 +450,9 @@ export async function updatePresensiStatus(input: UpdatePresensiStatusInput) {
     };
   }
 
-  // Jika belum ada, buat presensi manual baru.
+  // ==========================================
+  // BUAT PRESENSI MANUAL BARU
+  // ==========================================
   const waktuCheckin = getWaktuCheckin(input.status);
 
   const { data: newPresensi, error: insertError } = await supabase

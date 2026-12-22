@@ -37,7 +37,7 @@ function DetailItem({
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0 rounded-lg bg-main-bg px-2.5 py-1.5">
+    <div className="min-w-0 rounded-lg bg-main-bg px-2.5 py-2">
       <p className="mb-0.5 text-ui-xs font-semibold uppercase tracking-wider text-secondary-text">
         {label}
       </p>
@@ -62,7 +62,7 @@ function EmptyPondokList() {
         </p>
 
         <p className="mt-1 text-ui-sm leading-4 text-secondary-text">
-          Belum ada anggota Pondok yang cocok dengan filter atau pencarian saat
+          Belum ada Santri Pondok yang cocok dengan filter atau pencarian saat
           ini.
         </p>
       </div>
@@ -84,7 +84,7 @@ export default function PondokMobileList({
 
   return (
     <div className="md:hidden">
-      <ul aria-label="Daftar Anggota Pondok" className="space-y-2">
+      <ul aria-label="Daftar Santri Pondok" className="space-y-2">
         {data.map((s, index) => {
           const avatarColor = getAvatarColor(s.nama);
 
@@ -93,7 +93,6 @@ export default function PondokMobileList({
               key={s.id}
               className="overflow-hidden rounded-xl border border-border-green bg-card-bg shadow-xs transition-shadow hover:shadow-sm motion-reduce:transition-none"
             >
-              {/* Identitas */}
               <div className="p-3">
                 <div className="flex items-center gap-2.5">
                   <div
@@ -127,8 +126,7 @@ export default function PondokMobileList({
                   </div>
                 </div>
 
-                {/* Informasi */}
-                <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                <div className="mt-2.5">
                   <DetailItem label="Jenis Kelamin">
                     {s.jenis_kelamin === "Laki-laki"
                       ? "Laki-laki"
@@ -136,24 +134,9 @@ export default function PondokMobileList({
                         ? "Perempuan"
                         : "-"}
                   </DetailItem>
-
-                  <DetailItem label="Tahun Lahir">
-                    {s.tahun_lahir || "-"}
-                  </DetailItem>
-
-                  <DetailItem label="No. HP">
-                    <span className="block break-all">{s.no_hp || "-"}</span>
-                  </DetailItem>
-
-                  <DetailItem label="Pekerjaan">
-                    <span className="block break-words">
-                      {s.pekerjaan || "-"}
-                    </span>
-                  </DetailItem>
                 </div>
               </div>
 
-              {/* Aksi */}
               <div className="flex items-center gap-1.5 border-t border-border-green bg-main-bg/70 px-3 py-2">
                 <Button
                   type="button"
@@ -207,7 +190,7 @@ export default function PondokMobileList({
         <span className="font-semibold tabular-nums text-primary-text">
           {data.length}
         </span>{" "}
-        anggota Pondok
+        Santri Pondok
       </p>
     </div>
   );

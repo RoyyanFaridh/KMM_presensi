@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { ReactNode } from "react";
@@ -100,7 +99,7 @@ function EmptyPondokState() {
   return (
     <EmptyState
       title="Tidak ada data Pondok"
-      description="Belum ada data anggota Pondok yang cocok dengan filter atau pencarian saat ini."
+      description="Belum ada data santri Pondok yang cocok dengan filter atau pencarian saat ini."
     />
   );
 }
@@ -119,11 +118,9 @@ export default function PondokDesktopTable({
     {
       key: "nomor",
       header: "No.",
-      headerClassName: "w-12 text-center",
-      className: "w-12 text-center align-middle",
-      cell: (_, index) => (
-        <RowNumber value={startIndex + index + 1} />
-      ),
+      headerClassName: "w-[7%] text-center",
+      className: "text-center align-middle",
+      cell: (_, index) => <RowNumber value={startIndex + index + 1} />,
     },
     {
       key: "nama",
@@ -135,7 +132,7 @@ export default function PondokDesktopTable({
           toggleSort={toggleSort}
         />
       ),
-      headerClassName: "w-[24%] text-center",
+      headerClassName: "w-[40%] text-center",
       className: "text-left align-middle",
       cell: (s) => {
         const avatarColor = getAvatarColor(s.nama);
@@ -160,66 +157,21 @@ export default function PondokDesktopTable({
       key: "jenis_kelamin",
       header: (
         <SortableHeader
-          label="JK"
+          label="Jenis Kelamin"
           sortKey="jenis_kelamin"
           sortIndicator={sortIndicator}
           toggleSort={toggleSort}
         />
       ),
-      headerClassName: "w-[8%] text-center",
+      headerClassName: "w-[17%] text-center",
       className:
         "text-center align-middle text-ui-lg font-normal text-secondary-text",
       cell: (s) =>
         s.jenis_kelamin === "Laki-laki"
-          ? "L"
+          ? "Laki-laki"
           : s.jenis_kelamin === "Perempuan"
-            ? "P"
+            ? "Perempuan"
             : "-",
-    },
-    {
-      key: "tahun_lahir",
-      header: (
-        <SortableHeader
-          label="Tahun Lahir"
-          sortKey="tahun_lahir"
-          sortIndicator={sortIndicator}
-          toggleSort={toggleSort}
-        />
-      ),
-      headerClassName: "w-[12%] text-center",
-      className:
-        "text-center align-middle text-ui-lg font-normal text-secondary-text",
-      cell: (s) => s.tahun_lahir || "-",
-    },
-    {
-      key: "no_hp",
-      header: (
-        <SortableHeader
-          label="No. HP"
-          sortKey="no_hp"
-          sortIndicator={sortIndicator}
-          toggleSort={toggleSort}
-        />
-      ),
-      headerClassName: "w-[14%] text-center",
-      className:
-        "text-center align-middle text-ui-base font-normal text-secondary-text",
-      cell: (s) => s.no_hp || "-",
-    },
-    {
-      key: "pekerjaan",
-      header: (
-        <SortableHeader
-          label="Pekerjaan"
-          sortKey="pekerjaan"
-          sortIndicator={sortIndicator}
-          toggleSort={toggleSort}
-        />
-      ),
-      headerClassName: "w-[14%] text-center",
-      className:
-        "text-center align-middle text-ui-base font-normal text-secondary-text",
-      cell: (s) => s.pekerjaan || "-",
     },
     {
       key: "kelas",
@@ -231,7 +183,7 @@ export default function PondokDesktopTable({
           toggleSort={toggleSort}
         />
       ),
-      headerClassName: "w-[12%] text-center",
+      headerClassName: "w-[14%] text-center",
       className: "text-center align-middle",
       cell: (s) => (
         <Badge variant="neutral" size="md">
@@ -242,7 +194,7 @@ export default function PondokDesktopTable({
     {
       key: "aksi",
       header: "Aksi",
-      headerClassName: "w-[16%] text-center",
+      headerClassName: "w-[22%] text-center",
       className: "text-center align-middle",
       cell: (s) => (
         <div className="flex items-center justify-center gap-1">
@@ -295,10 +247,9 @@ export default function PondokDesktopTable({
 
   return (
     <section
-      aria-label="Daftar Anggota Pondok"
+      aria-label="Daftar Santri Pondok"
       className="hidden overflow-hidden rounded-2xl border border-border-green bg-card-bg shadow-xs md:block"
     >
-      {/* Header tabel */}
       <div className="flex items-center justify-between gap-3 border-b border-border-green px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border-green bg-light-green text-primary-green">
@@ -307,18 +258,18 @@ export default function PondokDesktopTable({
 
           <div className="min-w-0">
             <h2 className="text-ui-lg font-bold tracking-tight text-primary-text">
-              Daftar Anggota Pondok
+              Daftar Santri Pondok
             </h2>
 
             <p className="mt-0.5 text-ui-base leading-3.5 text-secondary-text">
-              Data anggota dan informasi pribadi Pondok
+              Data santri dan informasi pribadi Pondok
             </p>
           </div>
         </div>
 
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-green bg-main-bg px-2.5 py-1 text-ui-base font-medium text-primary-text">
           <span className="h-1.5 w-1.5 rounded-full bg-primary-green" />
-          {data.length} Anggota
+          {data.length} Santri
         </span>
       </div>
 
@@ -327,11 +278,10 @@ export default function PondokDesktopTable({
         data={data}
         keyExtractor={(s) => s.id}
         emptyState={emptyState}
-        caption="Daftar anggota Pondok"
+        caption="Daftar Santri Pondok"
         className="rounded-none border-0 shadow-none"
       />
 
-      {/* Footer tabel */}
       {data.length > 0 && (
         <footer className="flex min-h-10 items-center justify-center gap-3 border-t border-border-green bg-main-bg px-4 py-2.5">
           <p className="text-center text-ui-base text-secondary-text">
@@ -339,7 +289,7 @@ export default function PondokDesktopTable({
             <span className="font-semibold tabular-nums text-primary-text">
               {data.length}
             </span>{" "}
-            anggota
+            santri
           </p>
 
           <p className="inline-flex items-center justify-center gap-1.5 text-center text-ui-sm text-gray-400">
