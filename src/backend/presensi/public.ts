@@ -3,7 +3,7 @@
 import { createAdminClient } from "../supabase/admin";
 import { requireAdmin } from "../auth/admin";
 import { isKegiatanAktif, buildDateTime } from "./helpers";
-import { getTargetMismatchReasons, type TargetFailureReason } from "./target";
+import { type TargetFailureReason } from "./target";
 import type { PresensiStatus, PresensiMetode } from "./types";
 
 const HADIR_TOLERANCE_MINUTES = 40;
@@ -19,6 +19,8 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type AsalPeserta = "Umum" | "Pondok";
+
+export type KategoriKegiatan = "peserta" | "panitia";
 
 type Kegiatan = {
   id: number;
@@ -62,6 +64,8 @@ export type ScanMudamudiQRResult =
       waktuCheckin: string;
       status: PresensiStatus;
       metode: PresensiMetode;
+      kategori: KategoriKegiatan;
+      sie: string | null;
       kegiatan: Kegiatan;
       mudamudi: Mudamudi;
     }
@@ -78,9 +82,16 @@ export type ScanMudamudiQRResult =
         | "database_error";
       message: string;
       failureReasons?: TargetFailureReason[];
+      kategori?: KategoriKegiatan;
+      sie?: string | null;
       mudamudi?: Mudamudi;
       kegiatan?: Kegiatan;
     };
+
+type KegiatanMembership = {
+  kategori: KategoriKegiatan;
+  sie: string | null;
+};
 
 function parseMudamudiQR(qrText: string): ParsedQR | null {
   const normalizedText = qrText.trim();
@@ -214,6 +225,89 @@ export async function getKegiatanById(
   }
 
   return kegiatan;
+}
+
+/**
+ * Memeriksa kategori keanggotaan Muda-Mudi dalam kegiatan.
+ *
+ * Peserta:
+ * - Harus terdaftar di kegiatan_mudamudi.
+ *
+ * Panitia:
+ * - Harus terdaftar di kegiatan_panitia.
+ * - Tidak wajib memenuhi filter sasaran peserta.
+ *
+ * Satu anggota tidak boleh berada di dua kategori sekaligus.
+ */
+async function getKegiatanMembership(
+  kegiatanId: number,
+  mudamudiId: number,
+): Promise<
+  | { success: true; data: KegiatanMembership }
+  | { success: false; type: "not_member" | "duplicate" | "database_error" }
+> {
+  const supabase = createAdminClient();
+
+  const [
+    { data: pesertaData, error: pesertaError },
+    { data: panitiaData, error: panitiaError },
+  ] = await Promise.all([
+    supabase
+      .from("kegiatan_mudamudi")
+      .select("mudamudi_id")
+      .eq("kegiatan_id", kegiatanId)
+      .eq("mudamudi_id", mudamudiId)
+      .maybeSingle(),
+
+    supabase
+      .from("kegiatan_panitia")
+      .select("mudamudi_id, sie")
+      .eq("kegiatan_id", kegiatanId)
+      .eq("mudamudi_id", mudamudiId)
+      .maybeSingle(),
+  ]);
+
+  if (pesertaError || panitiaError) {
+    console.error("[getKegiatanMembership] Database error:", {
+      pesertaError,
+      panitiaError,
+    });
+
+    return {
+      success: false,
+      type: "database_error",
+    };
+  }
+
+  const isPeserta = Boolean(pesertaData);
+  const isPanitia = Boolean(panitiaData);
+
+  if (isPeserta && isPanitia) {
+    console.error("[getKegiatanMembership] Duplicate membership:", {
+      kegiatanId,
+      mudamudiId,
+    });
+
+    return {
+      success: false,
+      type: "duplicate",
+    };
+  }
+
+  if (!isPeserta && !isPanitia) {
+    return {
+      success: false,
+      type: "not_member",
+    };
+  }
+
+  return {
+    success: true,
+    data: {
+      kategori: panitiaData ? "panitia" : "peserta",
+      sie: panitiaData?.sie ?? null,
+    },
+  };
 }
 
 export async function scanMudamudiQR(
@@ -390,21 +484,36 @@ export async function scanMudamudiQR(
     };
   }
 
-  // Pemeriksaan sasaran mencakup desa, kelompok, asal peserta,
-  // kelas, jenjang, dan jenis kelamin.
-  const failureReasons = getTargetMismatchReasons(kegiatan, mudamudi);
+  // Validasi keanggotaan kegiatan.
+  const membership = await getKegiatanMembership(kegiatanId, mudamudi.id);
 
-  if (failureReasons.length > 0) {
+  if (!membership.success) {
+    if (membership.type === "not_member") {
+      return {
+        success: false,
+        type: "not_target",
+        message:
+          "Muda-Mudi tidak terdaftar sebagai peserta maupun panitia kegiatan.",
+        kegiatan,
+        mudamudi,
+      };
+    }
+
     return {
       success: false,
-      type: "not_target",
-      message: "Muda-Mudi tidak termasuk sasaran kegiatan.",
-      failureReasons,
+      type: "database_error",
+      message:
+        membership.type === "duplicate"
+          ? "Data keanggotaan ganda. Hubungi administrator."
+          : "Gagal memeriksa keanggotaan kegiatan.",
       kegiatan,
       mudamudi,
     };
   }
 
+  const { kategori, sie } = membership.data;
+
+  // Cek apakah anggota sudah presensi.
   const { data: existingPresensi, error: existingError } = await supabase
     .from("presensi")
     .select("id")
@@ -422,6 +531,8 @@ export async function scanMudamudiQR(
       success: false,
       type: "database_error",
       message: "Terjadi kesalahan saat mengecek presensi.",
+      kategori,
+      sie,
       kegiatan,
       mudamudi,
     };
@@ -432,6 +543,8 @@ export async function scanMudamudiQR(
       success: false,
       type: "already_present",
       message: `${mudamudi.nama} sudah melakukan presensi.`,
+      kategori,
+      sie,
       kegiatan,
       mudamudi,
     };
@@ -464,6 +577,8 @@ export async function scanMudamudiQR(
         success: false,
         type: "already_present",
         message: `${mudamudi.nama} sudah melakukan presensi.`,
+        kategori,
+        sie,
         kegiatan,
         mudamudi,
       };
@@ -475,6 +590,8 @@ export async function scanMudamudiQR(
       success: false,
       type: "database_error",
       message: "Presensi gagal disimpan. Silakan coba lagi.",
+      kategori,
+      sie,
       kegiatan,
       mudamudi,
     };
@@ -491,6 +608,8 @@ export async function scanMudamudiQR(
     waktuCheckin: waktuCheckin.toISOString(),
     status,
     metode: "qr",
+    kategori,
+    sie,
     kegiatan,
     mudamudi,
   };

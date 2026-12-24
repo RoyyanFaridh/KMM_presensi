@@ -1,5 +1,19 @@
 export type AsalPeserta = "Umum" | "Pondok";
 
+export type KategoriKegiatan = "peserta" | "panitia";
+
+export type Panitia = {
+  id: number;
+  mudamudi_id: number;
+  nama: string;
+  sie: string;
+};
+
+export type PanitiaInput = {
+  mudamudi_id: number;
+  sie: string;
+};
+
 export type Kegiatan = {
   id: number;
   nama: string;
@@ -41,6 +55,7 @@ export type FieldErrors = {
   kelas?: string;
   jenjang?: string;
   jenis_kelamin?: string;
+  panitia?: string;
 };
 
 export type SortKey =

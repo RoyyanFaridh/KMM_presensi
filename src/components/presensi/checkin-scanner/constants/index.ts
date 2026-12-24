@@ -84,6 +84,11 @@ export const FAILURE_META: Record<FailureType, FailureMeta> = {
     hint: "Ada gangguan saat menyimpan presensi. Coba scan ulang. Kalau berulang, hubungi admin.",
     tone: "rose",
   },
+  not_authorized: {
+    title: "Tidak memiliki akses",
+    hint: "Akun ini tidak memiliki izin untuk melakukan presensi pada kegiatan tersebut.",
+    tone: "rose",
+  },
 };
 
 export const FAILURE_FALLBACK: FailureMeta = {
@@ -92,7 +97,10 @@ export const FAILURE_FALLBACK: FailureMeta = {
   tone: "amber",
 };
 
-export const STATUS_META: Record<SuccessStatus, { label: string; chip: string }> = {
+export const STATUS_META: Record<
+  SuccessStatus,
+  { label: string; chip: string }
+> = {
   hadir: { label: "Hadir", chip: "bg-teal-50 text-teal-700" },
   terlambat: { label: "Terlambat", chip: "bg-amber-50 text-amber-700" },
   izin: { label: "Izin", chip: "bg-blue-50 text-blue-700" },

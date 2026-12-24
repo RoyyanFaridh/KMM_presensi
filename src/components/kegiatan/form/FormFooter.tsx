@@ -20,7 +20,7 @@ export default function FormFooter({
   goToStep,
 }: FormFooterProps) {
   const isFirstStep = currentStep === 1;
-  const isLastStep = currentStep === 3;
+  const isLastStep = currentStep === 4;
 
   const submitLabel = mode === "add" ? "Simpan Kegiatan" : "Simpan Perubahan";
 

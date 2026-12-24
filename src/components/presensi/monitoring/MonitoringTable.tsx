@@ -140,6 +140,20 @@ function DetailItem({
   );
 }
 
+function CategoryBadge({
+  kategori,
+}: {
+  kategori: MonitoringPeserta["kategori"];
+}) {
+  const isPanitia = kategori === "panitia";
+
+  return (
+    <Badge variant={isPanitia ? "info" : "neutral"} size="sm">
+      {isPanitia ? "Panitia" : "Peserta"}
+    </Badge>
+  );
+}
+
 function EmptyMonitoringState() {
   return (
     <EmptyState
@@ -195,7 +209,6 @@ function MobileList({
               key={item.mudamudi_id}
               className="overflow-hidden rounded-xl border border-border-green bg-card-bg shadow-xs transition-shadow hover:shadow-sm motion-reduce:transition-none"
             >
-              {/* Identitas peserta */}
               <div className="p-3">
                 <div className="flex items-center gap-2.5">
                   <div
@@ -209,7 +222,7 @@ function MobileList({
                   <div className="min-w-0 flex-1">
                     <div className="mb-0.5 flex items-center gap-1.5">
                       <span className="text-ui-xs font-semibold uppercase tracking-wider text-primary-green">
-                        Peserta
+                        {item.kategori === "panitia" ? "Panitia" : "Peserta"}
                       </span>
 
                       <span className="text-ui-xs text-secondary-text">
@@ -236,7 +249,6 @@ function MobileList({
                   </div>
                 </div>
 
-                {/* Informasi peserta */}
                 <div className="mt-2.5 grid grid-cols-2 gap-1.5">
                   <DetailItem label="Desa">
                     <span className="block truncate">{item.desa || "-"}</span>
@@ -248,10 +260,8 @@ function MobileList({
                     </span>
                   </DetailItem>
 
-                  <DetailItem label="Jenjang">
-                    <span className="block truncate">
-                      {item.jenjang || "-"}
-                    </span>
+                  <DetailItem label="Jenis">
+                    <CategoryBadge kategori={item.kategori} />
                   </DetailItem>
 
                   <DetailItem label="Kelas">
@@ -259,14 +269,12 @@ function MobileList({
                   </DetailItem>
                 </div>
 
-                {/* Informasi check-in */}
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <MethodBadge metode={item.metode} />
                   <TimeLabel waktu={item.waktu_checkin} />
                 </div>
               </div>
 
-              {/* Aksi */}
               <div className="flex items-center gap-1.5 border-t border-border-green bg-main-bg/70 px-3 py-2">
                 <Button
                   type="button"
@@ -397,15 +405,11 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
       cell: (item) => item.kelompok || "-",
     },
     {
-      key: "jenjang",
-      header: "Jenjang",
+      key: "kategori",
+      header: "Jenis",
       headerClassName: "w-[10%] text-center",
       className: "text-center align-middle",
-      cell: (item) => (
-        <Badge variant="neutral" size="sm">
-          {item.jenjang || "-"}
-        </Badge>
-      ),
+      cell: (item) => <CategoryBadge kategori={item.kategori} />,
     },
     {
       key: "kelas",
@@ -479,7 +483,6 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
 
   return (
     <section aria-label="Daftar peserta monitoring" className="min-w-0">
-      {/* Header tabel */}
       <div className="flex items-center justify-between gap-3 border-b border-border-green px-3 py-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border-green bg-light-green text-primary-green">
@@ -503,7 +506,6 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
         </span>
       </div>
 
-      {/* Desktop table */}
       <div className="hidden min-w-0 md:block">
         <DataTable<MonitoringPeserta>
           columns={columns}
@@ -515,7 +517,6 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
         />
       </div>
 
-      {/* Mobile list */}
       <div className="p-3 md:hidden">
         <MobileList
           data={paginatedPeserta}
@@ -525,7 +526,6 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
         />
       </div>
 
-      {/* Footer dan pagination */}
       <footer className="border-t border-border-green bg-main-bg/50 px-3 py-3 sm:px-4">
         <Pagination
           currentPage={currentPage}

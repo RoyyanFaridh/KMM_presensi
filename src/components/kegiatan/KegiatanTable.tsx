@@ -12,6 +12,8 @@ import {
   getKegiatanFormContext,
 } from "../../backend/kegiatan/actions";
 
+import { getMudamudi } from "../../backend/mudamudi/actions";
+
 import { getKegiatanStatus } from "../../backend/kegiatan/format";
 
 import type {
@@ -33,8 +35,9 @@ import {
   PageContainer,
   PageHeader,
   PlusIcon,
-  ResultCount,
 } from "../common";
+
+import type { PanitiaOption } from "./form/ComitteeStep";
 
 type FormContext = {
   desaAdmin: string | null;
@@ -54,31 +57,39 @@ export default function KegiatanTable({ initialData }: Props) {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
   const [formContext, setFormContext] = useState<FormContext | null>(null);
+  const [availablePanitia, setAvailablePanitia] = useState<PanitiaOption[]>([]);
   const [contextError, setContextError] = useState("");
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [sortConfig, setSortConfig] = useState<SortConfig>(null);
 
-  // Memuat konteks kewenangan admin.
   useEffect(() => {
     let active = true;
 
     async function loadContext() {
       try {
-        const context = await getKegiatanFormContext();
+        const [context, mudamudiResult] = await Promise.all([
+          getKegiatanFormContext(),
+          getMudamudi(),
+        ]);
 
-        if (active) {
-          setFormContext(context);
-          setContextError("");
+        if (mudamudiResult.error) {
+          throw new Error(mudamudiResult.error);
         }
+
+        if (!active) return;
+
+        setFormContext(context);
+        setAvailablePanitia((mudamudiResult.data ?? []) as PanitiaOption[]);
+        setContextError("");
       } catch (err) {
-        if (active) {
-          setContextError(
-            err instanceof Error
-              ? err.message
-              : "Gagal memuat kewenangan admin.",
-          );
-        }
+        if (!active) return;
+
+        setContextError(
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat data formulir kegiatan.",
+        );
       }
     }
 
@@ -89,7 +100,6 @@ export default function KegiatanTable({ initialData }: Props) {
     };
   }, []);
 
-  // Pencarian, filter status, dan sorting.
   const filteredData = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
@@ -129,7 +139,6 @@ export default function KegiatanTable({ initialData }: Props) {
   const hasActiveFilters =
     Boolean(search.trim()) || Boolean(filterStatus) || Boolean(sortConfig);
 
-  // Helpers.
   function clearMessages() {
     setError("");
     setFieldErrors({});
@@ -157,7 +166,6 @@ export default function KegiatanTable({ initialData }: Props) {
     });
   }
 
-  // Modal handlers.
   function openAdd() {
     if (loading || !formContext) return;
 
@@ -185,7 +193,6 @@ export default function KegiatanTable({ initialData }: Props) {
     window.location.href = `/admin/presensi/scan/${kegiatan.id}`;
   }
 
-  // Submit form tambah/edit.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -248,7 +255,6 @@ export default function KegiatanTable({ initialData }: Props) {
     }
   }
 
-  // Hapus kegiatan.
   async function handleDelete() {
     if (modal?.type !== "delete" || loading) return;
 
@@ -291,7 +297,6 @@ export default function KegiatanTable({ initialData }: Props) {
   return (
     <>
       <PageContainer className="sikema-ui-match gap-4 py-5">
-        {/* Header halaman */}
         <PageHeader
           eyebrow="KEGIATAN"
           title="Data Kegiatan"
@@ -299,7 +304,6 @@ export default function KegiatanTable({ initialData }: Props) {
           className="shrink-0"
           actions={
             <>
-              {/* Mobile: tombol ikon saja */}
               <div className="md:hidden">
                 <IconButton
                   type="button"
@@ -314,7 +318,6 @@ export default function KegiatanTable({ initialData }: Props) {
                 </IconButton>
               </div>
 
-              {/* Desktop: tombol ikon dan teks */}
               <div className="hidden md:block">
                 <Button
                   type="button"
@@ -330,7 +333,6 @@ export default function KegiatanTable({ initialData }: Props) {
           }
         />
 
-        {/* Konten utama */}
         <section className="min-w-0">
           {contextError && (
             <p role="alert" className="mb-3 text-ui-base text-status-danger">
@@ -338,7 +340,6 @@ export default function KegiatanTable({ initialData }: Props) {
             </p>
           )}
 
-          {/* Pencarian dan filter */}
           <SearchFilterBar
             search={search}
             setSearch={setSearch}
@@ -350,7 +351,6 @@ export default function KegiatanTable({ initialData }: Props) {
             onReset={handleReset}
           />
 
-          {/* Tabel dan daftar kegiatan */}
           <KegiatanTableView
             data={filteredData}
             sort={sortConfig}
@@ -362,7 +362,6 @@ export default function KegiatanTable({ initialData }: Props) {
         </section>
       </PageContainer>
 
-      {/* Modal tambah/edit kegiatan */}
       {formContext && (modal?.type === "add" || modal?.type === "edit") && (
         <KegiatanFormModal
           key={modal.type === "edit" ? `edit-${modal.data.id}` : "add"}
@@ -370,6 +369,7 @@ export default function KegiatanTable({ initialData }: Props) {
           initialData={modal.type === "edit" ? modal.data : undefined}
           desaAdmin={formContext.desaAdmin}
           isSuperAdmin={formContext.isSuperAdmin}
+          anggotaPanitia={availablePanitia}
           fieldErrors={fieldErrors}
           error={error}
           loading={loading}
@@ -383,7 +383,6 @@ export default function KegiatanTable({ initialData }: Props) {
         />
       )}
 
-      {/* Modal konfirmasi hapus */}
       {modal?.type === "delete" && (
         <DeleteConfirmModal
           data={modal.data}

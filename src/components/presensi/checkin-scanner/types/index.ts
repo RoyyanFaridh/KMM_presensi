@@ -1,5 +1,7 @@
 import type { AsalPeserta } from "../../../../backend/mudamudi/types";
 
+export type KategoriKegiatan = "peserta" | "panitia";
+
 export type Kegiatan = {
   id: number;
   nama: string;
@@ -40,6 +42,8 @@ export type ScanResult =
       waktuCheckin: string;
       status: "hadir" | "terlambat" | "izin" | "sakit" | "alpa";
       metode: "qr" | "manual";
+      kategori: KategoriKegiatan;
+      sie: string | null;
       kegiatan: Kegiatan;
       mudamudi: Mudamudi;
     }
@@ -52,15 +56,20 @@ export type ScanResult =
         | "kegiatan_inactive"
         | "already_present"
         | "not_target"
+        | "not_authorized"
         | "database_error";
       message: string;
       failureReasons?: TargetFailureReason[];
+      kategori?: KategoriKegiatan;
+      sie?: string | null;
       mudamudi?: Mudamudi;
       kegiatan?: Kegiatan;
     };
 
 export type FailureType = Extract<ScanResult, { success: false }>["type"];
+
 export type SuccessStatus = Extract<ScanResult, { success: true }>["status"];
+
 export type Tone = "emerald" | "amber" | "rose";
 
 export type FailureMeta = {

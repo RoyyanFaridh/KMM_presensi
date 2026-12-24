@@ -3,7 +3,11 @@
 import { useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
-import type { Kegiatan, FieldErrors } from "../../backend/kegiatan/types";
+import type {
+  Kegiatan,
+  FieldErrors,
+  PanitiaInput,
+} from "../../backend/kegiatan/types";
 
 import {
   DESA_OPTIONS,
@@ -27,12 +31,15 @@ import {
 
 import ActivityInfoStep from "./form/ActivityInfoStep";
 import TargetStep from "./form/TargetStep";
+import CommitteeStep, { type PanitiaOption } from "./form/ComitteeStep";
 import ConfirmationStep from "./form/ConfirmationStep";
 import FormFooter from "./form/FormFooter";
 
 type Props = {
   mode: "add" | "edit";
   initialData?: Kegiatan;
+  initialPanitia?: PanitiaInput[];
+  anggotaPanitia: PanitiaOption[];
   desaAdmin: string | null;
   isSuperAdmin: boolean;
   fieldErrors: FieldErrors;
@@ -58,6 +65,8 @@ const getJenjangByKelas = (kelas: string): string[] => {
 export default function KegiatanFormModal({
   mode,
   initialData,
+  initialPanitia = [],
+  anggotaPanitia,
   desaAdmin,
   isSuperAdmin,
   fieldErrors,
@@ -68,10 +77,6 @@ export default function KegiatanFormModal({
 }: Props) {
   const navigationLockRef = useRef(false);
   const submitLockRef = useRef(false);
-
-  // --------------------------------------------------
-  // Initial data
-  // --------------------------------------------------
 
   const initialDesa = useMemo<string[]>(() => {
     if (!isSuperAdmin) {
@@ -90,10 +95,6 @@ export default function KegiatanFormModal({
 
     return isSuperAdmin ? [...asal] : ["Umum"];
   }, [initialData?.asal_peserta, isSuperAdmin]);
-
-  // --------------------------------------------------
-  // Form state
-  // --------------------------------------------------
 
   const [currentStep, setCurrentStep] = useState(1);
   const [stepError, setStepError] = useState("");
@@ -138,13 +139,15 @@ export default function KegiatanFormModal({
     initialData?.jenis_kelamin ?? "",
   );
 
-  // --------------------------------------------------
-  // Derived target data
-  // --------------------------------------------------
+  const [panitia, setPanitia] = useState<PanitiaInput[]>(() =>
+    initialPanitia.map((item) => ({
+      mudamudi_id: item.mudamudi_id,
+      sie: item.sie ?? "",
+    })),
+  );
 
   const isUmumSelected = selectedAsalPeserta.includes("Umum");
   const isPondokSelected = selectedAsalPeserta.includes("Pondok");
-
   const isPondokOnly = isPondokSelected && !isUmumSelected;
 
   const availableKelas = useMemo<KelasOption[]>(() => {
@@ -218,10 +221,6 @@ export default function KegiatanFormModal({
       ? "Umum dan Pondok"
       : selectedAsalPeserta.join(", ") || "Belum dipilih";
 
-  // --------------------------------------------------
-  // Activity handlers
-  // --------------------------------------------------
-
   function updateActivity(field: keyof ActivityForm, value: string) {
     const nextActivity = {
       ...activity,
@@ -258,10 +257,6 @@ export default function KegiatanFormModal({
     setStepError("");
   }
 
-  // --------------------------------------------------
-  // Target handlers
-  // --------------------------------------------------
-
   function toggleAsalPeserta(asal: string) {
     if (!isSuperAdmin && asal === "Pondok") return;
 
@@ -291,11 +286,9 @@ export default function KegiatanFormModal({
     setSelectedKelas((current) => {
       if (previousWasAll) return [];
 
-      const retained = current.filter((kelas) =>
+      return current.filter((kelas) =>
         uniqueAvailableKelas.includes(kelas as KelasOption),
       );
-
-      return retained;
     });
 
     if (!nextAsal.includes("Umum")) {
@@ -320,7 +313,6 @@ export default function KegiatanFormModal({
       : [...selectedDesa, desa];
 
     const nextAvailable = getKelompokByDesa(nextDesa);
-
     const addedDesa = nextDesa.filter((item) => !selectedDesa.includes(item));
 
     setSelectedDesa(nextDesa);
@@ -475,10 +467,6 @@ export default function KegiatanFormModal({
     setStepError("");
   }
 
-  // --------------------------------------------------
-  // Validation
-  // --------------------------------------------------
-
   function validateTarget(): boolean {
     if (selectedAsalPeserta.length === 0) {
       setStepError("Pilih minimal satu asal peserta: Umum atau Pondok.");
@@ -549,17 +537,13 @@ export default function KegiatanFormModal({
     return true;
   }
 
-  // --------------------------------------------------
-  // Navigation
-  // --------------------------------------------------
-
   function goToStep(nextStep: number) {
     if (
       loading ||
       submitLockRef.current ||
       navigationLockRef.current ||
       nextStep < 1 ||
-      nextStep > 3 ||
+      nextStep > 4 ||
       nextStep === currentStep
     ) {
       return;
@@ -580,7 +564,7 @@ export default function KegiatanFormModal({
       loading ||
       submitLockRef.current ||
       navigationLockRef.current ||
-      currentStep >= 3
+      currentStep >= 4
     ) {
       return;
     }
@@ -597,15 +581,11 @@ export default function KegiatanFormModal({
     });
   }
 
-  // --------------------------------------------------
-  // Submit and close
-  // --------------------------------------------------
-
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (
-      currentStep !== 3 ||
+      currentStep !== 4 ||
       loading ||
       submitLockRef.current ||
       navigationLockRef.current
@@ -656,7 +636,6 @@ export default function KegiatanFormModal({
 
   const canSubmit =
     !loading &&
-    !submitLockRef.current &&
     selectedAsalPeserta.length > 0 &&
     (!isUmumSelected ||
       (selectedDesa.length > 0 &&
@@ -673,10 +652,6 @@ export default function KegiatanFormModal({
           );
         })));
 
-  // --------------------------------------------------
-  // Form
-  // --------------------------------------------------
-
   return (
     <ModalWrapper
       onClose={handleClose}
@@ -688,7 +663,7 @@ export default function KegiatanFormModal({
         noValidate
         className="flex max-h-[90dvh] min-h-0 w-full flex-col overflow-hidden bg-card-bg"
       >
-        {/* Hidden inputs */}
+        <input type="hidden" name="panitia" value={JSON.stringify(panitia)} />
 
         {selectedAsalPeserta.map((asal) => (
           <input
@@ -743,26 +718,20 @@ export default function KegiatanFormModal({
 
         <input type="hidden" name="jenis_kelamin" value={jenisKelamin} />
 
-        {/* Header */}
-
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-green px-4 py-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="min-w-0">
-              <h2 className="text-ui-lg font-semibold leading-5 text-primary-text">
-                {mode === "add" ? "Tambah Kegiatan" : "Edit Kegiatan"}
-              </h2>
+          <div className="min-w-0">
+            <h2 className="text-ui-lg font-semibold leading-5 text-primary-text">
+              {mode === "add" ? "Tambah Kegiatan" : "Edit Kegiatan"}
+            </h2>
 
-              <p className="mt-0.5 text-ui-sm text-secondary-text">
-                Langkah {currentStep} dari 3
-              </p>
-            </div>
+            <p className="mt-0.5 text-ui-sm text-secondary-text">
+              Langkah {currentStep} dari 4
+            </p>
           </div>
         </header>
 
-        {/* Step indicator */}
-
         <div className="shrink-0 border-b border-border-green px-4 py-3 sm:px-5">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-4 gap-2 sm:gap-3">
             {STEPS.map((step) => {
               const active = currentStep === step.number;
               const completed = currentStep > step.number;
@@ -773,9 +742,7 @@ export default function KegiatanFormModal({
                   key={step.number}
                   type="button"
                   onClick={() => {
-                    if (canVisit) {
-                      goToStep(step.number);
-                    }
+                    if (canVisit) goToStep(step.number);
                   }}
                   disabled={loading || !canVisit}
                   aria-current={active ? "step" : undefined}
@@ -801,7 +768,7 @@ export default function KegiatanFormModal({
                     </span>
 
                     <span
-                      className={`truncate text-ui-sm font-semibold ${
+                      className={`truncate text-ui-xs font-semibold sm:text-ui-sm ${
                         active ? "text-primary-green" : "text-secondary-text"
                       }`}
                     >
@@ -813,8 +780,6 @@ export default function KegiatanFormModal({
             })}
           </div>
         </div>
-
-        {/* Step content */}
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           <ActivityInfoStep
@@ -869,8 +834,16 @@ export default function KegiatanFormModal({
             setStepError={setStepError}
           />
 
-          <ConfirmationStep
+          <CommitteeStep
             hidden={currentStep !== 3}
+            loading={loading}
+            anggota={anggotaPanitia}
+            panitia={panitia}
+            onChange={setPanitia}
+          />
+
+          <ConfirmationStep
+            hidden={currentStep !== 4}
             activity={activity}
             selectedAsalPeserta={selectedAsalPeserta}
             asalPesertaLabel={asalPesertaLabel}
@@ -897,8 +870,6 @@ export default function KegiatanFormModal({
             </div>
           )}
         </div>
-
-        {/* Footer */}
 
         <FormFooter
           currentStep={currentStep}

@@ -1,5 +1,7 @@
 export type AsalPeserta = "Umum" | "Pondok";
 
+export type KategoriKegiatan = "peserta" | "panitia";
+
 export type PresensiStatus = "hadir" | "terlambat" | "izin" | "sakit" | "alpa";
 
 export type PresensiMetode = "qr" | "manual";
@@ -60,12 +62,22 @@ export type MonitoringPeserta = {
   presensi_id: number | null;
   mudamudi_id: number;
   nama: string;
+
+  // Kategori keikutsertaan dalam kegiatan.
+  kategori: KategoriKegiatan;
+
+  // Diisi jika kategori adalah panitia.
+  sie: string | null;
+
+  // Asal peserta tetap berasal dari data master Muda-Mudi.
   asal_peserta: AsalPeserta;
+
   desa: string;
   kelompok: string;
   kelas: string;
   jenjang?: string | null;
   jenis_kelamin: string | null;
+
   waktu_checkin: string | null;
   status: PresensiStatus | null;
   metode: PresensiMetode | null;
@@ -88,13 +100,17 @@ export type MonitoringPresensi = {
     jenjang: string[] | null;
     jenis_kelamin: string | null;
   };
+
+  // Total anggota kegiatan, mencakup peserta dan panitia.
   totalPeserta: number;
+
   totalHadir: number;
   totalTerlambat: number;
   totalIzin: number;
   totalSakit: number;
   totalAlpa: number;
   totalBelumHadir: number;
+
   peserta: MonitoringPeserta[];
 };
 

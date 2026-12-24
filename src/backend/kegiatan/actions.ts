@@ -15,6 +15,11 @@ import {
   KELOMPOK_BY_DESA,
 } from "../mudamudi/constants";
 
+type PanitiaInput = {
+  mudamudi_id: number;
+  sie: string;
+};
+
 function normalize(value: string) {
   return value.trim().toLowerCase();
 }
@@ -53,14 +58,6 @@ function isValidValues(values: string[], allowedValues: readonly string[]) {
   );
 }
 
-/**
- * Menentukan kewenangan berdasarkan pembuat kegiatan.
- *
- * Admin Daerah dapat mengelola seluruh kegiatan.
- * Admin Desa hanya dapat mengelola kegiatan buatannya sendiri.
- *
- * Desa sasaran kegiatan tidak digunakan untuk menentukan kepemilikan.
- */
 function canManageKegiatan(
   createdBy: string | null,
   userId: string,
@@ -92,9 +89,6 @@ function getAllowedKelompok(desa: string[]) {
   return [...kelompok];
 }
 
-/**
- * NULL berarti seluruh kelompok pada desa sasaran.
- */
 function normalizeKelompokSelection(
   desa: string[],
   kelompok: string[],
@@ -116,12 +110,99 @@ function normalizeKelompokSelection(
   return [...kelompok].sort();
 }
 
-/**
- * Menormalisasi pilihan asal peserta.
- * Minimal satu pilihan wajib disimpan.
- */
 function normalizeAsalPesertaSelection(asalPeserta: string[]) {
   return [...new Set(asalPeserta)].sort();
+}
+
+function getPanitiaInput(formData: FormData): {
+  data: PanitiaInput[];
+  error: string | null;
+} {
+  const rawPanitia = formData.getAll("panitia");
+
+  if (rawPanitia.length > 0) {
+    try {
+      const parsed = JSON.parse(String(rawPanitia[0]));
+
+      if (!Array.isArray(parsed)) {
+        return {
+          data: [],
+          error: "Format data panitia tidak valid.",
+        };
+      }
+
+      const data: PanitiaInput[] = parsed.map((item) => ({
+        mudamudi_id: Number(item?.mudamudi_id),
+        sie: String(item?.sie ?? "").trim(),
+      }));
+
+      return {
+        data,
+        error: validatePanitiaInput(data),
+      };
+    } catch {
+      return {
+        data: [],
+        error: "Format data panitia tidak valid.",
+      };
+    }
+  }
+
+  const entries = new Map<number, Partial<PanitiaInput>>();
+
+  for (const [key, value] of formData.entries()) {
+    const match = key.match(/^panitia\[(\d+)\]\[(mudamudi_id|sie)\]$/);
+
+    if (!match) continue;
+
+    const index = Number(match[1]);
+    const field = match[2];
+
+    const current = entries.get(index) ?? {};
+
+    if (field === "mudamudi_id") {
+      current.mudamudi_id = Number(value);
+    } else {
+      current.sie = String(value).trim();
+    }
+
+    entries.set(index, current);
+  }
+
+  const data: PanitiaInput[] = [...entries.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([, item]) => ({
+      mudamudi_id: Number(item.mudamudi_id),
+      sie: String(item.sie ?? "").trim(),
+    }));
+
+  return {
+    data,
+    error: validatePanitiaInput(data),
+  };
+}
+
+function validatePanitiaInput(panitia: PanitiaInput[]) {
+  const ids = panitia.map((item) => item.mudamudi_id);
+
+  if (
+    panitia.some(
+      (item) =>
+        !Number.isSafeInteger(item.mudamudi_id) || item.mudamudi_id <= 0,
+    )
+  ) {
+    return "Data anggota panitia tidak valid.";
+  }
+
+  if (panitia.some((item) => item.sie.length > 100)) {
+    return "Nama Sie maksimal 100 karakter.";
+  }
+
+  if (new Set(ids).size !== ids.length) {
+    return "Anggota panitia tidak boleh dipilih lebih dari satu kali.";
+  }
+
+  return null;
 }
 
 function validateServer(
@@ -180,21 +261,6 @@ function validateServer(
     return "Lokasi wajib diisi";
   }
 
-  // Desa
-  if (desa.length === 0) {
-    return "Pilih minimal satu desa";
-  }
-
-  if (!isValidValues(desa, DESA_OPTIONS)) {
-    return "Pilihan desa tidak valid";
-  }
-
-  // Kelompok
-  if (!isValidValues(kelompok, getAllowedKelompok(desa))) {
-    return "Pilihan kelompok tidak valid atau tidak sesuai dengan desa";
-  }
-
-  // Asal peserta
   if (asalPeserta.length === 0) {
     return "Pilih minimal satu asal peserta";
   }
@@ -203,7 +269,24 @@ function validateServer(
     return "Pilihan asal peserta tidak valid";
   }
 
-  // Kelas
+  const isUmumSelected = asalPeserta.includes("Umum");
+
+  if (isUmumSelected) {
+    if (desa.length === 0) {
+      return "Pilih minimal satu desa";
+    }
+
+    if (!isValidValues(desa, DESA_OPTIONS)) {
+      return "Pilihan desa tidak valid";
+    }
+
+    if (!isValidValues(kelompok, getAllowedKelompok(desa))) {
+      return "Pilihan kelompok tidak valid atau tidak sesuai dengan desa";
+    }
+  } else if (desa.length > 0 || kelompok.length > 0) {
+    return "Target desa dan kelompok tidak valid untuk peserta Pondok";
+  }
+
   if (kelas.length === 0) {
     return "Pilih minimal satu kelas peserta";
   }
@@ -212,7 +295,6 @@ function validateServer(
     return "Pilihan kelas tidak valid";
   }
 
-  // Jenjang
   const allowedJenjang = kelas.flatMap(
     (k) =>
       (JENJANG_BY_KELAS[k as keyof typeof JENJANG_BY_KELAS] ??
@@ -235,7 +317,6 @@ function validateServer(
     }
   }
 
-  // Jenis kelamin
   if (
     jenisKelamin !== "" &&
     !JENIS_KELAMIN_OPTIONS.includes(
@@ -245,7 +326,6 @@ function validateServer(
     return "Pilihan jenis kelamin tidak valid";
   }
 
-  // Kewenangan admin desa
   if (!isSuperAdmin) {
     if (
       !desaAdmin ||
@@ -262,10 +342,46 @@ function validateServer(
   return null;
 }
 
-/**
- * Mengambil informasi pembuat kegiatan dari admin_profiles.
- * Service-role client hanya digunakan di server.
- */
+async function validatePanitiaMembers(
+  panitia: PanitiaInput[],
+  desaAdmin: string | null,
+  isSuperAdmin: boolean,
+) {
+  if (panitia.length === 0) {
+    return null;
+  }
+
+  const supabase = await createClient();
+
+  const ids = panitia.map((item) => item.mudamudi_id);
+
+  const { data, error } = await supabase
+    .from("mudamudi")
+    .select("id, desa, deleted_at")
+    .in("id", ids);
+
+  if (error) {
+    console.error("Gagal memvalidasi anggota panitia:", error);
+    return "Gagal memvalidasi anggota panitia.";
+  }
+
+  if (!data || data.length !== ids.length) {
+    return "Ada anggota panitia yang tidak ditemukan.";
+  }
+
+  for (const member of data) {
+    if (member.deleted_at !== null) {
+      return "Muda-Mudi yang sudah dihapus tidak dapat menjadi panitia.";
+    }
+
+    if (!isSuperAdmin && member.desa !== desaAdmin) {
+      return "Admin desa hanya dapat memilih panitia dari desanya sendiri.";
+    }
+  }
+
+  return null;
+}
+
 async function attachCreatorInfo<T extends { created_by?: string | null }>(
   kegiatan: T[],
   includeCreator: boolean,
@@ -335,6 +451,76 @@ async function attachCreatorInfo<T extends { created_by?: string | null }>(
   });
 }
 
+async function saveKegiatanPanitia(
+  kegiatanId: number,
+  panitia: PanitiaInput[],
+) {
+  const supabase = await createClient();
+
+  const { data: existing, error: existingError } = await supabase
+    .from("kegiatan_panitia")
+    .select("mudamudi_id")
+    .eq("kegiatan_id", kegiatanId);
+
+  if (existingError) {
+    console.error("Gagal membaca penugasan panitia:", existingError);
+    return "Gagal membaca penugasan panitia.";
+  }
+
+  const existingIds = new Set((existing ?? []).map((item) => item.mudamudi_id));
+
+  const newIds = new Set(panitia.map((item) => item.mudamudi_id));
+
+  const toDelete = [...existingIds].filter((id) => !newIds.has(id));
+
+  const toInsert = panitia.filter((item) => !existingIds.has(item.mudamudi_id));
+
+  const toUpdate = panitia.filter((item) => existingIds.has(item.mudamudi_id));
+
+  if (toDelete.length > 0) {
+    const { error } = await supabase
+      .from("kegiatan_panitia")
+      .delete()
+      .eq("kegiatan_id", kegiatanId)
+      .in("mudamudi_id", toDelete);
+
+    if (error) {
+      console.error("Gagal menghapus penugasan panitia:", error);
+      return "Gagal memperbarui daftar panitia.";
+    }
+  }
+
+  for (const item of toUpdate) {
+    const { error } = await supabase
+      .from("kegiatan_panitia")
+      .update({ sie: item.sie })
+      .eq("kegiatan_id", kegiatanId)
+      .eq("mudamudi_id", item.mudamudi_id);
+
+    if (error) {
+      console.error("Gagal memperbarui Sie panitia:", error);
+      return "Gagal memperbarui Sie panitia.";
+    }
+  }
+
+  if (toInsert.length > 0) {
+    const { error } = await supabase.from("kegiatan_panitia").insert(
+      toInsert.map((item) => ({
+        kegiatan_id: kegiatanId,
+        mudamudi_id: item.mudamudi_id,
+        sie: item.sie,
+      })),
+    );
+
+    if (error) {
+      console.error("Gagal menambahkan panitia:", error);
+      return "Gagal menyimpan anggota panitia.";
+    }
+  }
+
+  return null;
+}
+
 export async function getKegiatan() {
   const { user, isSuperAdmin } = await requireAdmin();
   const supabase = await createClient();
@@ -362,7 +548,6 @@ export async function getKegiatan() {
 
 export async function addKegiatan(formData: FormData) {
   const { user, desa: desaAdmin, isSuperAdmin } = await requireAdmin();
-
   const supabase = await createClient();
 
   const nama = String(formData.get("nama") ?? "").trim();
@@ -384,6 +569,12 @@ export async function addKegiatan(formData: FormData) {
   const jenjang = getStringArray(formData, "jenjang");
   const jenisKelamin = String(formData.get("jenis_kelamin") ?? "").trim();
 
+  const { data: panitia, error: panitiaParseError } = getPanitiaInput(formData);
+
+  if (panitiaParseError) {
+    return { error: panitiaParseError };
+  }
+
   const validationError = validateServer(
     nama,
     tanggalMulai,
@@ -403,6 +594,16 @@ export async function addKegiatan(formData: FormData) {
 
   if (validationError) {
     return { error: validationError };
+  }
+
+  const panitiaValidationError = await validatePanitiaMembers(
+    panitia,
+    desaAdmin,
+    isSuperAdmin,
+  );
+
+  if (panitiaValidationError) {
+    return { error: panitiaValidationError };
   }
 
   const kelompokTersimpan = normalizeKelompokSelection(desa, kelompok);
@@ -438,24 +639,47 @@ export async function addKegiatan(formData: FormData) {
     return { error: "Kegiatan dengan data yang sama sudah ada" };
   }
 
-  const { error } = await supabase.from("kegiatan").insert({
-    nama,
-    tanggal_mulai: tanggalMulai,
-    tanggal_selesai: tanggalSelesai,
-    jam_mulai: jamMulai,
-    jam_selesai: jamSelesai,
-    lokasi,
-    desa,
-    kelompok: kelompokTersimpan,
-    asal_peserta: asalPesertaTersimpan,
-    kelas: kelas.length > 0 ? kelas : null,
-    jenjang: jenjang.length > 0 ? [...new Set(jenjang)].sort() : null,
-    jenis_kelamin: jenisKelamin || null,
-    created_by: user.id,
-  });
+  const { data: created, error: createError } = await supabase
+    .from("kegiatan")
+    .insert({
+      nama,
+      tanggal_mulai: tanggalMulai,
+      tanggal_selesai: tanggalSelesai,
+      jam_mulai: jamMulai,
+      jam_selesai: jamSelesai,
+      lokasi,
+      desa,
+      kelompok: kelompokTersimpan,
+      asal_peserta: asalPesertaTersimpan,
+      kelas: kelas.length > 0 ? kelas : null,
+      jenjang: jenjang.length > 0 ? [...new Set(jenjang)].sort() : null,
+      jenis_kelamin: jenisKelamin || null,
+      created_by: user.id,
+    })
+    .select("id")
+    .single();
 
-  if (error) {
-    return { error: error.message };
+  if (createError || !created) {
+    return { error: createError?.message ?? "Gagal membuat kegiatan." };
+  }
+
+  const savePanitiaError = await saveKegiatanPanitia(created.id, panitia);
+
+  if (savePanitiaError) {
+    const { error: rollbackError } = await supabase
+      .from("kegiatan")
+      .delete()
+      .eq("id", created.id);
+
+    if (rollbackError) {
+      console.error("Rollback kegiatan gagal:", rollbackError);
+      return {
+        error:
+          "Panitia gagal disimpan dan kegiatan baru gagal dibatalkan. Periksa data kegiatan.",
+      };
+    }
+
+    return { error: savePanitiaError };
   }
 
   revalidatePath("/admin/kegiatan");
@@ -466,7 +690,6 @@ export async function addKegiatan(formData: FormData) {
 
 export async function updateKegiatan(id: number, formData: FormData) {
   const { user, desa: desaAdmin, isSuperAdmin } = await requireAdmin();
-
   const supabase = await createClient();
 
   if (!Number.isSafeInteger(id) || id <= 0) {
@@ -492,6 +715,12 @@ export async function updateKegiatan(id: number, formData: FormData) {
   const jenjang = getStringArray(formData, "jenjang");
   const jenisKelamin = String(formData.get("jenis_kelamin") ?? "").trim();
 
+  const { data: panitia, error: panitiaParseError } = getPanitiaInput(formData);
+
+  if (panitiaParseError) {
+    return { error: panitiaParseError };
+  }
+
   const validationError = validateServer(
     nama,
     tanggalMulai,
@@ -515,7 +744,7 @@ export async function updateKegiatan(id: number, formData: FormData) {
 
   const { data: existing, error: existingError } = await supabase
     .from("kegiatan")
-    .select("id, created_by")
+    .select("id, created_by, target_frozen_at")
     .eq("id", id)
     .maybeSingle();
 
@@ -531,6 +760,23 @@ export async function updateKegiatan(id: number, formData: FormData) {
     return {
       error: "Kamu tidak memiliki kewenangan untuk mengubah kegiatan ini",
     };
+  }
+
+  if (existing.target_frozen_at) {
+    return {
+      error:
+        "Kegiatan sudah dibekukan. Data dan penugasan panitia tidak dapat diubah.",
+    };
+  }
+
+  const panitiaValidationError = await validatePanitiaMembers(
+    panitia,
+    desaAdmin,
+    isSuperAdmin,
+  );
+
+  if (panitiaValidationError) {
+    return { error: panitiaValidationError };
   }
 
   const kelompokTersimpan = normalizeKelompokSelection(desa, kelompok);
@@ -596,6 +842,14 @@ export async function updateKegiatan(id: number, formData: FormData) {
     };
   }
 
+  const savePanitiaError = await saveKegiatanPanitia(id, panitia);
+
+  if (savePanitiaError) {
+    return {
+      error: `${savePanitiaError} Data kegiatan sudah diperbarui, tetapi penugasan panitia belum berhasil disinkronkan.`,
+    };
+  }
+
   revalidatePath("/admin/kegiatan");
   revalidatePath("/admin");
 
@@ -604,7 +858,6 @@ export async function updateKegiatan(id: number, formData: FormData) {
 
 export async function deleteKegiatan(id: number) {
   const { user, isSuperAdmin } = await requireAdmin();
-
   const supabase = await createClient();
 
   if (!Number.isSafeInteger(id) || id <= 0) {

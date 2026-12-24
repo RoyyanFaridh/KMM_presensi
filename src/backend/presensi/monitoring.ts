@@ -61,6 +61,11 @@ type PresensiMonitoringRow = {
   keterangan: string | null;
 };
 
+type PanitiaMonitoringRow = {
+  mudamudi_id: number;
+  sie: string;
+};
+
 function emptyResult(error: string) {
   return {
     data: null as MonitoringPresensi | null,
@@ -168,7 +173,22 @@ export async function getMonitoringPresensi(kegiatanId: number) {
 
   let mudamudiSasaran: MudamudiMonitoring[] = [];
 
-  // 4. Jika snapshot sudah dibekukan, gunakan data snapshot.
+  // 4. Ambil data panitia kegiatan.
+  // Panitia tidak harus memenuhi kriteria target peserta.
+  const { data: panitiaData, error: panitiaError } = await supabase
+    .from("kegiatan_panitia")
+    .select("mudamudi_id, sie")
+    .eq("kegiatan_id", kegiatanId);
+
+  if (panitiaError) {
+    console.error("Gagal mengambil data panitia:", panitiaError);
+    return emptyResult("Gagal mengambil data panitia kegiatan.");
+  }
+
+  const panitiaRows = (panitiaData ?? []) as PanitiaMonitoringRow[];
+  const panitiaIds = new Set(panitiaRows.map((item) => item.mudamudi_id));
+
+  // 5. Jika snapshot sudah dibekukan, gunakan data snapshot peserta.
   if (kegiatanMonitoring.target_frozen_at !== null) {
     const { data: snapshotData, error: snapshotError } = await supabase
       .from("kegiatan_mudamudi")
@@ -186,6 +206,9 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     mudamudiSasaran = [];
 
     for (const item of (snapshotData ?? []) as MudamudiSnapshot[]) {
+      // Pengaman agar panitia tidak muncul sebagai peserta.
+      if (panitiaIds.has(item.mudamudi_id)) continue;
+
       if (!isValidAsalPeserta(item.asal_peserta_snapshot)) {
         console.error("Asal peserta pada snapshot tidak valid:", {
           kegiatanId,
@@ -220,7 +243,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       ).length,
     });
   } else {
-    // 5. Selama kegiatan belum dibekukan, gunakan data aktif Muda-Mudi.
+    // 6. Selama kegiatan belum dibekukan, gunakan data aktif Muda-Mudi.
     const { data: mudamudiData, error: mudamudiError } = await supabase
       .from("mudamudi")
       .select(
@@ -236,7 +259,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
 
     const allMudamudi = (mudamudiData ?? []) as MudamudiMonitoring[];
 
-    // 6. DIAGNOSTIK: periksa seluruh peserta Pondok dan alasan kegagalannya.
+    // 7. DIAGNOSTIK: periksa seluruh peserta Pondok dan alasan kegagalannya.
     const pondokData = allMudamudi.filter((m) => m.asal_peserta === "Pondok");
 
     const pondokDebug = pondokData.map((m) => ({
@@ -273,13 +296,12 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     });
 
     console.table(pondokDebug);
-
     console.groupEnd();
 
-    // 7. Validasi seluruh kriteria menggunakan fungsi target.
-    // Tidak menggunakan filter SQL desa/kelompok agar Pondok
-    // dengan desa dan kelompok NULL tetap bisa masuk sasaran.
+    // 8. Validasi seluruh kriteria target.
     mudamudiSasaran = allMudamudi.filter((m) => {
+      if (panitiaIds.has(m.id)) return false;
+
       if (!isValidAsalPeserta(m.asal_peserta)) {
         return false;
       }
@@ -287,7 +309,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       return isMudamudiTargeted(targetKegiatan, m);
     });
 
-    // 8. Peserta yang sudah presensi tetap ditampilkan,
+    // 9. Peserta yang sudah presensi tetap ditampilkan,
     // meskipun datanya berubah sehingga tidak lagi memenuhi target.
     const sasaranIds = new Set(mudamudiSasaran.map((m) => m.id));
 
@@ -306,7 +328,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       ...new Set(
         (existingPresensiRows ?? [])
           .map((r) => r.mudamudi_id)
-          .filter((id) => !sasaranIds.has(id)),
+          .filter((id) => !sasaranIds.has(id) && !panitiaIds.has(id)),
       ),
     ];
 
@@ -334,7 +356,32 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     }
   }
 
-  // 9. Ambil seluruh data presensi kegiatan.
+  // 10. Ambil detail Muda-Mudi panitia.
+  // Data panitia tetap ditampilkan meskipun tidak memenuhi target peserta.
+  const panitiaMudamudiIds = [...panitiaIds];
+
+  let panitiaMudamudi: MudamudiMonitoring[] = [];
+
+  if (panitiaMudamudiIds.length > 0) {
+    const { data: panitiaMembers, error: panitiaMembersError } = await supabase
+      .from("mudamudi")
+      .select(
+        "id, nama, asal_peserta, desa, kelompok, kelas, jenjang, jenis_kelamin",
+      )
+      .in("id", panitiaMudamudiIds);
+
+    if (panitiaMembersError) {
+      console.error(
+        "Gagal mengambil detail Muda-Mudi panitia:",
+        panitiaMembersError,
+      );
+      return emptyResult("Gagal mengambil detail Muda-Mudi panitia.");
+    }
+
+    panitiaMudamudi = (panitiaMembers ?? []) as MudamudiMonitoring[];
+  }
+
+  // 11. Ambil seluruh data presensi kegiatan.
   const { data: presensiData, error: presensiError } = await supabase
     .from("presensi")
     .select("id, mudamudi_id, waktu_checkin, status, metode, keterangan")
@@ -349,7 +396,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     return emptyResult("Gagal mengambil data presensi.");
   }
 
-  // 10. Buat pemetaan presensi berdasarkan ID Muda-Mudi.
+  // 12. Buat pemetaan presensi berdasarkan ID Muda-Mudi.
   const presensiMap = new Map<
     number,
     {
@@ -371,7 +418,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     });
   }
 
-  // 11. Gabungkan data peserta dan data presensi.
+  // 13. Gabungkan data peserta dan data presensi.
   const peserta: MonitoringPeserta[] = mudamudiSasaran.map((item) => {
     const presensi = presensiMap.get(item.id);
 
@@ -379,6 +426,8 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       presensi_id: presensi?.presensi_id ?? null,
       mudamudi_id: item.id,
       nama: item.nama,
+      kategori: "peserta",
+      sie: null,
       asal_peserta: item.asal_peserta,
       desa: item.desa ?? "",
       kelompok: item.kelompok ?? "",
@@ -392,7 +441,46 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     };
   });
 
-  // 12. Hitung statistik presensi.
+  // 14. Mapping panitia ke format MonitoringPeserta.
+  const panitia: MonitoringPeserta[] = panitiaRows.flatMap((item) => {
+    const mudamudi = panitiaMudamudi.find(
+      (member) => member.id === item.mudamudi_id,
+    );
+
+    if (!mudamudi || !isValidAsalPeserta(mudamudi.asal_peserta)) {
+      return [];
+    }
+
+    const presensi = presensiMap.get(mudamudi.id);
+
+    return [
+      {
+        presensi_id: presensi?.presensi_id ?? null,
+        mudamudi_id: mudamudi.id,
+        nama: mudamudi.nama,
+        kategori: "panitia",
+        sie: item.sie,
+        asal_peserta: mudamudi.asal_peserta,
+        desa: mudamudi.desa ?? "",
+        kelompok: mudamudi.kelompok ?? "",
+        kelas: mudamudi.kelas,
+        jenjang: mudamudi.jenjang ?? null,
+        jenis_kelamin: mudamudi.jenis_kelamin ?? null,
+        waktu_checkin: presensi?.waktu_checkin ?? null,
+        status: presensi?.status ?? null,
+        metode: presensi?.metode ?? null,
+        keterangan: presensi?.keterangan ?? null,
+      },
+    ];
+  });
+
+  // 15. Gabungkan seluruh anggota kegiatan.
+  // Panitia dan peserta berada dalam satu daftar, tanpa duplikasi.
+  const semuaAnggota: MonitoringPeserta[] = [...peserta, ...panitia].sort(
+    (a, b) => a.nama.localeCompare(b.nama, "id"),
+  );
+
+  // 16. Hitung statistik dari seluruh anggota kegiatan.
   let totalHadir = 0;
   let totalTerlambat = 0;
   let totalIzin = 0;
@@ -400,7 +488,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
   let totalAlpa = 0;
   let totalBelumHadir = 0;
 
-  for (const item of peserta) {
+  for (const item of semuaAnggota) {
     switch (item.status) {
       case "hadir":
         totalHadir++;
@@ -426,14 +514,14 @@ export async function getMonitoringPresensi(kegiatanId: number) {
   return {
     data: {
       kegiatan: kegiatanMonitoring,
-      totalPeserta: peserta.length,
+      totalPeserta: semuaAnggota.length,
       totalHadir,
       totalTerlambat,
       totalIzin,
       totalSakit,
       totalAlpa,
       totalBelumHadir,
-      peserta,
+      peserta: semuaAnggota,
     } satisfies MonitoringPresensi,
   };
 }

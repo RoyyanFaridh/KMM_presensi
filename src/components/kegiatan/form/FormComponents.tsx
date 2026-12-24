@@ -28,6 +28,10 @@ export const STEPS = [
   },
   {
     number: 3,
+    title: "Panitia",
+  },
+  {
+    number: 4,
     title: "Konfirmasi",
   },
 ] as const;
