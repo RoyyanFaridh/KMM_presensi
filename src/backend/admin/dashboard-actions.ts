@@ -4,6 +4,7 @@ import { requireAdmin } from "../auth/admin";
 import { createAdminClient } from "../supabase/admin";
 
 const WINDOW_BEFORE_MINUTES = 30;
+const ANGGOTA_PAGE_SIZE = 1000;
 
 const STATUS_PRESENSI_TERCATAT = [
   "hadir",
@@ -14,6 +15,9 @@ const STATUS_PRESENSI_TERCATAT = [
 ] as const;
 
 type StatusPresensi = (typeof STATUS_PRESENSI_TERCATAT)[number];
+
+type AsalPeserta = "Umum" | "Pondok";
+type KelasPondok = "Pelajar" | "Santri";
 
 const STATUS_LABEL: Record<StatusPresensi, string> = {
   hadir: "Hadir",
@@ -29,6 +33,59 @@ function buildDateTime(tanggal: string, jam: string): Date {
   return new Date(`${tanggal}T${normalizedJam}+07:00`);
 }
 
+async function fetchAllAnggota(
+  supabase: ReturnType<typeof createAdminClient>,
+  isSuperAdmin: boolean,
+  desa: string | null,
+) {
+  const result: {
+    id: number;
+    desa: string | null;
+    kelompok: string | null;
+    asal_peserta: string | null;
+    kelas: string | null;
+  }[] = [];
+
+  let offset = 0;
+
+  while (true) {
+    let query = supabase
+      .from("mudamudi")
+      .select("id, desa, kelompok, asal_peserta, kelas")
+      .is("deleted_at", null)
+      .order("id", { ascending: true })
+      .range(offset, offset + ANGGOTA_PAGE_SIZE - 1);
+
+    if (!isSuperAdmin) {
+      query = query.eq("desa", desa!);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      return {
+        data: result,
+        error: error.message,
+      };
+    }
+
+    const page = data ?? [];
+
+    result.push(...page);
+
+    if (page.length < ANGGOTA_PAGE_SIZE) {
+      break;
+    }
+
+    offset += ANGGOTA_PAGE_SIZE;
+  }
+
+  return {
+    data: result,
+    error: null,
+  };
+}
+
 export async function getDashboardData() {
   const admin = await requireAdmin();
   const supabase = createAdminClient();
@@ -42,15 +99,6 @@ export async function getDashboardData() {
 
   const now = new Date();
 
-  let anggotaQuery = supabase
-    .from("mudamudi")
-    .select("id, desa, kelompok")
-    .is("deleted_at", null);
-
-  if (!isSuperAdmin) {
-    anggotaQuery = anggotaQuery.eq("desa", desa!);
-  }
-
   let kegiatanQuery = supabase
     .from("kegiatan")
     .select(
@@ -62,20 +110,29 @@ export async function getDashboardData() {
   }
 
   const [anggotaResult, kegiatanDataResult] = await Promise.all([
-    anggotaQuery,
+    fetchAllAnggota(supabase, isSuperAdmin, desa),
     kegiatanQuery
       .order("tanggal_mulai", { ascending: true })
       .order("jam_mulai", { ascending: true }),
   ]);
 
-  const anggotaData = anggotaResult.data ?? [];
+  const anggotaData = anggotaResult.data;
   const kegiatanData = kegiatanDataResult.data ?? [];
   const kegiatanIds = kegiatanData.map((kegiatan) => kegiatan.id);
 
-  // Desa -> kelompok -> jumlah anggota.
+  // Pisahkan anggota Umum dan Pondok.
+  const anggotaUmum = anggotaData.filter(
+    (anggota) => anggota.asal_peserta === "Umum",
+  );
+
+  const anggotaPondok = anggotaData.filter(
+    (anggota) => anggota.asal_peserta === "Pondok",
+  );
+
+  // Desa -> kelompok -> jumlah anggota Umum.
   const anggotaPerDesaMap = new Map<string, Map<string, number>>();
 
-  anggotaData.forEach((anggota) => {
+  anggotaUmum.forEach((anggota) => {
     const desaLabel = anggota.desa?.trim() || "Desa belum diisi";
     const kelompokLabel = anggota.kelompok?.trim() || "Kelompok belum diisi";
 
@@ -83,6 +140,7 @@ export async function getDashboardData() {
       anggotaPerDesaMap.get(desaLabel) ?? new Map<string, number>();
 
     kelompokMap.set(kelompokLabel, (kelompokMap.get(kelompokLabel) ?? 0) + 1);
+
     anggotaPerDesaMap.set(desaLabel, kelompokMap);
   });
 
@@ -103,6 +161,29 @@ export async function getDashboardData() {
       };
     },
   ).sort((a, b) => b.jumlah - a.jumlah);
+
+  // Pondok -> kelas Pelajar dan Santri.
+  const pondokDistribusi: {
+    kelas: KelasPondok;
+    jumlah: number;
+  }[] = [
+    {
+      kelas: "Pelajar",
+      jumlah: 0,
+    },
+    {
+      kelas: "Santri",
+      jumlah: 0,
+    },
+  ];
+
+  anggotaPondok.forEach((anggota) => {
+    if (anggota.kelas === "Pelajar") {
+      pondokDistribusi[0].jumlah += 1;
+    } else if (anggota.kelas === "Santri") {
+      pondokDistribusi[1].jumlah += 1;
+    }
+  });
 
   // Distribusi status presensi.
   const statusDistribusi: {
@@ -158,6 +239,7 @@ export async function getDashboardData() {
   // mulai 30 menit sebelum jam mulai hingga jam selesai.
   const kegiatanAktif = kegiatanData.filter((kegiatan) => {
     const mulai = buildDateTime(kegiatan.tanggal_mulai, kegiatan.jam_mulai);
+
     const selesai = buildDateTime(
       kegiatan.tanggal_selesai,
       kegiatan.jam_selesai,
@@ -189,11 +271,10 @@ export async function getDashboardData() {
     kegiatanAktif: kegiatanAktif.length,
     kegiatanTerdekat,
     anggotaDistribusi,
+    pondokDistribusi,
     statusDistribusi,
     isSuperAdmin,
     error:
-      anggotaResult.error?.message ??
-      kegiatanDataResult.error?.message ??
-      presensiError,
+      anggotaResult.error ?? kegiatanDataResult.error?.message ?? presensiError,
   };
 }

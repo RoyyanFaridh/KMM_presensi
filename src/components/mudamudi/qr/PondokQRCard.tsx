@@ -100,7 +100,7 @@ const PondokQRCard = forwardRef<HTMLDivElement, Props>(function PondokQRCard(
             -translate-y-1/2
             rotate-90
             select-none
-            opacity-[0.2]
+            opacity-[0.12]
           "
           style={{
             filter:
@@ -115,7 +115,7 @@ const PondokQRCard = forwardRef<HTMLDivElement, Props>(function PondokQRCard(
         className="pointer-events-none absolute inset-x-0 bottom-2 z-1 h-full"
         style={{
           background:
-            "linear-gradient(360deg, #FFFFFF 10%, rgba(255,255,255,0.85) 30%, rgba(255,255,255,0.35) 70%, rgba(255,255,255,0) 100%)",
+            "linear-gradient(360deg, #FFFFFF 10%, rgba(255,255,255,0.85) 20%, rgba(255,255,255,0.35) 60%, rgba(255,255,255,0) 100%)",
         }}
       />
 

@@ -192,12 +192,12 @@ export default async function AdminPage() {
   const data = await getDashboardData();
 
   const judulAnggota = data.isSuperAdmin
-    ? "Generus per Desa dan Kelompok"
+    ? "Distribusi Generus Umum dan Pondok"
     : "Generus per Kelompok";
 
   const deskripsiAnggota = data.isSuperAdmin
-    ? "Total tiap desa membungkus bar tiap kelompok. Arahkan kursor atau ketuk bar untuk detail."
-    : "Jumlah Generus di setiap kelompok pada desa Anda. Arahkan kursor atau ketuk bar untuk detail.";
+    ? "Distribusi anggota Umum berdasarkan desa dan kelompok, serta anggota Pondok berdasarkan kelas Pelajar dan Santri."
+    : "Jumlah Generus Umum di setiap kelompok pada desa Anda. Arahkan kursor atau ketuk bar untuk detail.";
 
   return (
     <PageContainer className="gap-4 py-5 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
@@ -319,6 +319,7 @@ export default async function AdminPage() {
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <NestedBarChart
               data={data.anggotaDistribusi}
+              pondok={data.isSuperAdmin ? data.pondokDistribusi : []}
               emptyMessage="Belum ada data anggota untuk ditampilkan."
               horizontalOnly={!data.isSuperAdmin}
             />

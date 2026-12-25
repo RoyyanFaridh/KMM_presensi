@@ -20,15 +20,15 @@ export type QRCardProps = {
 };
 
 export type QRExportConfig = {
-  folderPath: (item: Mudamudi) => string;
-  folderName: (item: Mudamudi) => string;
   zipFileName: string;
   cardComponent: ComponentType<QRCardProps>;
+  folderPath?: (item: Mudamudi) => string;
+  folderName?: (item: Mudamudi) => string;
 };
 
 const CARD_WIDTH = 220;
 const CARD_HEIGHT = 340;
-const EXPORT_SCALE = 6;
+const EXPORT_SCALE = 8;
 
 const CARD_CLASS_NAME = "h-[340px] w-[220px] max-w-none shrink-0";
 
@@ -60,6 +60,41 @@ export function getSafeFolderName(
   fallback: string,
 ): string {
   return sanitizeFileName(value || fallback) || fallback;
+}
+
+function getGenderFolder(item: Mudamudi): string {
+  const gender = item.jenis_kelamin?.trim().toLowerCase();
+
+  if (gender === "laki-laki") return "Laki-laki";
+  if (gender === "perempuan") return "Perempuan";
+
+  return "Tidak Diketahui";
+}
+
+function getQRFolderPath(item: Mudamudi): string {
+  const genderFolder = getGenderFolder(item);
+
+  if (item.asal_peserta === "Pondok") {
+    const kelas = item.kelas?.trim().toLowerCase();
+
+    const pondokFolder =
+      kelas === "santri"
+        ? "Santri"
+        : kelas === "pelajar"
+          ? "Pelajar"
+          : "Lainnya";
+
+    return ["Pondok", pondokFolder, genderFolder]
+      .map((value) => sanitizeFileName(value))
+      .join("/");
+  }
+
+  const desaFolder = getSafeFolderName(item.desa, "Tanpa Desa");
+  const kelompokFolder = getSafeFolderName(item.kelompok, "Tanpa Kelompok");
+
+  return ["Umum", desaFolder, kelompokFolder, genderFolder]
+    .map((value) => sanitizeFileName(value))
+    .join("/");
 }
 
 export function getTimestamp(): string {
@@ -223,7 +258,7 @@ export async function exportQRZip(
         throw new Error(`QR ID tidak tersedia untuk anggota ${item.nama}.`);
       }
 
-      const folderPath = config.folderPath(item);
+      const folderPath = getQRFolderPath(item);
       const folder = zip.folder(folderPath);
 
       if (!folder) {
@@ -238,10 +273,8 @@ export async function exportQRZip(
       }
 
       const safeName = sanitizeFileName(toTitleCase(item.nama)) || "Generus";
-      const folderName = config.folderName(item);
-      const safeFolderName = sanitizeFileName(folderName) || "Tanpa Keterangan";
 
-      const baseName = `QR_${safeName}_${safeFolderName}.png`;
+      const baseName = `QR_${safeName}.png`;
       const fileName = uniqueFileName(baseName, usedNames);
 
       const blob = await renderQRCard(item, container, config.cardComponent);

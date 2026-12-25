@@ -9,10 +9,10 @@ export default function Page() {
 
   if (!Number.isInteger(kegiatanId) || kegiatanId <= 0) {
     return (
-      <main className="sikema-ui-match min-h-screen bg-gray-50 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="sikema-ui-match min-h-screen bg-main-bg px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl">
-          <div className="rounded-xl border border-red-200 bg-red-50 p-5">
-            <p className="text-ui-lg font-medium text-red-700">
+          <div className="rounded-xl border border-status-danger/20 bg-card-bg p-5">
+            <p className="text-ui-lg font-medium text-status-danger">
               ID kegiatan tidak valid.
             </p>
           </div>
@@ -22,8 +22,8 @@ export default function Page() {
   }
 
   return (
-    <div className="sikema-ui-match">
+    <main className="sikema-ui-match min-h-dvh min-w-0 bg-main-bg xl:h-dvh xl:overflow-hidden">
       <CheckinScanner kegiatanId={kegiatanId} />
-    </div>
+    </main>
   );
 }

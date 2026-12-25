@@ -7,19 +7,7 @@ import {
   type ExportQROptions,
   exportQRZip,
   getActiveScopedQRData,
-  getSafeFolderName,
 } from "./shared";
-
-function getFolderPath(item: Mudamudi): string {
-  const desa = getSafeFolderName(item.desa, "Tanpa Desa");
-  const kelompok = getSafeFolderName(item.kelompok, "Tanpa Kelompok");
-
-  return `Umum/${desa}/${kelompok}`;
-}
-
-function getFolderName(item: Mudamudi): string {
-  return getSafeFolderName(item.kelompok, "Tanpa Kelompok");
-}
 
 export async function exportUmumQR({
   data,
@@ -34,8 +22,6 @@ export async function exportUmumQR({
   }
 
   await exportQRZip(scopedData, {
-    folderPath: getFolderPath,
-    folderName: getFolderName,
     zipFileName: "QR-Generus-Umum",
     cardComponent: MudamudiQRCard,
   });

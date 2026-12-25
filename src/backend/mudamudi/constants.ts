@@ -29,7 +29,6 @@ export const UMUM_KELAS_OPTIONS = [
   "MT",
 ] as const;
 
-// ─── Kelas Pondok ────────────────────────────────────────────────────────────
 
 export const PONDOK_KELAS_OPTIONS = [
   "Pelajar",
@@ -38,14 +37,12 @@ export const PONDOK_KELAS_OPTIONS = [
 
 export type PondokKelasOption = (typeof PONDOK_KELAS_OPTIONS)[number];
 
-// ─── Semua Kelas ─────────────────────────────────────────────────────────────
 
 export const KELAS_OPTIONS = [
   ...UMUM_KELAS_OPTIONS,
   ...PONDOK_KELAS_OPTIONS,
 ] as const;
 
-// ─── Jenjang ─────────────────────────────────────────────────────────────────
 
 export const JENJANG_OPTIONS = [
   "Belum Sekolah",

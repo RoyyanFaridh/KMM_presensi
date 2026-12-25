@@ -7,18 +7,7 @@ import {
   type ExportQROptions,
   exportQRZip,
   getActiveScopedQRData,
-  getSafeFolderName,
 } from "./shared";
-
-function getFolderPath(item: Mudamudi): string {
-  const kelas = getSafeFolderName(item.kelas, "Tanpa Kelas");
-
-  return `Pondok/${kelas}`;
-}
-
-function getFolderName(item: Mudamudi): string {
-  return getSafeFolderName(item.kelas, "Tanpa Kelas");
-}
 
 export async function exportPondokQR({
   data,
@@ -37,8 +26,6 @@ export async function exportPondokQR({
   }
 
   await exportQRZip(scopedData, {
-    folderPath: getFolderPath,
-    folderName: getFolderName,
     zipFileName: "QR-Generus-Pondok",
     cardComponent: PondokQRCard,
   });

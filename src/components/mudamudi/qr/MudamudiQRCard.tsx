@@ -13,7 +13,7 @@ type Props = {
 
 const MUDA_MUDI_QR_CARD_PREFIX = "SIKEMA:MUDA_MUDI:";
 
-const CARD_COLOR = "#196C44";
+const CARD_COLOR = "#145638";
 
 const abbreviateLastName = (name: string) => {
   const words = name.trim().split(/\s+/);
@@ -67,7 +67,12 @@ const MudamudiQRCard = forwardRef<HTMLDivElement, Props>(
 
     const displayName = toTitleCase(data.nama) || "-";
     const abbreviatedName = abbreviateLastName(displayName);
-    const displayGroup = toTitleCase(data.kelompok || "-");
+
+    const displayGroup =
+      [data.desa, data.kelompok]
+        .filter((value) => value?.trim())
+        .map((value) => toTitleCase(value!.trim()))
+        .join(" · ") || "-";
 
     const gender = data.jenis_kelamin?.trim().toLowerCase();
 
@@ -98,7 +103,7 @@ const MudamudiQRCard = forwardRef<HTMLDivElement, Props>(
               -translate-y-1/2
               rotate-90
               select-none
-              opacity-[0.2]
+              opacity-[0.12]
             "
             style={{
               filter:
@@ -113,7 +118,7 @@ const MudamudiQRCard = forwardRef<HTMLDivElement, Props>(
           className="pointer-events-none absolute inset-x-0 bottom-2 z-1 h-full"
           style={{
             background:
-              "linear-gradient(360deg, #FFFFFF 10%, rgba(255,255,255,0.85) 30%, rgba(255,255,255,0.35) 70%, rgba(255,255,255,0) 100%)",
+              "linear-gradient(360deg, #FFFFFF 10%, rgba(255,255,255,0.85) 20%, rgba(255,255,255,0.35) 60%, rgba(255,255,255,0) 100%)",
           }}
         />
 
@@ -133,7 +138,7 @@ const MudamudiQRCard = forwardRef<HTMLDivElement, Props>(
             />
           </div>
 
-          <p className="mt-0.5 w-full truncate text-center text-[6px] font-medium leading-normal tracking-normal text-[#196C44]">
+          <p className="mt-0.5 w-full truncate text-center text-[6px] font-medium leading-normal tracking-normal text-[#145638]">
             {data.qr_id}
           </p>
         </section>
@@ -143,7 +148,7 @@ const MudamudiQRCard = forwardRef<HTMLDivElement, Props>(
           aria-label="Informasi anggota"
           className="absolute left-[6.0698%] top-[75%] z-10 flex w-[87.9363%] items-center justify-center gap-[13.0284%]"
         >
-          {/* Name and group */}
+          {/* Name, village, and group */}
           <div className="flex w-[76.2726%] min-w-0 flex-col items-start gap-0.5">
             <h2
               title={displayName}
@@ -155,7 +160,7 @@ const MudamudiQRCard = forwardRef<HTMLDivElement, Props>(
                 font-bold
                 leading-tight
                 tracking-[0.24px]
-                text-[#196C44]
+                text-[#145638]
               "
             >
               {abbreviatedName}
@@ -163,7 +168,7 @@ const MudamudiQRCard = forwardRef<HTMLDivElement, Props>(
 
             <p
               title={displayGroup}
-              className="w-full truncate text-[8px] font-normal leading-normal tracking-normal text-[#196C44]"
+              className="w-full truncate text-[8px] font-normal leading-normal tracking-normal text-[#145638]"
             >
               {displayGroup}
             </p>
@@ -182,10 +187,10 @@ const MudamudiQRCard = forwardRef<HTMLDivElement, Props>(
               justify-center
               rounded-[5px]
               border
-              border-[#196C44]/20
-              bg-[#196C44]/10
+              border-[#145638]/20
+              bg-[#145638]/10
               p-0.5
-              text-[#196C44]
+              text-[#145638]
             "
           >
             {isMale ? (
@@ -200,7 +205,7 @@ const MudamudiQRCard = forwardRef<HTMLDivElement, Props>(
 
         {/* Footer */}
         <footer className="absolute left-1/2 top-[95%] z-10 -translate-x-1/2 whitespace-nowrap">
-          <p className="text-[5px] font-normal leading-normal tracking-[0.267px] text-[#196C44]">
+          <p className="text-[5px] font-normal leading-normal tracking-[0.267px] text-[#145638]">
             GENERUS BANTUL
           </p>
         </footer>
