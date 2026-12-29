@@ -7,7 +7,7 @@ import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { QR_REGION_ID, FPS } from "../constants";
 
 interface ScannerManualProps {
-  onScan: (decodedText: string) => Promise<void>;
+  onScan: (decodedText: string) => Promise<boolean>;
   isProcessing: boolean;
   soundEnabled: boolean;
   onToggleSound: () => void;
@@ -46,8 +46,6 @@ export function ScannerManual({
   isProcessingRef.current = isProcessing;
   onScanRef.current = onScan;
 
-  // ─── Stop scanner ──────────────────────────────────────────────────────────
-
   const stopScanner = useCallback(async () => {
     const scanner = scannerRef.current;
 
@@ -77,8 +75,6 @@ export function ScannerManual({
       scannerRef.current = null;
     }
   }, []);
-
-  // ─── Start scanner ─────────────────────────────────────────────────────────
 
   const startScanner = useCallback(
     async (force = false) => {
@@ -133,7 +129,6 @@ export function ScannerManual({
             const isDesktop = window.matchMedia("(min-width: 768px)").matches;
 
             const maxQrSize = isDesktop ? 360 : 280;
-
             const qrSize = Math.min(Math.floor(availableSize * 0.8), maxQrSize);
 
             return {
@@ -146,13 +141,6 @@ export function ScannerManual({
 
           disableFlip: false,
         };
-
-        console.log("[ScannerManual] Camera container:", {
-          width: cameraWidth,
-          height: cameraHeight,
-          aspectRatio: cameraConfig.aspectRatio,
-          fps: FPS,
-        });
 
         const html5QrCode = new Html5Qrcode(QR_REGION_ID, {
           verbose: false,
@@ -168,8 +156,6 @@ export function ScannerManual({
           cameraConfig,
 
           async (decodedText: string) => {
-            console.log("[QR DETECTED]", decodedText);
-
             if (
               processingRef.current ||
               isProcessingRef.current ||
@@ -207,8 +193,6 @@ export function ScannerManual({
         scanningRef.current = true;
         setIsScanning(true);
         setIsStarting(false);
-
-        console.log("[ScannerManual] Scanner successfully started.");
       } catch (err: unknown) {
         console.error("[ScannerManual] Camera start error:", err);
 
@@ -245,8 +229,6 @@ export function ScannerManual({
     [kegiatanReady, stopScanner],
   );
 
-  // ─── Initial camera setup and cleanup ──────────────────────────────────────
-
   useEffect(() => {
     mountedRef.current = true;
 
@@ -272,8 +254,6 @@ export function ScannerManual({
       void stopScanner();
     };
   }, [kegiatanReady, startScanner, stopScanner]);
-
-  // ─── Handle camera container resize ────────────────────────────────────────
 
   useEffect(() => {
     const container = cameraContainerRef.current;
@@ -340,8 +320,6 @@ export function ScannerManual({
     };
   }, [kegiatanReady, startScanner]);
 
-  // ─── Error state ──────────────────────────────────────────────────────────
-
   const activeError = scannerError || localError;
 
   return (
@@ -353,7 +331,6 @@ export function ScannerManual({
         }
       `}</style>
 
-      {/* Scanner header */}
       <div className="flex flex-col gap-3 border-b border-border-green px-4 pb-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="min-w-0">
           <h2 className="text-ui-lg font-semibold text-primary-text">
@@ -366,7 +343,6 @@ export function ScannerManual({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Sound toggle */}
           <button
             type="button"
             onClick={onToggleSound}
@@ -432,7 +408,6 @@ export function ScannerManual({
             {soundEnabled ? "Suara aktif" : "Aktifkan suara"}
           </button>
 
-          {/* Scanner status */}
           <div className="inline-flex shrink-0 items-center gap-1.5 text-ui-xs">
             <span
               className={`h-2 w-2 rounded-full ${
@@ -457,7 +432,6 @@ export function ScannerManual({
         </div>
       </div>
 
-      {/* Camera area */}
       <div className="p-3 sm:p-4 md:p-5">
         <div
           ref={cameraContainerRef}
@@ -468,7 +442,6 @@ export function ScannerManual({
             className="relative h-full w-full overflow-hidden"
           />
 
-          {/* Camera loading */}
           {isStarting && !activeError && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-gray-950/90">
               <div className="text-center text-white">
@@ -483,7 +456,6 @@ export function ScannerManual({
             </div>
           )}
 
-          {/* No activity selected */}
           {!kegiatanReady && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-gray-950/90">
               <div className="px-5 text-center text-white">
@@ -513,7 +485,6 @@ export function ScannerManual({
             </div>
           )}
 
-          {/* Camera error */}
           {activeError && (
             <div className="absolute inset-0 z-30 flex items-center justify-center bg-gray-950/95 p-5">
               <div className="max-w-sm text-center text-white">
@@ -557,7 +528,6 @@ export function ScannerManual({
           )}
         </div>
 
-        {/* Scanner instruction */}
         {!activeError && kegiatanReady && (
           <p className="mt-3 text-center text-ui-xs leading-relaxed text-secondary-text">
             Posisikan QR di dalam kotak. Scanner tetap aktif untuk peserta

@@ -41,8 +41,8 @@ type Kegiatan = {
 type Mudamudi = {
   id: number;
   nama: string;
-  desa: string;
-  kelompok: string;
+  desa: string | null;
+  kelompok: string | null;
   asal_peserta: AsalPeserta;
   kelas: string;
   jenjang: string | null;
@@ -101,23 +101,12 @@ function parseMudamudiQR(qrText: string): ParsedQR | null {
   );
 
   if (!matchedPrefix) {
-    console.warn("[SIKEMA QR] Prefix tidak dikenali", {
-      textLength: normalizedText.length,
-      availablePrefixes: MUDA_MUDI_QR_PREFIXES,
-    });
-
     return null;
   }
 
   const qrId = normalizedText.slice(matchedPrefix.length);
 
   if (!UUID_REGEX.test(qrId)) {
-    console.warn("[SIKEMA QR] Format UUID tidak valid", {
-      prefix: matchedPrefix,
-      qrIdLength: qrId.length,
-      uuidValid: false,
-    });
-
     return null;
   }
 
@@ -167,7 +156,11 @@ function canAccessMudamudi(
   desaAdmin: string | null,
   isSuperAdmin: boolean,
 ): boolean {
-  return isSuperAdmin || (Boolean(desaAdmin) && mudamudi.desa === desaAdmin);
+  if (isSuperAdmin) {
+    return true;
+  }
+
+  return Boolean(desaAdmin) && mudamudi.desa === desaAdmin;
 }
 
 async function getKegiatanByIdInternal(
@@ -227,18 +220,6 @@ export async function getKegiatanById(
   return kegiatan;
 }
 
-/**
- * Memeriksa kategori keanggotaan Muda-Mudi dalam kegiatan.
- *
- * Peserta:
- * - Harus terdaftar di kegiatan_mudamudi.
- *
- * Panitia:
- * - Harus terdaftar di kegiatan_panitia.
- * - Tidak wajib memenuhi filter sasaran peserta.
- *
- * Satu anggota tidak boleh berada di dua kategori sekaligus.
- */
 async function getKegiatanMembership(
   kegiatanId: number,
   mudamudiId: number,
@@ -304,7 +285,7 @@ async function getKegiatanMembership(
   return {
     success: true,
     data: {
-      kategori: panitiaData ? "panitia" : "peserta",
+      kategori: isPanitia ? "panitia" : "peserta",
       sie: panitiaData?.sie ?? null,
     },
   };
@@ -332,17 +313,7 @@ export async function scanMudamudiQR(
     };
   }
 
-  const normalizedQR = qrText.trim();
-
-  console.log("[SIKEMA QR BACKEND] Scan diterima", {
-    textLength: normalizedQR.length,
-    prefixes: MUDA_MUDI_QR_PREFIXES.map((prefix) => ({
-      prefix,
-      matched: normalizedQR.startsWith(prefix),
-    })),
-  });
-
-  const parsedQR = parseMudamudiQR(normalizedQR);
+  const parsedQR = parseMudamudiQR(qrText);
 
   if (!parsedQR) {
     return {
@@ -352,13 +323,7 @@ export async function scanMudamudiQR(
     };
   }
 
-  const { qrId, prefix } = parsedQR;
-
-  console.log("[SIKEMA QR BACKEND] QR berhasil divalidasi", {
-    prefix,
-    uuidValid: true,
-  });
-
+  const { qrId } = parsedQR;
   const supabase = createAdminClient();
 
   const [
@@ -446,10 +411,6 @@ export async function scanMudamudiQR(
   }
 
   if (!mudamudiData) {
-    console.warn("[SIKEMA QR] QR ID tidak ditemukan di database", {
-      qrId,
-    });
-
     return {
       success: false,
       type: "mudamudi_not_found",
@@ -484,7 +445,6 @@ export async function scanMudamudiQR(
     };
   }
 
-  // Validasi keanggotaan kegiatan.
   const membership = await getKegiatanMembership(kegiatanId, mudamudi.id);
 
   if (!membership.success) {
@@ -513,7 +473,6 @@ export async function scanMudamudiQR(
 
   const { kategori, sie } = membership.data;
 
-  // Cek apakah anggota sudah presensi.
   const { data: existingPresensi, error: existingError } = await supabase
     .from("presensi")
     .select("id")

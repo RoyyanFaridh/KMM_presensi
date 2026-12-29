@@ -3,7 +3,7 @@
 import { requireAdmin } from "../auth/admin";
 import { createClient } from "../supabase/server";
 import { freezeKegiatanSnapshotIfNeeded } from "./snapshot";
-import { getTargetMismatchReasons, isMudamudiTargeted } from "./target";
+import { isMudamudiTargeted } from "./target";
 
 import type {
   MonitoringPeserta,
@@ -74,6 +74,10 @@ type MonitoringSource = {
 };
 
 const PAGE_SIZE = 1000;
+const ID_BATCH_SIZE = 500;
+
+const MUDAMUDI_SELECT =
+  "id, nama, asal_peserta, desa, kelompok, kelas, jenjang, jenis_kelamin, deleted_at";
 
 function emptyResult(error: string) {
   return {
@@ -130,34 +134,22 @@ function resolveSnapshot(
     return null;
   }
 
-  // Data snapshot menjadi sumber utama untuk histori.
-  // Data mudamudi digunakan sebagai fallback untuk snapshot lama
-  // yang kolom atributnya masih NULL.
   return {
     id: snapshot.mudamudi_id,
-
     nama: snapshot.nama_snapshot ?? mudamudi?.nama ?? "Nama tidak tersedia",
-
     asal_peserta: asalPeserta,
-
     desa: snapshot.desa_snapshot ?? mudamudi?.desa ?? null,
-
     kelompok: snapshot.kelompok_snapshot ?? mudamudi?.kelompok ?? null,
-
     kelas: snapshot.kelas_snapshot ?? mudamudi?.kelas ?? "",
-
     jenjang: snapshot.jenjang_snapshot ?? mudamudi?.jenjang ?? null,
-
     jenis_kelamin:
       snapshot.jenis_kelamin_snapshot ?? mudamudi?.jenis_kelamin ?? null,
-
     deleted_at: mudamudi?.deleted_at ?? null,
   };
 }
 
 async function fetchAllMudamudi(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  includeDeleted = false,
 ): Promise<{
   data: MudamudiMonitoring[] | null;
   error: unknown;
@@ -165,19 +157,56 @@ async function fetchAllMudamudi(
   const allData: MudamudiMonitoring[] = [];
 
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    let query = supabase
+    const { data, error } = await supabase
       .from("mudamudi")
-      .select(
-        "id, nama, asal_peserta, desa, kelompok, kelas, jenjang, jenis_kelamin, deleted_at",
-      )
+      .select(MUDAMUDI_SELECT)
+      .is("deleted_at", null)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
 
-    if (!includeDeleted) {
-      query = query.is("deleted_at", null);
+    if (error) {
+      return { data: null, error };
     }
 
-    const { data, error } = await query;
+    const rows = (data ?? []) as MudamudiMonitoring[];
+    allData.push(...rows);
+
+    if (rows.length < PAGE_SIZE) break;
+  }
+
+  return {
+    data: allData,
+    error: null,
+  };
+}
+
+async function fetchMudamudiByIds(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  ids: number[],
+): Promise<{
+  data: MudamudiMonitoring[] | null;
+  error: unknown;
+}> {
+  const uniqueIds = [...new Set(ids)].filter(
+    (id) => Number.isInteger(id) && id > 0,
+  );
+
+  if (uniqueIds.length === 0) {
+    return {
+      data: [],
+      error: null,
+    };
+  }
+
+  const allData: MudamudiMonitoring[] = [];
+
+  for (let index = 0; index < uniqueIds.length; index += ID_BATCH_SIZE) {
+    const batch = uniqueIds.slice(index, index + ID_BATCH_SIZE);
+
+    const { data, error } = await supabase
+      .from("mudamudi")
+      .select(MUDAMUDI_SELECT)
+      .in("id", batch);
 
     if (error) {
       return {
@@ -186,10 +215,7 @@ async function fetchAllMudamudi(
       };
     }
 
-    const rows = (data ?? []) as MudamudiMonitoring[];
-    allData.push(...rows);
-
-    if (rows.length < PAGE_SIZE) break;
+    allData.push(...((data ?? []) as MudamudiMonitoring[]));
   }
 
   return {
@@ -244,7 +270,6 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     return emptyResult("Kegiatan tidak valid.");
   }
 
-  // 1. Ambil kegiatan beserta seluruh kriteria target.
   const { data: kegiatan, error: kegiatanError } = await supabase
     .from("kegiatan")
     .select(
@@ -255,7 +280,6 @@ export async function getMonitoringPresensi(kegiatanId: number) {
 
   if (kegiatanError) {
     console.error("Gagal mengambil kegiatan:", kegiatanError);
-
     return emptyResult("Gagal mengambil data kegiatan.");
   }
 
@@ -269,7 +293,6 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     return emptyResult("Kamu tidak memiliki akses ke kegiatan ini.");
   }
 
-  // 2. Bekukan snapshot jika kegiatan sudah berakhir.
   if (
     kegiatanMonitoring.target_frozen_at === null &&
     kegiatanMonitoring.tanggal_selesai
@@ -304,7 +327,6 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     }
   }
 
-  // 3. Siapkan konfigurasi target.
   const targetKegiatan = {
     asal_peserta: kegiatanMonitoring.asal_peserta,
     desa: kegiatanMonitoring.desa,
@@ -314,38 +336,54 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     jenis_kelamin: kegiatanMonitoring.jenis_kelamin,
   };
 
-  // 4. Ambil data panitia.
-  const { data: panitiaData, error: panitiaError } = await supabase
-    .from("kegiatan_panitia")
-    .select("mudamudi_id, sie")
-    .eq("kegiatan_id", kegiatanId);
+  const isFrozen = kegiatanMonitoring.target_frozen_at !== null;
+
+  const [
+    { data: panitiaData, error: panitiaError },
+    { data: presensiData, error: presensiError },
+    snapshotResult,
+  ] = await Promise.all([
+    supabase
+      .from("kegiatan_panitia")
+      .select("mudamudi_id, sie")
+      .eq("kegiatan_id", kegiatanId),
+
+    supabase
+      .from("presensi")
+      .select("id, mudamudi_id, waktu_checkin, status, metode, keterangan")
+      .eq("kegiatan_id", kegiatanId)
+      .order("waktu_checkin", {
+        ascending: true,
+        nullsFirst: false,
+      }),
+
+    isFrozen
+      ? fetchSnapshot(supabase, kegiatanId)
+      : Promise.resolve({
+          data: [] as MudamudiSnapshot[],
+          error: null,
+        }),
+  ]);
 
   if (panitiaError) {
     console.error("Gagal mengambil data panitia:", panitiaError);
-
     return emptyResult("Gagal mengambil data panitia kegiatan.");
   }
 
-  const panitiaRows = (panitiaData ?? []) as PanitiaMonitoringRow[];
-
-  const panitiaIds = new Set(panitiaRows.map((item) => item.mudamudi_id));
-
-  // 5. Ambil data presensi terlebih dahulu.
-  // Digunakan untuk mempertahankan peserta yang sudah presensi.
-  const { data: presensiData, error: presensiError } = await supabase
-    .from("presensi")
-    .select("id, mudamudi_id, waktu_checkin, status, metode, keterangan")
-    .eq("kegiatan_id", kegiatanId)
-    .order("waktu_checkin", {
-      ascending: true,
-      nullsFirst: false,
-    });
-
   if (presensiError) {
     console.error("Gagal mengambil presensi:", presensiError);
-
     return emptyResult("Gagal mengambil data presensi.");
   }
+
+  if (snapshotResult.error || !snapshotResult.data) {
+    console.error("Gagal mengambil snapshot peserta:", snapshotResult.error);
+    return emptyResult("Gagal mengambil data snapshot peserta kegiatan.");
+  }
+
+  const panitiaRows = (panitiaData ?? []) as PanitiaMonitoringRow[];
+  const snapshotRows = snapshotResult.data;
+
+  const panitiaIds = new Set(panitiaRows.map((item) => item.mudamudi_id));
 
   const presensiRows = (presensiData ?? []) as PresensiMonitoringRow[];
 
@@ -362,7 +400,6 @@ export async function getMonitoringPresensi(kegiatanId: number) {
 
   for (const item of presensiRows) {
     const status = isValidStatus(item.status) ? item.status : null;
-
     const metode = isValidMetode(item.metode) ? item.metode : null;
 
     presensiMap.set(item.mudamudi_id, {
@@ -378,58 +415,63 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     presensiRows.map((item) => item.mudamudi_id),
   );
 
-  // 6. Ambil seluruh data Muda-Mudi.
-  // Data yang dihapus juga diperlukan untuk fallback snapshot
-  // atau peserta yang sudah memiliki presensi.
-  const { data: allMudamudiData, error: mudamudiError } =
-    await fetchAllMudamudi(supabase, true);
+  const requiredMudamudiIds = isFrozen
+    ? [
+        ...snapshotRows.map((item) => item.mudamudi_id),
+        ...presensiMudamudiIds,
+        ...panitiaIds,
+      ]
+    : [...presensiMudamudiIds, ...panitiaIds];
 
-  if (mudamudiError || !allMudamudiData) {
-    console.error("Gagal mengambil Muda-Mudi:", mudamudiError);
+  const [mudamudiByIdsResult, activeMudamudiResult] = await Promise.all([
+    fetchMudamudiByIds(supabase, requiredMudamudiIds),
+    isFrozen
+      ? Promise.resolve({
+          data: [] as MudamudiMonitoring[],
+          error: null,
+        })
+      : fetchAllMudamudi(supabase),
+  ]);
 
+  if (mudamudiByIdsResult.error || !mudamudiByIdsResult.data) {
+    console.error(
+      "Gagal mengambil data Muda-Mudi terkait:",
+      mudamudiByIdsResult.error,
+    );
+    return emptyResult("Gagal mengambil data Muda-Mudi.");
+  }
+
+  if (activeMudamudiResult.error || !activeMudamudiResult.data) {
+    console.error(
+      "Gagal mengambil Muda-Mudi aktif:",
+      activeMudamudiResult.error,
+    );
     return emptyResult("Gagal mengambil data Muda-Mudi.");
   }
 
   const mudamudiMap = new Map<number, MudamudiMonitoring>();
 
-  for (const item of allMudamudiData) {
+  for (const item of mudamudiByIdsResult.data) {
     mudamudiMap.set(item.id, item);
   }
 
-  // 7. Ambil snapshot jika kegiatan sudah dibekukan.
-  let snapshotRows: MudamudiSnapshot[] = [];
+  const activeMudamudi = activeMudamudiResult.data;
 
-  if (kegiatanMonitoring.target_frozen_at !== null) {
-    const { data: snapshotData, error: snapshotError } = await fetchSnapshot(
-      supabase,
-      kegiatanId,
-    );
-
-    if (snapshotError || !snapshotData) {
-      console.error("Gagal mengambil snapshot peserta:", snapshotError);
-
-      return emptyResult("Gagal mengambil data snapshot peserta kegiatan.");
-    }
-
-    snapshotRows = snapshotData;
+  for (const item of activeMudamudi) {
+    mudamudiMap.set(item.id, item);
   }
 
-  // 8. Siapkan sumber data peserta.
   const pesertaSourceMap = new Map<number, MonitoringSource>();
 
-  if (kegiatanMonitoring.target_frozen_at !== null) {
-    // Snapshot menjadi sumber utama histori.
-    // Jika atribut snapshot NULL, gunakan data mudamudi.
+  if (isFrozen) {
     for (const snapshot of snapshotRows) {
       const fallback = mudamudiMap.get(snapshot.mudamudi_id) ?? null;
-
       const resolved = resolveSnapshot(snapshot, fallback);
 
       if (!resolved) {
         console.error("[MONITORING] Snapshot tidak dapat dipulihkan:", {
           kegiatanId,
           mudamudiId: snapshot.mudamudi_id,
-          snapshot,
         });
 
         continue;
@@ -440,67 +482,9 @@ export async function getMonitoringPresensi(kegiatanId: number) {
         snapshot,
       });
     }
-
-    console.info("[MONITORING] Menggunakan snapshot:", {
-      kegiatanId,
-      targetFrozenAt: kegiatanMonitoring.target_frozen_at,
-      totalSnapshot: snapshotRows.length,
-      totalPondokSnapshot: snapshotRows.filter(
-        (item) => item.asal_peserta_snapshot === "Pondok",
-      ).length,
-      totalSnapshotNull: snapshotRows.filter(
-        (item) => !isValidAsalPeserta(item.asal_peserta_snapshot),
-      ).length,
-      totalPondokValid: [...pesertaSourceMap.values()].filter(
-        (item) => item.peserta.asal_peserta === "Pondok",
-      ).length,
-    });
   } else {
-    // Kegiatan belum frozen: gunakan data Muda-Mudi aktif.
-    const activeMudamudi = allMudamudiData.filter(
-      (item) =>
-        item.deleted_at == null && isValidAsalPeserta(item.asal_peserta),
-    );
-
-    // 9. Validasi seluruh peserta berdasarkan target.
-    const pondokData = activeMudamudi.filter(
-      (item) => item.asal_peserta === "Pondok",
-    );
-
-    const pondokDebug = pondokData.map((item) => ({
-      id: item.id,
-      nama: item.nama,
-      asal_peserta: item.asal_peserta,
-      desa: item.desa,
-      kelompok: item.kelompok,
-      kelas: item.kelas,
-      jenjang: item.jenjang,
-      jenis_kelamin: item.jenis_kelamin,
-      cocok: isMudamudiTargeted(targetKegiatan, item),
-      alasanTidakCocok: getTargetMismatchReasons(targetKegiatan, item),
-    }));
-
-    console.group(`[MONITORING DEBUG] Kegiatan ${kegiatanId}`);
-
-    console.log("Status snapshot:", {
-      targetFrozenAt: kegiatanMonitoring.target_frozen_at,
-      sumberData: "Muda-Mudi aktif",
-    });
-
-    console.log("Target kegiatan:", targetKegiatan);
-
-    console.log("Ringkasan data:", {
-      totalMudaMudi: activeMudamudi.length,
-      totalPondok: pondokData.length,
-      totalPondokLolosTarget: pondokDebug.filter((item) => item.cocok).length,
-      totalPondokTidakLolosTarget: pondokDebug.filter((item) => !item.cocok)
-        .length,
-    });
-
-    console.table(pondokDebug);
-    console.groupEnd();
-
     for (const item of activeMudamudi) {
+      if (!isValidAsalPeserta(item.asal_peserta)) continue;
       if (panitiaIds.has(item.id)) continue;
 
       if (isMudamudiTargeted(targetKegiatan, item)) {
@@ -512,12 +496,8 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     }
   }
 
-  // 10. Tambahkan peserta yang sudah presensi.
-  // Mereka tetap ditampilkan meskipun tidak lagi sesuai target
-  // atau sudah dihapus dari data aktif.
   for (const mudamudiId of presensiMudamudiIds) {
     if (panitiaIds.has(mudamudiId)) continue;
-
     if (pesertaSourceMap.has(mudamudiId)) continue;
 
     const mudamudi = mudamudiMap.get(mudamudiId);
@@ -541,37 +521,16 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     });
   }
 
-  // 11. Ambil detail panitia.
-  // Panitia tetap ditampilkan meskipun bukan target peserta.
-  const panitiaMudamudiIds = [...panitiaIds];
+  const panitiaMudamudiMap = new Map<number, MudamudiMonitoring>();
 
-  let panitiaMudamudi: MudamudiMonitoring[] = [];
+  for (const mudamudiId of panitiaIds) {
+    const mudamudi = mudamudiMap.get(mudamudiId);
 
-  if (panitiaMudamudiIds.length > 0) {
-    const { data: panitiaMembers, error: panitiaMembersError } = await supabase
-      .from("mudamudi")
-      .select(
-        "id, nama, asal_peserta, desa, kelompok, kelas, jenjang, jenis_kelamin, deleted_at",
-      )
-      .in("id", panitiaMudamudiIds);
-
-    if (panitiaMembersError) {
-      console.error(
-        "Gagal mengambil detail Muda-Mudi panitia:",
-        panitiaMembersError,
-      );
-
-      return emptyResult("Gagal mengambil detail Muda-Mudi panitia.");
+    if (mudamudi) {
+      panitiaMudamudiMap.set(mudamudiId, mudamudi);
     }
-
-    panitiaMudamudi = (panitiaMembers ?? []) as MudamudiMonitoring[];
   }
 
-  const panitiaMudamudiMap = new Map(
-    panitiaMudamudi.map((item) => [item.id, item]),
-  );
-
-  // 12. Mapping peserta.
   const peserta: MonitoringPeserta[] = [...pesertaSourceMap.values()].map(
     ({ peserta: item }) => {
       const presensi = presensiMap.get(item.id);
@@ -596,7 +555,6 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     },
   );
 
-  // 13. Mapping panitia.
   const panitia: MonitoringPeserta[] = panitiaRows.flatMap((item) => {
     const mudamudi = panitiaMudamudiMap.get(item.mudamudi_id);
 
@@ -627,13 +585,10 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     ];
   });
 
-  // 14. Gabungkan peserta dan panitia.
-  // Panitia sudah dikeluarkan dari peserta sehingga tidak duplikat.
   const semuaAnggota: MonitoringPeserta[] = [...peserta, ...panitia].sort(
     (a, b) => a.nama.localeCompare(b.nama, "id"),
   );
 
-  // 15. Hitung statistik.
   let totalHadir = 0;
   let totalTerlambat = 0;
   let totalIzin = 0;
@@ -669,7 +624,6 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     }
   }
 
-  // 16. Return mempertahankan kontrak MonitoringPresensi.
   return {
     data: {
       kegiatan: kegiatanMonitoring,

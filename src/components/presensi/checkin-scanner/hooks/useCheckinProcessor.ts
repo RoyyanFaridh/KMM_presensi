@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { scanMudamudiQR } from "../../../../backend/presensi/public";
 import { MUDA_MUDI_QR_PREFIX, SCAN_COOLDOWN } from "../constants";
 import { getDisplayDuration } from "../utils";
@@ -26,143 +25,117 @@ export function useCheckinProcessor({
   const lastScannedAtRef = useRef(0);
   const resultTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const clearResultTimeout = () => {
+  const clearResultTimeout = useCallback(() => {
     if (resultTimeoutRef.current) {
       clearTimeout(resultTimeoutRef.current);
       resultTimeoutRef.current = null;
     }
-  };
+  }, []);
 
-  const showResult = (scanResult: ScanResult) => {
-    setResult(scanResult);
-    clearResultTimeout();
+  const showResult = useCallback(
+    (scanResult: ScanResult) => {
+      setResult(scanResult);
+      clearResultTimeout();
 
-    resultTimeoutRef.current = setTimeout(() => {
-      if (!mountedRef.current) {
-        return;
+      resultTimeoutRef.current = setTimeout(() => {
+        if (!mountedRef.current) return;
+
+        setResult(null);
+        lastScannedAtRef.current = Date.now();
+        processingRef.current = false;
+        setIsProcessing(false);
+        resultTimeoutRef.current = null;
+      }, getDisplayDuration(scanResult));
+    },
+    [clearResultTimeout],
+  );
+
+  const processQR = useCallback(
+    async (
+      rawText: string,
+      options?: { validatePrefix?: boolean },
+    ): Promise<boolean> => {
+      if (!mountedRef.current || processingRef.current) {
+        return false;
       }
 
-      setResult(null);
-      lastScannedAtRef.current = Date.now();
-      processingRef.current = false;
-      setIsProcessing(false);
-      resultTimeoutRef.current = null;
-    }, getDisplayDuration(scanResult));
-  };
+      const qrText = rawText.trim();
 
-  const processQR = async (
-    rawText: string,
-    options?: { validatePrefix?: boolean },
-  ): Promise<boolean> => {
-    if (!mountedRef.current || processingRef.current) {
-      return false;
-    }
+      if (!qrText) return false;
 
-    const qrText = rawText.trim();
+      const shouldValidatePrefix = options?.validatePrefix ?? true;
 
-    if (!qrText) {
-      return false;
-    }
+      if (
+        shouldValidatePrefix &&
+        !MUDA_MUDI_QR_PREFIX.some((prefix) => qrText.startsWith(prefix))
+      ) {
+        processingRef.current = true;
+        setIsProcessing(true);
 
-    const shouldValidatePrefix = options?.validatePrefix ?? true;
+        onPlaySound?.(false);
 
-    const matchedPrefix = MUDA_MUDI_QR_PREFIX.find((prefix) =>
-      qrText.startsWith(prefix),
-    );
+        showResult({
+          success: false,
+          type: "invalid_qr",
+          message: "Format QR Code tidak sesuai sistem Generus.",
+        });
 
-    console.group("[SIKEMA QR DEBUG]");
-    console.log("Raw QR:", JSON.stringify(rawText));
-    console.log("Normalized QR:", JSON.stringify(qrText));
-    console.log("QR Length:", qrText.length);
-    console.log("Allowed Prefixes:", MUDA_MUDI_QR_PREFIX);
-    console.log("Matched Prefix:", matchedPrefix ?? null);
-    console.log("Validate Prefix:", shouldValidatePrefix);
-    console.log("Prefix Valid:", Boolean(matchedPrefix));
-    console.groupEnd();
+        return false;
+      }
 
-    const isValidPrefix = Boolean(matchedPrefix);
+      const now = Date.now();
 
-    if (shouldValidatePrefix && !isValidPrefix) {
+      if (
+        lastScannedQRRef.current === qrText &&
+        now - lastScannedAtRef.current < SCAN_COOLDOWN
+      ) {
+        return false;
+      }
+
       processingRef.current = true;
       setIsProcessing(true);
+      lastScannedQRRef.current = qrText;
+      lastScannedAtRef.current = now;
+      setError(null);
 
-      if (onPlaySound) {
-        onPlaySound(false);
-      }
+      try {
+        const scanResult = (await scanMudamudiQR(
+          qrText,
+          kegiatanId,
+        )) as ScanResult;
 
-      showResult({
-        success: false,
-        type: "invalid_qr",
-        message: "Format QR Code tidak sesuai sistem Generus.",
-      });
+        if (!mountedRef.current) return false;
 
-      return false;
-    }
+        onPlaySound?.(scanResult.success);
+        showResult(scanResult);
 
-    const now = Date.now();
+        return scanResult.success;
+      } catch (err) {
+        console.error("[useCheckinProcessor] Scan error:", err);
 
-    if (
-      lastScannedQRRef.current === qrText &&
-      now - lastScannedAtRef.current < SCAN_COOLDOWN
-    ) {
-      return false;
-    }
+        if (!mountedRef.current) return false;
 
-    processingRef.current = true;
-    setIsProcessing(true);
-    lastScannedQRRef.current = qrText;
-    lastScannedAtRef.current = now;
-    setError(null);
+        onPlaySound?.(false);
 
-    try {
-      console.log("[SIKEMA QR] Mengirim QR ke backend...");
+        showResult({
+          success: false,
+          type: "database_error",
+          message: "Terjadi kesalahan saat memproses presensi.",
+        });
 
-      const scanResult = (await scanMudamudiQR(
-        qrText,
-        kegiatanId,
-      )) as ScanResult;
-
-      if (!mountedRef.current) {
         return false;
       }
+    },
+    [kegiatanId, onPlaySound, showResult],
+  );
 
-      console.log("[SIKEMA QR BACKEND RESULT]", scanResult);
-
-      if (onPlaySound) {
-        onPlaySound(scanResult.success);
-      }
-
-      showResult(scanResult);
-
-      return scanResult.success;
-    } catch (err) {
-      console.error("[SIKEMA QR ERROR]", err);
-
-      if (!mountedRef.current) {
-        return false;
-      }
-
-      if (onPlaySound) {
-        onPlaySound(false);
-      }
-
-      showResult({
-        success: false,
-        type: "database_error",
-        message: "Terjadi kesalahan saat memproses presensi.",
-      });
-
-      return false;
-    }
-  };
-
-  const resetState = () => {
+  const resetState = useCallback(() => {
     clearResultTimeout();
     setResult(null);
     setError(null);
     processingRef.current = false;
     setIsProcessing(false);
-  };
+  }, [clearResultTimeout]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -172,7 +145,7 @@ export function useCheckinProcessor({
       clearResultTimeout();
       processingRef.current = false;
     };
-  }, []);
+  }, [clearResultTimeout]);
 
   return {
     result,

@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, {
@@ -114,6 +115,7 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
   const [editError, setEditError] = useState("");
 
   const monitoringRequestRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const { soundEnabled, enableScanSound, disableScanSound, playScanSound } =
     useScanSound();
@@ -138,6 +140,8 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
 
       const data = await getKegiatanById(kegiatanId);
 
+      if (!mountedRef.current) return;
+
       if (!data) {
         setKegiatan(null);
         setError("Kegiatan tidak ditemukan atau telah ditutup.");
@@ -146,6 +150,8 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
 
       setKegiatan(data as Kegiatan);
     } catch (err) {
+      if (!mountedRef.current) return;
+
       console.error("[CheckinScanner] Error loading kegiatan:", err);
       setKegiatan(null);
       setError("Gagal memuat data kegiatan.");
@@ -163,7 +169,12 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
         kegiatanId,
       )) as MonitoringResult;
 
-      if (requestId !== monitoringRequestRef.current) return;
+      if (
+        !mountedRef.current ||
+        requestId !== monitoringRequestRef.current
+      ) {
+        return;
+      }
 
       if ("error" in response && response.error) {
         setMonitoringError(response.error);
@@ -177,16 +188,49 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
 
       setMonitoringData(response.data);
     } catch (err) {
-      if (requestId !== monitoringRequestRef.current) return;
+      if (
+        !mountedRef.current ||
+        requestId !== monitoringRequestRef.current
+      ) {
+        return;
+      }
 
       console.error("[CheckinScanner] Error loading monitoring:", err);
       setMonitoringError("Gagal memuat data monitoring.");
     } finally {
-      if (requestId === monitoringRequestRef.current) {
+      if (
+        mountedRef.current &&
+        requestId === monitoringRequestRef.current
+      ) {
         setMonitoringLoading(false);
       }
     }
   }, [kegiatanId]);
+
+  /**
+   * Proses scan dan perbarui monitoring hanya jika presensi berhasil.
+   */
+  const handleProcessScan = useCallback(
+    async (text: string): Promise<boolean> => {
+      const success = await processQR(text);
+
+      if (success && mountedRef.current) {
+        void loadMonitoring();
+      }
+
+      return success;
+    },
+    [processQR, loadMonitoring],
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+      monitoringRequestRef.current++;
+    };
+  }, []);
 
   useEffect(() => {
     void loadKegiatan();
@@ -195,18 +239,13 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
   useEffect(() => {
     setMonitoringData(null);
     setMonitoringError("");
+
     void loadMonitoring();
 
     return () => {
       monitoringRequestRef.current++;
     };
   }, [loadMonitoring]);
-
-  useEffect(() => {
-    if (!result) return;
-
-    void loadMonitoring();
-  }, [result, loadMonitoring]);
 
   const jadwalKegiatan = useMemo(() => {
     if (!kegiatan) return "";
@@ -237,86 +276,101 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
     return getFailureMeta(result.type);
   }, [result]);
 
-  function handleOpenDetail(peserta: MonitoringPeserta) {
+  const handleOpenDetail = useCallback((peserta: MonitoringPeserta) => {
     setDetailPeserta(peserta);
-  }
+  }, []);
 
-  function handleOpenEdit(peserta: MonitoringPeserta) {
+  const handleOpenEdit = useCallback((peserta: MonitoringPeserta) => {
     setEditError("");
     setEditPeserta(peserta);
-  }
+  }, []);
 
-  function handleCloseEdit() {
+  const handleCloseEdit = useCallback(() => {
     if (editLoading) return;
 
     setEditPeserta(null);
     setEditError("");
-  }
+  }, [editLoading]);
 
-  async function handleSaveStatus(status: PresensiStatus, keterangan: string) {
-    if (!editPeserta || editLoading) return;
+  const handleSaveStatus = useCallback(
+    async (status: PresensiStatus, keterangan: string) => {
+      if (!editPeserta || editLoading) return;
 
-    setEditLoading(true);
-    setEditError("");
-
-    try {
-      const result = await updatePresensiStatus({
-        presensiId: editPeserta.presensi_id,
-        kegiatanId,
-        mudamudiId: editPeserta.mudamudi_id,
-        status,
-        keterangan,
-      });
-
-      if (!result.success) {
-        setEditError(result.error || "Data presensi gagal diperbarui.");
-        return;
-      }
-
-      if (!result.data) {
-        setEditError("Hasil pembaruan data presensi tidak tersedia.");
-        return;
-      }
-
-      const updated = result.data;
-
-      setMonitoringData((current) => {
-        if (!current) return current;
-
-        const peserta = current.peserta.map((item) =>
-          item.mudamudi_id === updated.mudamudiId
-            ? {
-                ...item,
-                presensi_id: updated.presensiId,
-                status: updated.status,
-                waktu_checkin: updated.waktuCheckin,
-                metode: updated.metode,
-                keterangan: updated.keterangan,
-              }
-            : item,
-        );
-
-        return {
-          ...current,
-          peserta,
-          totalPeserta: peserta.length,
-          ...calculateTotals(peserta),
-        };
-      });
-
-      setEditPeserta(null);
+      setEditLoading(true);
       setEditError("");
-    } catch (err) {
-      console.error("[CheckinScanner] Error updating attendance status:", err);
-      setEditError("Terjadi kesalahan saat memperbarui data presensi.");
-    } finally {
-      setEditLoading(false);
-    }
-  }
+
+      try {
+        const response = await updatePresensiStatus({
+          presensiId: editPeserta.presensi_id,
+          kegiatanId,
+          mudamudiId: editPeserta.mudamudi_id,
+          status,
+          keterangan,
+        });
+
+        if (!mountedRef.current) return;
+
+        if (!response.success) {
+          setEditError(response.error || "Data presensi gagal diperbarui.");
+          return;
+        }
+
+        if (!response.data) {
+          setEditError("Hasil pembaruan data presensi tidak tersedia.");
+          return;
+        }
+
+        const updated = response.data;
+
+        setMonitoringData((current) => {
+          if (!current) return current;
+
+          const peserta = current.peserta.map((item) =>
+            item.mudamudi_id === updated.mudamudiId
+              ? {
+                  ...item,
+                  presensi_id: updated.presensiId,
+                  status: updated.status,
+                  waktu_checkin: updated.waktuCheckin,
+                  metode: updated.metode,
+                  keterangan: updated.keterangan,
+                }
+              : item,
+          );
+
+          return {
+            ...current,
+            peserta,
+            totalPeserta: peserta.length,
+            ...calculateTotals(peserta),
+          };
+        });
+
+        setEditPeserta(null);
+        setEditError("");
+      } catch (err) {
+        if (!mountedRef.current) return;
+
+        console.error(
+          "[CheckinScanner] Error updating attendance status:",
+          err,
+        );
+        setEditError("Terjadi kesalahan saat memperbarui data presensi.");
+      } finally {
+        if (mountedRef.current) {
+          setEditLoading(false);
+        }
+      }
+    },
+    [editPeserta, editLoading, kegiatanId],
+  );
 
   return (
-    <main className="h-dvh overflow-hidden bg-main-bg">
-      <PageContainer fullHeight className="gap-3 xl:flex xl:flex-col">
+    <main className="min-h-dvh bg-main-bg xl:h-dvh xl:overflow-hidden">
+      <PageContainer
+        fullHeight
+        className="gap-3 pb-4 xl:flex xl:flex-col xl:overflow-hidden"
+      >
         <div className="shrink-0">
           <PageHeader />
         </div>
@@ -367,9 +421,7 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
                   <div className="xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
                     {mode === "manual" ? (
                       <ScannerManual
-                        onScan={async (text) => {
-                          await processQR(text);
-                        }}
+                        onScan={handleProcessScan}
                         isProcessing={isProcessing}
                         soundEnabled={soundEnabled}
                         onToggleSound={handleToggleSound}
@@ -379,9 +431,7 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
                       />
                     ) : (
                       <ScannerAlat
-                        onScan={async (text) => {
-                          return await processQR(text);
-                        }}
+                        onScan={handleProcessScan}
                         isProcessing={isProcessing}
                         soundEnabled={soundEnabled}
                         onToggleSound={handleToggleSound}
@@ -407,9 +457,11 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
                     <p className="text-ui-sm font-semibold text-primary-text">
                       Monitoring tidak tersedia
                     </p>
+
                     <p className="mt-1 text-ui-xs text-secondary-text">
                       {monitoringError}
                     </p>
+
                     <Button
                       type="button"
                       variant="outline"
@@ -425,6 +477,7 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
                     {monitoringLoading && (
                       <div className="absolute right-2 top-2 z-20 flex items-center gap-1.5 rounded-full border border-border-green bg-card-bg/95 px-2 py-1 shadow-sm">
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary-green" />
+
                         <span className="text-ui-xs text-secondary-text">
                           Memperbarui
                         </span>
@@ -445,6 +498,7 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
                   >
                     <div className="flex items-center gap-2 text-secondary-text">
                       <span className="h-4 w-4 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
+
                       <span className="text-ui-xs font-medium">
                         Memuat monitoring...
                       </span>

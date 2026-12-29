@@ -3,9 +3,9 @@ import type { FailureMeta, FailureType, SuccessStatus, Tone } from "../types";
 export const QR_REGION_ID = "sikema-mudamudi-qr-reader";
 
 // Optimasi kecepatan scan
-export const SCAN_COOLDOWN = 2500;
-export const RESULT_DISPLAY_DURATION = 2000;
-export const FAILURE_DISPLAY_DURATION = 2000;
+export const SCAN_COOLDOWN = 2000;
+export const RESULT_DISPLAY_DURATION = 1000;
+export const FAILURE_DISPLAY_DURATION = 1000;
 
 // Ukuran area scan
 export const MOBILE_QRBOX_SIZE = 200;
