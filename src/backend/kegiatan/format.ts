@@ -24,13 +24,15 @@ export function formatRentangTanggal(
     return "-";
   }
 
+  if (!tanggalMulai) {
+    return formatTanggal(tanggalSelesai);
+  }
+
   if (!tanggalSelesai || tanggalMulai === tanggalSelesai) {
     return formatTanggal(tanggalMulai);
   }
 
-  return `${formatTanggal(tanggalMulai)} - ${formatTanggal(
-    tanggalSelesai,
-  )}`;
+  return `${formatTanggal(tanggalMulai)} - ${formatTanggal(tanggalSelesai)}`;
 }
 
 export type KegiatanStatus =
@@ -38,8 +40,42 @@ export type KegiatanStatus =
   | "sedang_berlangsung"
   | "selesai";
 
-function buildDateTime(tanggal: string, jam: string): Date {
-  return new Date(`${tanggal}T${jam}+07:00`);
+/**
+ * Membuat timestamp berdasarkan tanggal dan jam WIB (UTC+7).
+ */
+function buildDateTime(tanggal: string, jam: string): number {
+  if (!tanggal || !jam) {
+    return NaN;
+  }
+
+  const normalizedJam = jam.slice(0, 5);
+
+  // Validasi format tanggal.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+    return NaN;
+  }
+
+  // Validasi format jam.
+  if (!/^\d{2}:\d{2}$/.test(normalizedJam)) {
+    return NaN;
+  }
+
+  const timestamp = new Date(`${tanggal}T${normalizedJam}:00+07:00`).getTime();
+
+  if (!Number.isFinite(timestamp)) {
+    return NaN;
+  }
+
+  // Memastikan tanggal dan jam benar-benar valid.
+  const parsed = new Date(timestamp);
+
+  const expected = new Date(`${tanggal}T${normalizedJam}:00+07:00`);
+
+  if (parsed.getTime() !== expected.getTime()) {
+    return NaN;
+  }
+
+  return timestamp;
 }
 
 export function getKegiatanStatus(
@@ -47,31 +83,37 @@ export function getKegiatanStatus(
   tanggalSelesai: string,
   jamMulai: string,
   jamSelesai: string,
+  now: number = Date.now(),
 ): KegiatanStatus {
-  const now = new Date();
-
   const mulai = buildDateTime(tanggalMulai, jamMulai);
 
   const selesai = buildDateTime(tanggalSelesai, jamSelesai);
 
-  const bukaMulai = new Date(
-    mulai.getTime() - 30 * 60 * 1000,
-  );
+  // Jadwal tidak lengkap atau tidak valid.
+  if (
+    !Number.isFinite(mulai) ||
+    !Number.isFinite(selesai) ||
+    selesai <= mulai
+  ) {
+    return "akan_berlangsung";
+  }
+
+  // Scan dan status berlangsung dimulai 30 menit sebelum kegiatan.
+  const bukaMulai = mulai - 30 * 60 * 1000;
 
   if (now < bukaMulai) {
     return "akan_berlangsung";
   }
 
-  if (now <= selesai) {
-    return "sedang_berlangsung";
+  // Tepat pada waktu selesai, kegiatan sudah selesai.
+  if (now >= selesai) {
+    return "selesai";
   }
 
-  return "selesai";
+  return "sedang_berlangsung";
 }
 
-export function getKegiatanStatusLabel(
-  status: KegiatanStatus,
-): string {
+export function getKegiatanStatusLabel(status: KegiatanStatus): string {
   const labels: Record<KegiatanStatus, string> = {
     akan_berlangsung: "Akan berlangsung",
     sedang_berlangsung: "Sedang berlangsung",

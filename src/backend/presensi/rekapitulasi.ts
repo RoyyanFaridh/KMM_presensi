@@ -6,13 +6,15 @@ import { isMudamudiTargeted } from "./target";
 import { freezeKegiatanSnapshotIfNeeded } from "./snapshot";
 
 import type {
+  AsalPeserta,
+  KategoriKegiatan,
+  KegiatanSesi,
   PresensiMetode,
   RekapitulasiKegiatan,
   RekapitulasiPresensi,
   RekapitulasiStatus,
 } from "./types";
 
-type AsalPeserta = "Umum" | "Pondok";
 type FilterValue = string | string[];
 
 type GetRekapitulasiParams = {
@@ -70,8 +72,27 @@ type SnapshotRekap = {
 type PresensiRekap = {
   kegiatan_id: number;
   mudamudi_id: number;
+  kegiatan_sesi_id: number | null;
   status: string;
   metode: string | null;
+  waktu_checkin: string | null;
+  keterangan: string | null;
+};
+
+type PanitiaRekap = {
+  kegiatan_id: number;
+  mudamudi_id: number;
+  sie: string;
+};
+
+type KehadiranRekap = {
+  kegiatan_id: number;
+  mudamudi_id: number;
+  kegiatan_sesi_id: number | null;
+  kategori: KategoriKegiatan | null;
+  sie: string | null;
+  status: RekapitulasiStatus;
+  metode: PresensiMetode | null;
   waktu_checkin: string | null;
   keterangan: string | null;
 };
@@ -139,7 +160,10 @@ function canAccessKegiatan(
   );
 }
 
-function mapKegiatan(item: KegiatanRekap): RekapitulasiKegiatan {
+function mapKegiatan(
+  item: KegiatanRekap,
+  sesi: KegiatanSesi[] = [],
+): RekapitulasiKegiatan {
   return {
     id: item.id,
     nama: item.nama,
@@ -154,16 +178,10 @@ function mapKegiatan(item: KegiatanRekap): RekapitulasiKegiatan {
     kelas: item.kelas,
     jenjang: item.jenjang,
     jenis_kelamin: item.jenis_kelamin,
+    ...(sesi.length > 0 ? { sesi } : {}),
   };
 }
 
-/**
- * Filter desa dan kelompok hanya relevan untuk peserta Umum.
- * Pondok tidak memiliki desa maupun kelompok.
- *
- * Jika filter desa/kelompok digunakan, data Pondok tidak
- * dimasukkan karena tidak dapat memenuhi filter tersebut.
- */
 function matchesFilters(
   mudamudi: MudamudiRekap,
   desaFilters: string[],
@@ -205,8 +223,6 @@ function mapSnapshotToMudamudi(
   const asalPeserta =
     snapshot.asal_peserta_snapshot ?? fallback?.asal_peserta ?? null;
 
-  // Jika snapshot lama dan data sumber sama-sama tidak memiliki
-  // asal_peserta, data tidak bisa diklasifikasikan secara aman.
   if (!isValidAsalPeserta(asalPeserta)) {
     return null;
   }
@@ -319,6 +335,88 @@ async function fetchAllKegiatan(
   return { data: allData, error: null };
 }
 
+async function fetchSessions(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  kegiatanIds: number[],
+) {
+  const allData: KegiatanSesi[] = [];
+
+  if (kegiatanIds.length === 0) {
+    return { data: allData, error: null };
+  }
+
+  for (
+    let batchStart = 0;
+    batchStart < kegiatanIds.length;
+    batchStart += IN_BATCH_SIZE
+  ) {
+    const batchIds = kegiatanIds.slice(batchStart, batchStart + IN_BATCH_SIZE);
+
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("kegiatan_sesi")
+        .select(
+          "id, kegiatan_id, nama_sesi, urutan, mulai_at, selesai_at, created_at, updated_at",
+        )
+        .in("kegiatan_id", batchIds)
+        .order("kegiatan_id", { ascending: true })
+        .order("urutan", { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
+
+      if (error) {
+        return { data: null, error };
+      }
+
+      const rows = (data ?? []) as KegiatanSesi[];
+      allData.push(...rows);
+
+      if (rows.length < PAGE_SIZE) break;
+    }
+  }
+
+  return { data: allData, error: null };
+}
+
+async function fetchPanitia(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  kegiatanIds: number[],
+) {
+  const allData: PanitiaRekap[] = [];
+
+  if (kegiatanIds.length === 0) {
+    return { data: allData, error: null };
+  }
+
+  for (
+    let batchStart = 0;
+    batchStart < kegiatanIds.length;
+    batchStart += IN_BATCH_SIZE
+  ) {
+    const batchIds = kegiatanIds.slice(batchStart, batchStart + IN_BATCH_SIZE);
+
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("kegiatan_panitia")
+        .select("kegiatan_id, mudamudi_id, sie")
+        .in("kegiatan_id", batchIds)
+        .order("kegiatan_id", { ascending: true })
+        .order("mudamudi_id", { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
+
+      if (error) {
+        return { data: null, error };
+      }
+
+      const rows = (data ?? []) as PanitiaRekap[];
+      allData.push(...rows);
+
+      if (rows.length < PAGE_SIZE) break;
+    }
+  }
+
+  return { data: allData, error: null };
+}
+
 async function fetchSnapshots(
   supabase: Awaited<ReturnType<typeof createClient>>,
   kegiatanIds: number[],
@@ -329,7 +427,6 @@ async function fetchSnapshots(
     return { data: allData, error: null };
   }
 
-  // Chunk ID kegiatan agar query IN tidak terlalu besar.
   for (
     let batchStart = 0;
     batchStart < kegiatanIds.length;
@@ -373,7 +470,6 @@ async function fetchPresensi(
     return { data: allData, error: null };
   }
 
-  // Pecah kedua kelompok ID untuk menghindari query IN yang terlalu besar.
   for (
     let mudamudiStart = 0;
     mudamudiStart < mudamudiIds.length;
@@ -398,7 +494,7 @@ async function fetchPresensi(
         const { data, error } = await supabase
           .from("presensi")
           .select(
-            "kegiatan_id, mudamudi_id, status, metode, waktu_checkin, keterangan",
+            "kegiatan_id, mudamudi_id, kegiatan_sesi_id, status, metode, waktu_checkin, keterangan",
           )
           .in("mudamudi_id", mudamudiBatch)
           .in("kegiatan_id", kegiatanBatch)
@@ -419,6 +515,88 @@ async function fetchPresensi(
   }
 
   return { data: allData, error: null };
+}
+
+function getPresensiKey(
+  kegiatanId: number,
+  mudamudiId: number,
+  kegiatanSesiId: number | null,
+) {
+  return `${kegiatanId}:${mudamudiId}:${kegiatanSesiId ?? "legacy"}`;
+}
+
+function isStatusKehadiran(status: RekapitulasiStatus | null | undefined) {
+  return status === "hadir" || status === "terlambat";
+}
+
+function resolveKehadiranSesi(
+  kegiatanId: number,
+  mudamudiId: number,
+  sesi: KegiatanSesi[],
+  presensiMap: Map<string, PresensiRekap>,
+  kategori: KategoriKegiatan,
+  sie: string | null,
+): KehadiranRekap[] {
+  const hasil: KehadiranRekap[] = [];
+
+  let statusSebelumnya: RekapitulasiStatus | null = null;
+
+  for (const itemSesi of sesi) {
+    const presensi = presensiMap.get(
+      getPresensiKey(kegiatanId, mudamudiId, itemSesi.id),
+    );
+
+    if (presensi) {
+      const hasilEksplisit: KehadiranRekap = {
+        kegiatan_id: kegiatanId,
+        mudamudi_id: mudamudiId,
+        kegiatan_sesi_id: itemSesi.id,
+        kategori,
+        sie,
+        status: presensi.status as RekapitulasiStatus,
+        metode: (presensi.metode ?? null) as PresensiMetode | null,
+        waktu_checkin: presensi.waktu_checkin,
+        keterangan: presensi.keterangan,
+      };
+
+      hasil.push(hasilEksplisit);
+      statusSebelumnya = hasilEksplisit.status;
+      continue;
+    }
+
+    if (isStatusKehadiran(statusSebelumnya)) {
+      hasil.push({
+        kegiatan_id: kegiatanId,
+        mudamudi_id: mudamudiId,
+        kegiatan_sesi_id: itemSesi.id,
+        kategori,
+        sie,
+        status: "hadir",
+        metode: "otomatis",
+        waktu_checkin: null,
+        keterangan: null,
+      });
+
+      statusSebelumnya = "hadir";
+      continue;
+    }
+
+    hasil.push({
+      kegiatan_id: kegiatanId,
+      mudamudi_id: mudamudiId,
+      kegiatan_sesi_id: itemSesi.id,
+      kategori,
+      sie,
+      status: "alpa",
+      metode: null,
+      waktu_checkin: null,
+      keterangan: null,
+    });
+
+    statusSebelumnya = "alpa";
+  }
+
+  return hasil;
 }
 
 export async function getRekapitulasiPresensi({
@@ -465,7 +643,6 @@ export async function getRekapitulasiPresensi({
     );
   }
 
-  // 1. Ambil kegiatan dan seluruh data Muda-Mudi.
   const [kegiatanResult, mudamudiResult] = await Promise.all([
     fetchAllKegiatan(supabase, bulan, kegiatanId),
     fetchAllMudamudi(supabase),
@@ -492,14 +669,12 @@ export async function getRekapitulasiPresensi({
   }
 
   const semuaKegiatan = (kegiatanResult.data ?? []) as KegiatanRekap[];
-
   const semuaMudamudi = (mudamudiResult.data ?? []) as MudamudiRekap[];
 
   const kegiatanData = semuaKegiatan.filter((item) =>
     canAccessKegiatan(item, admin.desa, admin.isSuperAdmin),
   );
 
-  // 2. Bekukan snapshot untuk kegiatan yang sudah berakhir.
   for (const item of kegiatanData) {
     if (item.target_frozen_at === null && item.tanggal_selesai) {
       const didFreeze = await freezeKegiatanSnapshotIfNeeded({
@@ -534,12 +709,18 @@ export async function getRekapitulasiPresensi({
     }
   }
 
-  // 3. Ambil snapshot berdasarkan ID kegiatan yang frozen.
-  const kegiatanFrozenIds = kegiatanData
-    .filter((item) => item.target_frozen_at !== null)
-    .map((item) => item.id);
+  const kegiatanIds = kegiatanData.map((item) => item.id);
 
-  const snapshotResult = await fetchSnapshots(supabase, kegiatanFrozenIds);
+  const [snapshotResult, sesiResult, panitiaResult] = await Promise.all([
+    fetchSnapshots(
+      supabase,
+      kegiatanData
+        .filter((item) => item.target_frozen_at !== null)
+        .map((item) => item.id),
+    ),
+    fetchSessions(supabase, kegiatanIds),
+    fetchPanitia(supabase, kegiatanIds),
+  ]);
 
   if (snapshotResult.error) {
     console.error(
@@ -554,17 +735,52 @@ export async function getRekapitulasiPresensi({
     );
   }
 
-  const snapshotData = (snapshotResult.data ?? []) as SnapshotRekap[];
+  if (sesiResult.error) {
+    console.error("Gagal mengambil sesi kegiatan:", sesiResult.error);
 
-  // 4. Buat peta data Muda-Mudi.
-  const mudamudiMap = new Map<number, MudamudiRekap>();
-
-  for (const item of semuaMudamudi) {
-    mudamudiMap.set(item.id, item);
+    return emptyResult(
+      safePage,
+      safeItemsPerPage,
+      "Gagal mengambil sesi kegiatan.",
+    );
   }
 
-  // 5. Buat daftar peserta yang pernah masuk snapshot.
-  // Snapshot tetap terikat ke kegiatan_id masing-masing.
+  if (panitiaResult.error) {
+    console.error("Gagal mengambil data panitia:", panitiaResult.error);
+
+    return emptyResult(
+      safePage,
+      safeItemsPerPage,
+      "Gagal mengambil data panitia.",
+    );
+  }
+
+  const snapshotData = (snapshotResult.data ?? []) as SnapshotRekap[];
+  const sesiData = (sesiResult.data ?? []) as KegiatanSesi[];
+  const panitiaData = (panitiaResult.data ?? []) as PanitiaRekap[];
+
+  const sesiMap = new Map<number, KegiatanSesi[]>();
+
+  for (const sesi of sesiData) {
+    const daftar = sesiMap.get(sesi.kegiatan_id) ?? [];
+    daftar.push(sesi);
+    sesiMap.set(sesi.kegiatan_id, daftar);
+  }
+
+  for (const daftar of sesiMap.values()) {
+    daftar.sort((a, b) => a.urutan - b.urutan);
+  }
+
+  const panitiaMap = new Map<string, PanitiaRekap>();
+
+  for (const panitia of panitiaData) {
+    panitiaMap.set(`${panitia.kegiatan_id}:${panitia.mudamudi_id}`, panitia);
+  }
+
+  const panitiaMudamudiIds = new Set(
+    panitiaData.map((item) => item.mudamudi_id),
+  );
+
   const snapshotTargetMap = new Map<number, Set<number>>();
 
   for (const snapshot of snapshotData) {
@@ -575,24 +791,21 @@ export async function getRekapitulasiPresensi({
     snapshotTargetMap.get(snapshot.kegiatan_id)!.add(snapshot.mudamudi_id);
   }
 
-  // 6. Buat data tampilan Muda-Mudi.
-  //
-  // Data aktif memakai profil terkini.
-  // Data yang sudah dihapus memakai snapshot terbaru hanya
-  // untuk mempertahankan identitas dalam daftar rekap.
-  // Snapshot untuk menentukan target kegiatan tetap memakai
-  // snapshot masing-masing kegiatan pada langkah berikutnya.
+  const mudamudiMap = new Map<number, MudamudiRekap>();
+
+  for (const item of semuaMudamudi) {
+    mudamudiMap.set(item.id, item);
+  }
+
   const latestSnapshotByMudamudi = new Map<number, SnapshotRekap>();
 
   const kegiatanFrozenOrder = [...kegiatanData]
     .filter((item) => item.target_frozen_at !== null)
-    .sort((a, b) => {
-      const dateA = new Date(a.target_frozen_at!).getTime();
-
-      const dateB = new Date(b.target_frozen_at!).getTime();
-
-      return dateB - dateA;
-    });
+    .sort(
+      (a, b) =>
+        new Date(b.target_frozen_at!).getTime() -
+        new Date(a.target_frozen_at!).getTime(),
+    );
 
   for (const kegiatan of kegiatanFrozenOrder) {
     for (const snapshot of snapshotData) {
@@ -609,20 +822,17 @@ export async function getRekapitulasiPresensi({
 
   const mudamudiDataMap = new Map<number, MudamudiRekap>();
 
-  // Masukkan seluruh profil Muda-Mudi yang masih ada.
   for (const mudamudi of semuaMudamudi) {
     if (
       mudamudi.deleted_at !== null &&
-      !latestSnapshotByMudamudi.has(mudamudi.id)
+      !latestSnapshotByMudamudi.has(mudamudi.id) &&
+      !panitiaMudamudiIds.has(mudamudi.id)
     ) {
       continue;
     }
 
     let effectiveMudamudi = mudamudi;
 
-    // Untuk data yang sudah dihapus, snapshot dipakai sebagai
-    // sumber identitas terakhir. Untuk data aktif, profil terkini
-    // tetap diprioritaskan.
     if (mudamudi.deleted_at !== null) {
       const snapshot = latestSnapshotByMudamudi.get(mudamudi.id);
 
@@ -648,9 +858,6 @@ export async function getRekapitulasiPresensi({
     }
   }
 
-  // Snapshot-only fallback:
-  // tetap tampilkan peserta snapshot jika profil Muda-Mudi
-  // sudah tidak ditemukan pada tabel utama.
   for (const snapshot of snapshotData) {
     if (mudamudiDataMap.has(snapshot.mudamudi_id)) {
       continue;
@@ -685,7 +892,6 @@ export async function getRekapitulasiPresensi({
     a.nama.localeCompare(b.nama, "id"),
   );
 
-  // 7. Pagination peserta.
   const totalItems = mudamudiData.length;
 
   const totalPages =
@@ -694,16 +900,12 @@ export async function getRekapitulasiPresensi({
   const currentPage = totalPages > 0 ? Math.min(safePage, totalPages) : 1;
 
   const from = (currentPage - 1) * safeItemsPerPage;
-
   const to = from + safeItemsPerPage;
 
   const mudamudiDataPaginated = mudamudiData.slice(from, to);
 
   const mudamudiIds = mudamudiDataPaginated.map((item) => item.id);
 
-  const kegiatanIds = kegiatanData.map((item) => item.id);
-
-  // 8. Ambil seluruh presensi untuk halaman yang aktif.
   const presensiResult = await fetchPresensi(
     supabase,
     mudamudiIds,
@@ -727,69 +929,118 @@ export async function getRekapitulasiPresensi({
   const presensiMap = new Map<string, PresensiRekap>();
 
   for (const item of presensiData) {
-    presensiMap.set(`${item.kegiatan_id}:${item.mudamudi_id}`, item);
+    presensiMap.set(
+      getPresensiKey(item.kegiatan_id, item.mudamudi_id, item.kegiatan_sesi_id),
+      item,
+    );
   }
 
-  // 9. Susun data kehadiran berdasarkan target masing-masing kegiatan.
-  const kehadiran = kegiatanData.flatMap((kegiatan) =>
-    mudamudiDataPaginated.map((mudamudi) => {
-      const key = `${kegiatan.id}:${mudamudi.id}`;
+  const kehadiran: KehadiranRekap[] = [];
 
-      const presensi = presensiMap.get(key);
+  for (const kegiatan of kegiatanData) {
+    const daftarSesi = sesiMap.get(kegiatan.id) ?? [];
 
-      let targeted = false;
+    for (const mudamudi of mudamudiDataPaginated) {
+      const panitia = panitiaMap.get(`${kegiatan.id}:${mudamudi.id}`);
+
+      let targetedPeserta = false;
 
       if (kegiatan.target_frozen_at !== null) {
-        // Kegiatan frozen: gunakan snapshot kegiatan itu sendiri.
-        targeted =
+        targetedPeserta =
           snapshotTargetMap.get(kegiatan.id)?.has(mudamudi.id) ?? false;
       } else {
-        // Kegiatan belum frozen: gunakan target terkini.
-        // Data yang sudah dihapus tidak menjadi target aktif.
-        targeted =
+        targetedPeserta =
           mudamudi.deleted_at === null &&
           isMudamudiTargeted(kegiatan, mudamudi);
       }
 
-      if (!targeted) {
-        return {
-          kegiatan_id: kegiatan.id,
-          mudamudi_id: mudamudi.id,
-          status: "tidak_berlaku" as RekapitulasiStatus,
-          metode: null,
-          waktu_checkin: null,
-          keterangan: null,
-        };
+      const kategori: KategoriKegiatan | null = panitia
+        ? "panitia"
+        : targetedPeserta
+          ? "peserta"
+          : null;
+
+      const sie = panitia?.sie ?? null;
+
+      if (kategori === null) {
+        if (daftarSesi.length > 0) {
+          for (const sesi of daftarSesi) {
+            kehadiran.push({
+              kegiatan_id: kegiatan.id,
+              mudamudi_id: mudamudi.id,
+              kegiatan_sesi_id: sesi.id,
+              kategori: null,
+              sie: null,
+              status: "tidak_berlaku",
+              metode: null,
+              waktu_checkin: null,
+              keterangan: null,
+            });
+          }
+        } else {
+          kehadiran.push({
+            kegiatan_id: kegiatan.id,
+            mudamudi_id: mudamudi.id,
+            kegiatan_sesi_id: null,
+            kategori: null,
+            sie: null,
+            status: "tidak_berlaku",
+            metode: null,
+            waktu_checkin: null,
+            keterangan: null,
+          });
+        }
+
+        continue;
       }
 
-      return {
+      if (daftarSesi.length > 0) {
+        kehadiran.push(
+          ...resolveKehadiranSesi(
+            kegiatan.id,
+            mudamudi.id,
+            daftarSesi,
+            presensiMap,
+            kategori,
+            sie,
+          ),
+        );
+
+        continue;
+      }
+
+      const presensi = presensiMap.get(
+        getPresensiKey(kegiatan.id, mudamudi.id, null),
+      );
+
+      kehadiran.push({
         kegiatan_id: kegiatan.id,
         mudamudi_id: mudamudi.id,
+        kegiatan_sesi_id: null,
+        kategori,
+        sie,
         status: (presensi?.status ?? "alpa") as RekapitulasiStatus,
         metode: (presensi?.metode ?? null) as PresensiMetode | null,
         waktu_checkin: presensi?.waktu_checkin ?? null,
         keterangan: presensi?.keterangan ?? null,
-      };
-    }),
-  );
+      });
+    }
+  }
 
-  // 10. Susun hasil akhir.
   const result: RekapitulasiPresensi = {
     mudamudi: mudamudiDataPaginated.map((item) => ({
       id: item.id,
       nama: item.nama,
       asal_peserta: item.asal_peserta,
-
-      // Output lama tetap menggunakan string untuk desa/kelompok.
-      // Pondok yang memang tidak memiliki keduanya dikirim sebagai "".
       desa: item.desa ?? "",
       kelompok: item.kelompok ?? "",
-
       kelas: item.kelas,
       jenjang: item.jenjang,
       jenis_kelamin: item.jenis_kelamin,
     })),
-    kegiatan: kegiatanData.map(mapKegiatan),
+    kegiatan: kegiatanData.map((item) =>
+      mapKegiatan(item, sesiMap.get(item.id) ?? []),
+    ),
     kehadiran,
   };
 
@@ -824,9 +1075,39 @@ export async function getRekapitulasiKegiatanExportOptions() {
     };
   }
 
-  const kegiatan = ((data ?? []) as KegiatanRekap[])
-    .filter((item) => canAccessKegiatan(item, admin.desa, admin.isSuperAdmin))
-    .map(mapKegiatan);
+  const kegiatan = ((data ?? []) as KegiatanRekap[]).filter((item) =>
+    canAccessKegiatan(item, admin.desa, admin.isSuperAdmin),
+  );
 
-  return { data: kegiatan };
+  const sesiResult = await fetchSessions(
+    supabase,
+    kegiatan.map((item) => item.id),
+  );
+
+  if (sesiResult.error) {
+    console.error(
+      "Gagal mengambil sesi opsi kegiatan ekspor:",
+      sesiResult.error,
+    );
+
+    return {
+      error: "Gagal mengambil sesi kegiatan ekspor.",
+    };
+  }
+
+  const sesiMap = new Map<number, KegiatanSesi[]>();
+
+  for (const sesi of sesiResult.data ?? []) {
+    const daftar = sesiMap.get(sesi.kegiatan_id) ?? [];
+    daftar.push(sesi);
+    sesiMap.set(sesi.kegiatan_id, daftar);
+  }
+
+  for (const daftar of sesiMap.values()) {
+    daftar.sort((a, b) => a.urutan - b.urutan);
+  }
+
+  return {
+    data: kegiatan.map((item) => mapKegiatan(item, sesiMap.get(item.id) ?? [])),
+  };
 }

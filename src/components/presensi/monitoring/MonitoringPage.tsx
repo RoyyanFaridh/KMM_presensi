@@ -130,6 +130,10 @@ export default function MonitoringPage({ kegiatan }: Props) {
     null,
   );
 
+  const [selectedKegiatanSesiId, setSelectedKegiatanSesiId] = useState<
+    number | null
+  >(null);
+
   const [data, setData] = useState<MonitoringPresensi | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -167,7 +171,10 @@ export default function MonitoringPage({ kegiatan }: Props) {
     setSelectedStatus([]);
   }
 
-  async function loadMonitoring(kegiatanId: number) {
+  async function loadMonitoring(
+    kegiatanId: number,
+    kegiatanSesiId: number | null = null,
+  ) {
     const requestId = ++requestIdRef.current;
 
     setLoading(true);
@@ -176,6 +183,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
     try {
       const result = (await getMonitoringPresensi(
         kegiatanId,
+        kegiatanSesiId,
       )) as MonitoringResult;
 
       if (requestId !== requestIdRef.current) return;
@@ -189,6 +197,12 @@ export default function MonitoringPage({ kegiatan }: Props) {
         setError("Data monitoring tidak ditemukan.");
         return;
       }
+
+      const sesiPertama = [...(result.data.kegiatan.sesi ?? [])].sort(
+        (a, b) => a.urutan - b.urutan,
+      )[0];
+
+      setSelectedKegiatanSesiId(kegiatanSesiId ?? sesiPertama?.id ?? null);
 
       setData(result.data);
     } catch (err) {
@@ -209,6 +223,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
     requestIdRef.current += 1;
 
     setSelectedKegiatanId(kegiatanId);
+    setSelectedKegiatanSesiId(null);
     setData(null);
     setError("");
     setShowBeritaAcara(false);
@@ -219,7 +234,23 @@ export default function MonitoringPage({ kegiatan }: Props) {
     setEditPeserta(null);
     setEditError("");
 
-    void loadMonitoring(kegiatanId);
+    void loadMonitoring(kegiatanId, null);
+  }
+
+  function handleSelectSesi(kegiatanSesiId: number) {
+    if (
+      kegiatanSesiId === selectedKegiatanSesiId ||
+      selectedKegiatanId === null
+    ) {
+      return;
+    }
+
+    setSelectedKegiatanSesiId(kegiatanSesiId);
+    setDetailPeserta(null);
+    setEditPeserta(null);
+    setEditError("");
+
+    void loadMonitoring(selectedKegiatanId, kegiatanSesiId);
   }
 
   function handleDesaChange(nextDesa: string[]) {
@@ -280,6 +311,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
         mudamudiId: pesertaId,
         status,
         keterangan,
+        kegiatanSesiId: selectedKegiatanSesiId,
       });
 
       if (!result.success) {
@@ -297,14 +329,14 @@ export default function MonitoringPage({ kegiatan }: Props) {
       setData((current) => {
         if (!current) return current;
 
-        const peserta = current.peserta.map((item) =>
+        const peserta: MonitoringPeserta[] = current.peserta.map((item) =>
           item.mudamudi_id === updated.mudamudiId
             ? {
                 ...item,
                 presensi_id: updated.presensiId,
                 status: updated.status,
                 waktu_checkin: updated.waktuCheckin,
-                metode: updated.metode,
+                metode: updated.metode as MonitoringPeserta["metode"],
                 keterangan: updated.keterangan,
               }
             : item,
@@ -431,6 +463,10 @@ export default function MonitoringPage({ kegiatan }: Props) {
     return kegiatan.find((item) => item.id === selectedKegiatanId) ?? null;
   }, [kegiatan, selectedKegiatanId]);
 
+  const daftarSesi = useMemo(() => {
+    return [...(data?.kegiatan.sesi ?? [])].sort((a, b) => a.urutan - b.urutan);
+  }, [data]);
+
   const canDownloadBeritaAcara =
     Boolean(data) && !loading && !error && Boolean(selectedKegiatan);
 
@@ -464,7 +500,6 @@ export default function MonitoringPage({ kegiatan }: Props) {
         onSelect={handleSelectKegiatan}
       />
 
-      {/* Loading */}
       {loading && !data && (
         <div className="rounded-2xl border border-border-green bg-white p-6 text-center shadow-xs">
           <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
@@ -474,7 +509,6 @@ export default function MonitoringPage({ kegiatan }: Props) {
         </div>
       )}
 
-      {/* Error */}
       {!loading && error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
           <p className="text-ui-sm font-medium text-red-700">{error}</p>
@@ -484,7 +518,9 @@ export default function MonitoringPage({ kegiatan }: Props) {
               type="button"
               variant="danger"
               size="sm"
-              onClick={() => void loadMonitoring(selectedKegiatanId)}
+              onClick={() =>
+                void loadMonitoring(selectedKegiatanId, selectedKegiatanSesiId)
+              }
               className="mt-2"
             >
               Coba Lagi
@@ -493,7 +529,6 @@ export default function MonitoringPage({ kegiatan }: Props) {
         </div>
       )}
 
-      {/* Belum memilih kegiatan */}
       {!loading && !error && !data && kegiatan.length > 0 && (
         <div className="rounded-2xl border border-dashed border-border-green bg-white px-4 py-8 text-center shadow-xs">
           <p className="text-ui-sm font-medium text-primary-text">
@@ -505,7 +540,6 @@ export default function MonitoringPage({ kegiatan }: Props) {
         </div>
       )}
 
-      {/* Belum ada kegiatan */}
       {!loading && !error && kegiatan.length === 0 && (
         <div className="rounded-2xl border border-dashed border-border-green bg-white px-4 py-8 text-center shadow-xs">
           <p className="text-ui-sm font-medium text-primary-text">
@@ -518,9 +552,42 @@ export default function MonitoringPage({ kegiatan }: Props) {
         </div>
       )}
 
-      {/* Data monitoring */}
       {data && (
         <>
+          {daftarSesi.length > 0 && (
+            <div className="rounded-2xl border border-border-green bg-white p-4 shadow-xs">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-ui-sm font-semibold text-primary-text">
+                    Sesi Presensi
+                  </p>
+                  <p className="mt-0.5 text-ui-xs text-secondary-text">
+                    Pilih sesi untuk melihat dan mengelola kehadiran.
+                  </p>
+                </div>
+
+                <select
+                  value={selectedKegiatanSesiId ?? ""}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+
+                    if (Number.isInteger(value) && value > 0) {
+                      handleSelectSesi(value);
+                    }
+                  }}
+                  disabled={loading}
+                  className="w-full rounded-xl border border-border-green bg-white px-3 py-2 text-ui-sm text-primary-text outline-none transition focus:border-primary-green focus:ring-2 focus:ring-primary-green/10 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-56"
+                >
+                  {daftarSesi.map((sesi) => (
+                    <option key={sesi.id} value={sesi.id}>
+                      {sesi.nama_sesi}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
           <MonitoringSummary
             totalPeserta={data.totalPeserta}
             totalHadir={data.totalHadir}
@@ -533,7 +600,6 @@ export default function MonitoringPage({ kegiatan }: Props) {
             jenjangSasaran={data.kegiatan.jenjang}
           />
 
-          {/* Peringatan Alpa */}
           {data.totalAlpa > 0 && (
             <div
               role="status"
@@ -551,7 +617,6 @@ export default function MonitoringPage({ kegiatan }: Props) {
             </div>
           )}
 
-          {/* Filter dan tabel monitoring */}
           <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-border-green bg-white shadow-xs">
             <div className="flex min-w-0 items-center gap-3 border-b border-border-green p-3 sm:p-4">
               <div className="min-w-0 flex-1">
@@ -612,13 +677,11 @@ export default function MonitoringPage({ kegiatan }: Props) {
         </>
       )}
 
-      {/* Modal detail peserta */}
       <MonitoringDetailModal
         peserta={detailPeserta}
         onClose={() => setDetailPeserta(null)}
       />
 
-      {/* Modal edit status */}
       <MonitoringEditModal
         peserta={editPeserta}
         loading={editLoading}
@@ -627,7 +690,6 @@ export default function MonitoringPage({ kegiatan }: Props) {
         onSave={handleSaveStatus}
       />
 
-      {/* Modal berita acara */}
       {showBeritaAcara && selectedKegiatan && data && (
         <BeritaAcaraModal
           kegiatan={selectedKegiatan}

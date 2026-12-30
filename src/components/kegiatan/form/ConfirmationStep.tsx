@@ -4,40 +4,33 @@ import type { ActivityForm, GroupMode } from "./FormComponents";
 
 import { SummaryValue, SectionHeading } from "./FormComponents";
 
-/* =========================================================
- * TYPES
- * ======================================================= */
+type ConfirmationSesi = {
+  id?: number;
+  nama_sesi: string;
+  mulai_at: string;
+  selesai_at: string;
+};
 
 type ConfirmationStepProps = {
   hidden: boolean;
-
   activity: ActivityForm;
-
+  multiSesi: boolean;
+  sesi: ConfirmationSesi[];
   selectedAsalPeserta: string[];
   asalPesertaLabel: string;
-
   selectedDesa: string[];
   isUmumSelected: boolean;
-
   groupMode: GroupMode;
   effectiveKelompok: string[];
-
   selectedKelasEffective: readonly string[];
   kelasLabel: string;
-
   jenjangMode: GroupMode;
   jenjangLabel: string;
   effectiveJenjang: string[];
-
   jenisKelaminLabel: string;
-
   goToStep: (nextStep: number) => void;
   loading: boolean;
 };
-
-/* =========================================================
- * HELPERS
- * ======================================================= */
 
 function formatDate(value: string): string {
   if (!value) return "-";
@@ -61,17 +54,39 @@ function formatTime(value: string): string {
   return value.replace(":", ".");
 }
 
+function formatDateTime(value: string): string {
+  if (!value) return "-";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  const formattedDate = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+
+  const formattedTime = new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+
+  return `${formattedDate} · ${formattedTime.replace(":", ".")}`;
+}
+
 function formatList(values: readonly string[]): string {
   return values.length > 0 ? values.join(", ") : "-";
 }
 
-/* =========================================================
- * COMPONENT
- * ======================================================= */
-
 export default function ConfirmationStep({
   hidden,
   activity,
+  multiSesi,
+  sesi,
   selectedAsalPeserta,
   asalPesertaLabel,
   selectedDesa,
@@ -104,11 +119,7 @@ export default function ConfirmationStep({
 
   const kelasSummary = formatList(selectedKelasEffective);
 
-  const jenjangSummary = !hasUmum
-    ? "Tidak berlaku untuk Pondok"
-    : jenjangMode === "all"
-      ? "Semua jenjang pada kelas terpilih"
-      : formatList(effectiveJenjang);
+  const sortedSesi = sesi;
 
   return (
     <section
@@ -116,16 +127,12 @@ export default function ConfirmationStep({
       aria-label="Konfirmasi kegiatan"
       className="space-y-5"
     >
-      {/* Heading */}
-
       <div>
         <SectionHeading
           title="Periksa Kembali Kegiatan"
           description="Pastikan informasi dan target peserta sudah sesuai sebelum menyimpan kegiatan."
         />
       </div>
-
-      {/* Informasi kegiatan */}
 
       <section className="space-y-3 rounded-xl border border-border-green bg-white p-4">
         <div className="flex items-center justify-between gap-3">
@@ -150,25 +157,60 @@ export default function ConfirmationStep({
 
           <SummaryValue label="Lokasi">{activity.lokasi || "-"}</SummaryValue>
 
-          <SummaryValue label="Tanggal Mulai">
-            {formatDate(activity.tanggal_mulai)}
-          </SummaryValue>
+          {multiSesi ? (
+            <div className="space-y-3 sm:col-span-2">
+              <p className="text-ui-xs font-medium text-secondary-text">
+                Jadwal Sesi
+              </p>
 
-          <SummaryValue label="Tanggal Selesai">
-            {formatDate(activity.tanggal_selesai)}
-          </SummaryValue>
+              {sortedSesi.length > 0 ? (
+                sortedSesi.map((item, index) => (
+                  <div
+                    key={item.id ?? `sesi-${index}`}
+                    className="rounded-lg border border-border-green bg-main-bg p-3"
+                  >
+                    <p className="mb-3 text-ui-sm font-semibold text-primary-text">
+                      {item.nama_sesi || `Sesi ${index + 1}`}
+                    </p>
 
-          <SummaryValue label="Jam Mulai">
-            {formatTime(activity.jam_mulai)}
-          </SummaryValue>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <SummaryValue label="Mulai">
+                        {formatDateTime(item.mulai_at)}
+                      </SummaryValue>
 
-          <SummaryValue label="Jam Selesai">
-            {formatTime(activity.jam_selesai)}
-          </SummaryValue>
+                      <SummaryValue label="Selesai">
+                        {formatDateTime(item.selesai_at)}
+                      </SummaryValue>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-ui-sm text-secondary-text">
+                  Belum ada jadwal sesi.
+                </p>
+              )}
+            </div>
+          ) : (
+            <>
+              <SummaryValue label="Tanggal Mulai">
+                {formatDate(activity.tanggal_mulai)}
+              </SummaryValue>
+
+              <SummaryValue label="Tanggal Selesai">
+                {formatDate(activity.tanggal_selesai)}
+              </SummaryValue>
+
+              <SummaryValue label="Jam Mulai">
+                {formatTime(activity.jam_mulai)}
+              </SummaryValue>
+
+              <SummaryValue label="Jam Selesai">
+                {formatTime(activity.jam_selesai)}
+              </SummaryValue>
+            </>
+          )}
         </div>
       </section>
-
-      {/* Target peserta */}
 
       <section className="space-y-4 rounded-xl border border-border-green bg-white p-4">
         <div className="flex items-center justify-between gap-3">
@@ -197,6 +239,7 @@ export default function ConfirmationStep({
 
           <SummaryValue label="Kelas">
             {kelasLabel}
+
             {hasUmum && hasPondok && (
               <span className="mt-1 block text-ui-xs font-normal text-secondary-text">
                 {kelasSummary}
@@ -206,6 +249,7 @@ export default function ConfirmationStep({
 
           <SummaryValue label="Jenjang">
             {jenjangLabel}
+
             {hasUmum && jenjangMode === "specific" && (
               <span className="mt-1 block text-ui-xs font-normal text-secondary-text">
                 {formatList(effectiveJenjang)}
@@ -218,8 +262,6 @@ export default function ConfirmationStep({
           </SummaryValue>
         </div>
 
-        {/* Informasi target campuran */}
-
         {hasUmum && hasPondok && (
           <div className="rounded-lg bg-light-green p-3">
             <p className="text-ui-sm leading-5 text-primary-text">
@@ -228,8 +270,6 @@ export default function ConfirmationStep({
             </p>
           </div>
         )}
-
-        {/* Informasi target Pondok saja */}
 
         {!hasUmum && hasPondok && (
           <div className="rounded-lg bg-light-green p-3">
@@ -240,8 +280,6 @@ export default function ConfirmationStep({
           </div>
         )}
       </section>
-
-      {/* Catatan */}
 
       <p className="text-ui-xs leading-5 text-secondary-text">
         Pastikan seluruh informasi sudah benar. Kegiatan akan menggunakan target

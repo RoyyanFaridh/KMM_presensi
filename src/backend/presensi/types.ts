@@ -4,7 +4,26 @@ export type KategoriKegiatan = "peserta" | "panitia";
 
 export type PresensiStatus = "hadir" | "terlambat" | "izin" | "sakit" | "alpa";
 
-export type PresensiMetode = "qr" | "manual";
+export type PresensiMetode = "qr" | "manual" | "otomatis";
+
+export type KegiatanSesi = {
+  id: number;
+  kegiatan_id: number;
+  nama_sesi: string;
+  urutan: number;
+  mulai_at: string;
+  selesai_at: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type KegiatanSesiInput = {
+  id?: number;
+  nama_sesi: string;
+  urutan: number;
+  mulai_at: string;
+  selesai_at: string;
+};
 
 export type PresensiSummary = {
   totalHariIni: number;
@@ -21,6 +40,7 @@ export type KegiatanPresensi = {
   jam_selesai: string;
   lokasi: string;
   totalPresensi: number;
+  sesi?: KegiatanSesi[];
 };
 
 export type PresensiTerbaru = {
@@ -38,6 +58,14 @@ export type SubmitPresensiResult = {
   metode: PresensiMetode;
   keterangan: string | null;
   deviceToken: string | null;
+  kegiatanSesiId?: number | null;
+  kegiatanSesi?: {
+    id: number;
+    nama: string;
+    urutan: number;
+    mulaiAt: string;
+    selesaiAt: string;
+  } | null;
   kegiatan: {
     id: number;
     nama: string;
@@ -61,23 +89,16 @@ export type SubmitPresensiResult = {
 export type MonitoringPeserta = {
   presensi_id: number | null;
   mudamudi_id: number;
+  kegiatan_sesi_id: number | null;
   nama: string;
-
-  // Kategori keikutsertaan dalam kegiatan.
   kategori: KategoriKegiatan;
-
-  // Diisi jika kategori adalah panitia.
   sie: string | null;
-
-  // Asal peserta tetap berasal dari data master Muda-Mudi.
   asal_peserta: AsalPeserta;
-
   desa: string;
   kelompok: string;
   kelas: string;
   jenjang?: string | null;
   jenis_kelamin: string | null;
-
   waktu_checkin: string | null;
   status: PresensiStatus | null;
   metode: PresensiMetode | null;
@@ -99,24 +120,27 @@ export type MonitoringPresensi = {
     kelas: string[] | null;
     jenjang: string[] | null;
     jenis_kelamin: string | null;
+    sesi?: KegiatanSesi[];
   };
-
-  // Total anggota kegiatan, mencakup peserta dan panitia.
+  kegiatanSesiId?: number | null;
+  kegiatanSesi?: KegiatanSesi | null;
   totalPeserta: number;
-
   totalHadir: number;
   totalTerlambat: number;
   totalIzin: number;
   totalSakit: number;
   totalAlpa: number;
   totalBelumHadir: number;
-
   peserta: MonitoringPeserta[];
 };
 
 export type UpdatePresensiStatusInput = {
-  presensiId: number;
+  presensiId: number | null;
+  kegiatanId: number;
+  mudamudiId: number;
+  kegiatanSesiId?: number | null;
   status: PresensiStatus;
+  keterangan?: string | null;
 };
 
 export type RekapitulasiMudaMudi = {
@@ -146,11 +170,15 @@ export type RekapitulasiKegiatan = {
   kelas: string[] | null;
   jenjang?: string[] | null;
   jenis_kelamin: string | null;
+  sesi?: KegiatanSesi[];
 };
 
 export type RekapitulasiKehadiran = {
   kegiatan_id: number;
   mudamudi_id: number;
+  kegiatan_sesi_id?: number | null;
+  kategori: KategoriKegiatan | null;
+  sie: string | null;
   status: RekapitulasiStatus;
   metode: PresensiMetode | null;
   waktu_checkin: string | null;

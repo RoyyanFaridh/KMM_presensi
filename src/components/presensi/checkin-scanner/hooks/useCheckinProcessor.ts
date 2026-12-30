@@ -6,24 +6,44 @@ import { MUDA_MUDI_QR_PREFIX, SCAN_COOLDOWN } from "../constants";
 import { getDisplayDuration } from "../utils";
 import type { ScanResult } from "../types";
 
+export type PresensiMode = "hadir" | "izin";
+
 type UseCheckinProcessorOptions = {
   kegiatanId: number;
+  kegiatanSesiId: number | null;
+  presensiMode: PresensiMode;
   onPlaySound?: (success: boolean) => void;
 };
 
 export function useCheckinProcessor({
   kegiatanId,
+  kegiatanSesiId,
+  presensiMode,
   onPlaySound,
 }: UseCheckinProcessorOptions) {
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const mountedRef = useRef(true);
+  const mountedRef = useRef(false);
   const processingRef = useRef(false);
   const lastScannedQRRef = useRef<string | null>(null);
   const lastScannedAtRef = useRef(0);
   const resultTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scanContextRef = useRef({
+    kegiatanId,
+    kegiatanSesiId,
+    presensiMode,
+  });
+
+  const pendingContextRef = useRef(false);
+
+  scanContextRef.current = {
+    kegiatanId,
+    kegiatanSesiId,
+    presensiMode,
+  };
 
   const clearResultTimeout = useCallback(() => {
     if (resultTimeoutRef.current) {
@@ -32,8 +52,18 @@ export function useCheckinProcessor({
     }
   }, []);
 
+  const releaseProcessing = useCallback(() => {
+    processingRef.current = false;
+
+    if (mountedRef.current) {
+      setIsProcessing(false);
+    }
+  }, []);
+
   const showResult = useCallback(
     (scanResult: ScanResult) => {
+      if (!mountedRef.current) return;
+
       setResult(scanResult);
       clearResultTimeout();
 
@@ -42,12 +72,11 @@ export function useCheckinProcessor({
 
         setResult(null);
         lastScannedAtRef.current = Date.now();
-        processingRef.current = false;
-        setIsProcessing(false);
         resultTimeoutRef.current = null;
+        releaseProcessing();
       }, getDisplayDuration(scanResult));
     },
-    [clearResultTimeout],
+    [clearResultTimeout, releaseProcessing],
   );
 
   const processQR = useCallback(
@@ -55,7 +84,11 @@ export function useCheckinProcessor({
       rawText: string,
       options?: { validatePrefix?: boolean },
     ): Promise<boolean> => {
-      if (!mountedRef.current || processingRef.current) {
+      if (
+        !mountedRef.current ||
+        processingRef.current ||
+        pendingContextRef.current
+      ) {
         return false;
       }
 
@@ -71,7 +104,6 @@ export function useCheckinProcessor({
       ) {
         processingRef.current = true;
         setIsProcessing(true);
-
         onPlaySound?.(false);
 
         showResult({
@@ -92,6 +124,12 @@ export function useCheckinProcessor({
         return false;
       }
 
+      const scanContext = {
+        kegiatanId,
+        kegiatanSesiId,
+        presensiMode,
+      };
+
       processingRef.current = true;
       setIsProcessing(true);
       lastScannedQRRef.current = qrText;
@@ -101,7 +139,9 @@ export function useCheckinProcessor({
       try {
         const scanResult = (await scanMudamudiQR(
           qrText,
-          kegiatanId,
+          scanContext.kegiatanId,
+          scanContext.kegiatanSesiId,
+          scanContext.presensiMode,
         )) as ScanResult;
 
         if (!mountedRef.current) return false;
@@ -126,16 +166,30 @@ export function useCheckinProcessor({
         return false;
       }
     },
-    [kegiatanId, onPlaySound, showResult],
+    [kegiatanId, kegiatanSesiId, presensiMode, onPlaySound, showResult],
   );
 
   const resetState = useCallback(() => {
+    if (processingRef.current) {
+      pendingContextRef.current = true;
+      return;
+    }
+
     clearResultTimeout();
     setResult(null);
     setError(null);
+    lastScannedQRRef.current = null;
+    lastScannedAtRef.current = 0;
     processingRef.current = false;
+    pendingContextRef.current = false;
     setIsProcessing(false);
   }, [clearResultTimeout]);
+
+  useEffect(() => {
+    if (!mountedRef.current) return;
+
+    resetState();
+  }, [kegiatanId, kegiatanSesiId, presensiMode, resetState]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -144,8 +198,21 @@ export function useCheckinProcessor({
       mountedRef.current = false;
       clearResultTimeout();
       processingRef.current = false;
+      pendingContextRef.current = false;
     };
   }, [clearResultTimeout]);
+
+  useEffect(() => {
+    if (!pendingContextRef.current || processingRef.current) return;
+
+    clearResultTimeout();
+    setResult(null);
+    setError(null);
+    lastScannedQRRef.current = null;
+    lastScannedAtRef.current = 0;
+    pendingContextRef.current = false;
+    setIsProcessing(false);
+  }, [kegiatanId, kegiatanSesiId, presensiMode, clearResultTimeout]);
 
   return {
     result,

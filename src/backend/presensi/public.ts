@@ -4,9 +4,10 @@ import { createAdminClient } from "../supabase/admin";
 import { requireAdmin } from "../auth/admin";
 import { isKegiatanAktif, buildDateTime } from "./helpers";
 import { type TargetFailureReason } from "./target";
-import type { PresensiStatus, PresensiMetode } from "./types";
+import type { PresensiStatus, PresensiMetode, KegiatanSesi } from "./types";
 
 const HADIR_TOLERANCE_MINUTES = 40;
+const SCAN_EARLY_MINUTES = 30;
 
 const MUDA_MUDI_QR_PREFIXES = [
   "SIKEMA:MUDA_MUDI:",
@@ -21,6 +22,7 @@ const UUID_REGEX =
 type AsalPeserta = "Umum" | "Pondok";
 
 export type KategoriKegiatan = "peserta" | "panitia";
+export type PresensiScanMode = "hadir" | "izin";
 
 type Kegiatan = {
   id: number;
@@ -36,6 +38,7 @@ type Kegiatan = {
   kelas: string[] | null;
   jenjang: string[] | null;
   jenis_kelamin: string | null;
+  sesi?: KegiatanSesi[];
 };
 
 type Mudamudi = {
@@ -61,7 +64,7 @@ export type ScanMudamudiQRResult =
       type: "success";
       message: string;
       presensiId: number;
-      waktuCheckin: string;
+      waktuCheckin: string | null;
       status: PresensiStatus;
       metode: PresensiMetode;
       kategori: KategoriKegiatan;
@@ -117,17 +120,66 @@ function parseMudamudiQR(qrText: string): ParsedQR | null {
 }
 
 function determinePresensiStatus(
-  tanggalMulai: string,
-  jamMulai: string,
+  waktuMulai: Date,
   waktuCheckin: Date,
 ): PresensiStatus {
-  const waktuMulai = buildDateTime(tanggalMulai, jamMulai);
-
   const batasHadir = new Date(
     waktuMulai.getTime() + HADIR_TOLERANCE_MINUTES * 60 * 1000,
   );
 
   return waktuCheckin.getTime() <= batasHadir.getTime() ? "hadir" : "terlambat";
+}
+
+function getKegiatanStartDateTime(kegiatan: Kegiatan): Date {
+  return buildDateTime(kegiatan.tanggal_mulai, kegiatan.jam_mulai);
+}
+
+function getSesiScanWindow(sesi: KegiatanSesi) {
+  const waktuMulai = new Date(sesi.mulai_at);
+  const waktuSelesai = new Date(sesi.selesai_at);
+
+  if (
+    Number.isNaN(waktuMulai.getTime()) ||
+    Number.isNaN(waktuSelesai.getTime()) ||
+    waktuSelesai.getTime() <= waktuMulai.getTime()
+  ) {
+    return null;
+  }
+
+  const waktuBukaScan = new Date(
+    waktuMulai.getTime() - SCAN_EARLY_MINUTES * 60 * 1000,
+  );
+
+  return {
+    waktuMulai,
+    waktuSelesai,
+    waktuBukaScan,
+  };
+}
+
+function isSesiAktifUntukScan(sesi: KegiatanSesi, now: Date): boolean {
+  const window = getSesiScanWindow(sesi);
+
+  if (!window) return false;
+
+  return (
+    now.getTime() >= window.waktuBukaScan.getTime() &&
+    now.getTime() <= window.waktuSelesai.getTime()
+  );
+}
+
+function getSesiScanFailureMessage(sesi: KegiatanSesi, now: Date): string {
+  const window = getSesiScanWindow(sesi);
+
+  if (!window) {
+    return "Jadwal sesi tidak valid.";
+  }
+
+  if (now.getTime() < window.waktuBukaScan.getTime()) {
+    return `Presensi sesi ${sesi.nama_sesi} belum dibuka. Presensi dibuka 30 menit sebelum sesi dimulai.`;
+  }
+
+  return `Presensi sesi ${sesi.nama_sesi} sudah ditutup.`;
 }
 
 function canAccessKegiatan(
@@ -152,7 +204,7 @@ function canAccessKegiatan(
 }
 
 function canAccessMudamudi(
-  mudamudi: Pick<Mudamudi, "desa">,
+  mudamudi: Pick<Mudamudi, "desa" | "asal_peserta">,
   desaAdmin: string | null,
   isSuperAdmin: boolean,
 ): boolean {
@@ -160,7 +212,48 @@ function canAccessMudamudi(
     return true;
   }
 
+  if (mudamudi.asal_peserta === "Pondok") {
+    return false;
+  }
+
   return Boolean(desaAdmin) && mudamudi.desa === desaAdmin;
+}
+
+async function getSesiKegiatan(
+  kegiatanId: number,
+): Promise<{ data: KegiatanSesi[] | null; error: boolean }> {
+  const supabase = createAdminClient();
+
+  const { data, error } = await supabase
+    .from("kegiatan_sesi")
+    .select(
+      `
+        id,
+        kegiatan_id,
+        nama_sesi,
+        urutan,
+        mulai_at,
+        selesai_at,
+        created_at,
+        updated_at
+      `,
+    )
+    .eq("kegiatan_id", kegiatanId)
+    .order("urutan", { ascending: true });
+
+  if (error) {
+    console.error("[getSesiKegiatan] Database error:", error);
+
+    return {
+      data: null,
+      error: true,
+    };
+  }
+
+  return {
+    data: (data ?? []) as KegiatanSesi[],
+    error: false,
+  };
 }
 
 async function getKegiatanByIdInternal(
@@ -199,7 +292,20 @@ async function getKegiatanByIdInternal(
     return null;
   }
 
-  return data as Kegiatan | null;
+  if (!data) {
+    return null;
+  }
+
+  const { data: sesi, error: sesiError } = await getSesiKegiatan(kegiatanId);
+
+  if (sesiError || !sesi) {
+    return null;
+  }
+
+  return {
+    ...(data as Omit<Kegiatan, "sesi">),
+    sesi,
+  };
 }
 
 export async function getKegiatanById(
@@ -294,8 +400,18 @@ async function getKegiatanMembership(
 export async function scanMudamudiQR(
   qrText: string,
   kegiatanId: number,
+  kegiatanSesiId?: number | null,
+  presensiMode: PresensiScanMode = "hadir",
 ): Promise<ScanMudamudiQRResult> {
   const { profile, isSuperAdmin } = await requireAdmin();
+
+  if (presensiMode !== "hadir" && presensiMode !== "izin") {
+    return {
+      success: false,
+      type: "database_error",
+      message: "Mode presensi tidak valid.",
+    };
+  }
 
   if (typeof qrText !== "string" || !qrText.trim()) {
     return {
@@ -310,6 +426,18 @@ export async function scanMudamudiQR(
       success: false,
       type: "kegiatan_not_found",
       message: "Kegiatan tidak valid.",
+    };
+  }
+
+  if (
+    kegiatanSesiId !== undefined &&
+    kegiatanSesiId !== null &&
+    (!Number.isInteger(kegiatanSesiId) || kegiatanSesiId <= 0)
+  ) {
+    return {
+      success: false,
+      type: "kegiatan_inactive",
+      message: "Sesi presensi tidak valid.",
     };
   }
 
@@ -329,6 +457,7 @@ export async function scanMudamudiQR(
   const [
     { data: kegiatanData, error: kegiatanError },
     { data: mudamudiData, error: mudamudiError },
+    { data: sesiData, error: sesiError },
   ] = await Promise.all([
     supabase
       .from("kegiatan")
@@ -370,6 +499,23 @@ export async function scanMudamudiQR(
       .eq("qr_id", qrId)
       .is("deleted_at", null)
       .maybeSingle(),
+
+    supabase
+      .from("kegiatan_sesi")
+      .select(
+        `
+          id,
+          kegiatan_id,
+          nama_sesi,
+          urutan,
+          mulai_at,
+          selesai_at,
+          created_at,
+          updated_at
+        `,
+      )
+      .eq("kegiatan_id", kegiatanId)
+      .order("urutan", { ascending: true }),
   ]);
 
   if (kegiatanError) {
@@ -390,7 +536,20 @@ export async function scanMudamudiQR(
     };
   }
 
-  const kegiatan = kegiatanData as Kegiatan;
+  if (sesiError) {
+    console.error("[scanMudamudiQR] Sesi lookup error:", sesiError);
+
+    return {
+      success: false,
+      type: "database_error",
+      message: "Terjadi kesalahan saat memuat sesi presensi.",
+    };
+  }
+
+  const kegiatan: Kegiatan = {
+    ...(kegiatanData as Omit<Kegiatan, "sesi">),
+    sesi: (sesiData ?? []) as KegiatanSesi[],
+  };
 
   if (!canAccessKegiatan(kegiatan, profile.desa, isSuperAdmin)) {
     return {
@@ -428,18 +587,75 @@ export async function scanMudamudiQR(
     };
   }
 
-  if (
-    !isKegiatanAktif(
-      kegiatan.tanggal_mulai,
-      kegiatan.tanggal_selesai,
-      kegiatan.jam_mulai,
-      kegiatan.jam_selesai,
-    )
-  ) {
+  const sesiKegiatan = kegiatan.sesi ?? [];
+  const menggunakanSesi = sesiKegiatan.length > 0;
+
+  let sesiTerpilih: KegiatanSesi | null = null;
+  let waktuMulaiPresensi: Date;
+
+  if (menggunakanSesi) {
+    if (kegiatanSesiId == null) {
+      return {
+        success: false,
+        type: "kegiatan_inactive",
+        message: "Pilih sesi presensi terlebih dahulu.",
+        kegiatan,
+        mudamudi,
+      };
+    }
+
+    sesiTerpilih =
+      sesiKegiatan.find((item) => item.id === kegiatanSesiId) ?? null;
+
+    if (!sesiTerpilih) {
+      return {
+        success: false,
+        type: "kegiatan_inactive",
+        message: "Sesi tidak ditemukan pada kegiatan ini.",
+        kegiatan,
+        mudamudi,
+      };
+    }
+
+    const waktuSekarang = new Date();
+
+    if (!isSesiAktifUntukScan(sesiTerpilih, waktuSekarang)) {
+      return {
+        success: false,
+        type: "kegiatan_inactive",
+        message: getSesiScanFailureMessage(sesiTerpilih, waktuSekarang),
+        kegiatan,
+        mudamudi,
+      };
+    }
+
+    waktuMulaiPresensi = new Date(sesiTerpilih.mulai_at);
+  } else {
+    if (
+      !isKegiatanAktif(
+        kegiatan.tanggal_mulai,
+        kegiatan.tanggal_selesai,
+        kegiatan.jam_mulai,
+        kegiatan.jam_selesai,
+      )
+    ) {
+      return {
+        success: false,
+        type: "kegiatan_inactive",
+        message: "Kegiatan belum dimulai atau sudah selesai.",
+        kegiatan,
+        mudamudi,
+      };
+    }
+
+    waktuMulaiPresensi = getKegiatanStartDateTime(kegiatan);
+  }
+
+  if (Number.isNaN(waktuMulaiPresensi.getTime())) {
     return {
       success: false,
-      type: "kegiatan_inactive",
-      message: "Kegiatan belum dimulai atau sudah selesai.",
+      type: "database_error",
+      message: "Jadwal mulai presensi tidak valid.",
       kegiatan,
       mudamudi,
     };
@@ -473,12 +689,20 @@ export async function scanMudamudiQR(
 
   const { kategori, sie } = membership.data;
 
-  const { data: existingPresensi, error: existingError } = await supabase
+  let existingQuery = supabase
     .from("presensi")
     .select("id")
     .eq("kegiatan_id", kegiatanId)
-    .eq("mudamudi_id", mudamudi.id)
-    .maybeSingle();
+    .eq("mudamudi_id", mudamudi.id);
+
+  if (sesiTerpilih) {
+    existingQuery = existingQuery.eq("kegiatan_sesi_id", sesiTerpilih.id);
+  } else {
+    existingQuery = existingQuery.is("kegiatan_sesi_id", null);
+  }
+
+  const { data: existingPresensi, error: existingError } =
+    await existingQuery.maybeSingle();
 
   if (existingError) {
     console.error(
@@ -501,7 +725,7 @@ export async function scanMudamudiQR(
     return {
       success: false,
       type: "already_present",
-      message: `${mudamudi.nama} sudah melakukan presensi.`,
+      message: `${mudamudi.nama} sudah melakukan presensi pada sesi ini.`,
       kategori,
       sie,
       kegiatan,
@@ -509,20 +733,56 @@ export async function scanMudamudiQR(
     };
   }
 
-  const waktuCheckin = new Date();
+  const waktuSekarang = new Date();
 
-  const status = determinePresensiStatus(
-    kegiatan.tanggal_mulai,
-    kegiatan.jam_mulai,
-    waktuCheckin,
-  );
+  if (sesiTerpilih) {
+    if (!isSesiAktifUntukScan(sesiTerpilih, waktuSekarang)) {
+      return {
+        success: false,
+        type: "kegiatan_inactive",
+        message: getSesiScanFailureMessage(sesiTerpilih, waktuSekarang),
+        kategori,
+        sie,
+        kegiatan,
+        mudamudi,
+      };
+    }
+  } else if (
+    !isKegiatanAktif(
+      kegiatan.tanggal_mulai,
+      kegiatan.tanggal_selesai,
+      kegiatan.jam_mulai,
+      kegiatan.jam_selesai,
+    )
+  ) {
+    return {
+      success: false,
+      type: "kegiatan_inactive",
+      message: "Kegiatan belum dimulai atau sudah selesai.",
+      kategori,
+      sie,
+      kegiatan,
+      mudamudi,
+    };
+  }
+
+  const status: PresensiStatus =
+    presensiMode === "izin"
+      ? "izin"
+      : determinePresensiStatus(waktuMulaiPresensi, waktuSekarang);
+
+  const waktuCheckin =
+    status === "hadir" || status === "terlambat"
+      ? waktuSekarang.toISOString()
+      : null;
 
   const { data: presensiData, error: presensiError } = await supabase
     .from("presensi")
     .insert({
       kegiatan_id: kegiatanId,
+      kegiatan_sesi_id: sesiTerpilih?.id ?? null,
       mudamudi_id: mudamudi.id,
-      waktu_checkin: waktuCheckin.toISOString(),
+      waktu_checkin: waktuCheckin,
       status,
       metode: "qr",
       keterangan: null,
@@ -535,7 +795,7 @@ export async function scanMudamudiQR(
       return {
         success: false,
         type: "already_present",
-        message: `${mudamudi.nama} sudah melakukan presensi.`,
+        message: `${mudamudi.nama} sudah melakukan presensi pada sesi ini.`,
         kategori,
         sie,
         kegiatan,
@@ -556,15 +816,19 @@ export async function scanMudamudiQR(
     };
   }
 
+  const message =
+    status === "izin"
+      ? `${mudamudi.nama} berhasil dicatat izin.`
+      : status === "hadir"
+        ? `${mudamudi.nama} berhasil melakukan presensi.`
+        : `${mudamudi.nama} berhasil melakukan presensi terlambat.`;
+
   return {
     success: true,
     type: "success",
-    message:
-      status === "hadir"
-        ? `${mudamudi.nama} berhasil melakukan presensi.`
-        : `${mudamudi.nama} berhasil melakukan presensi terlambat.`,
+    message,
     presensiId: presensiData.id,
-    waktuCheckin: waktuCheckin.toISOString(),
+    waktuCheckin,
     status,
     metode: "qr",
     kategori,

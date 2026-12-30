@@ -253,7 +253,9 @@ export function hitungRekapitulasiBeritaAcara(
   pesertaList: MonitoringPeserta[],
 ): RekapitulasiBeritaAcara {
   const validPeserta = pesertaList.filter(
-    (peserta) => normalisasiNilai(peserta.status) !== "tidak_berlaku",
+    (peserta) =>
+      peserta.kategori === "peserta" &&
+      normalisasiNilai(peserta.status) !== "tidak_berlaku",
   );
 
   const pesertaMT: MonitoringPeserta[] = [];
@@ -265,13 +267,11 @@ export function hitungRekapitulasiBeritaAcara(
     const kelas = normalisasiNilai(peserta.kelas);
     const asalPeserta = normalisasiNilai(peserta.asal_peserta);
 
-    // MT menjadi kategori tersendiri dari seluruh asal peserta.
     if (isKelasMT(peserta.kelas)) {
       pesertaMT.push(peserta);
       continue;
     }
 
-    // Pondok hanya terdiri dari Pelajar dan Santri.
     if (asalPeserta === "pondok") {
       if (isKelasPondok(peserta.kelas, "pelajar")) {
         pesertaPelajar.push(peserta);
@@ -282,20 +282,16 @@ export function hitungRekapitulasiBeritaAcara(
       continue;
     }
 
-    // Umum tetap dikelompokkan berdasarkan Desa dan Kelompok.
     if (asalPeserta === "umum") {
       pesertaUmum.push(peserta);
       continue;
     }
 
-    // Asal peserta yang tidak dikenali tetap masuk rekap
-    // agar tidak hilang dari total keseluruhan.
     if (kelas) {
       pesertaUmum.push(peserta);
     }
   }
 
-  // REKAP UMUM: DESA DAN KELOMPOK
   const desaGroups = new Map<string, MonitoringPeserta[]>();
 
   for (const peserta of pesertaUmum) {

@@ -9,6 +9,7 @@ import {
   deleteKegiatan,
   updateKegiatan,
   getKegiatan,
+  getKegiatanById,
   getKegiatanFormContext,
 } from "../../backend/kegiatan/actions";
 
@@ -56,13 +57,35 @@ export default function KegiatanTable({ initialData }: Props) {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
+
   const [formContext, setFormContext] = useState<FormContext | null>(null);
   const [availablePanitia, setAvailablePanitia] = useState<PanitiaOption[]>([]);
   const [contextError, setContextError] = useState("");
+
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [sortConfig, setSortConfig] = useState<SortConfig>(null);
 
+  // Waktu yang digunakan bersama oleh filter dan tabel.
+  const [now, setNow] = useState(() => Date.now());
+
+  /**
+   * Perbarui waktu setiap 15 detik.
+   * Diperlukan agar filter status otomatis mengikuti
+   * perubahan status kegiatan.
+   */
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setNow(Date.now());
+    }, 15000);
+
+    return () => window.clearInterval(interval);
+  }, []);
+
+  /**
+   * Memuat konteks formulir dan anggota yang tersedia
+   * untuk dipilih sebagai panitia kegiatan.
+   */
   useEffect(() => {
     let active = true;
 
@@ -100,6 +123,9 @@ export default function KegiatanTable({ initialData }: Props) {
     };
   }, []);
 
+  /**
+   * Pencarian, filter status, dan sorting.
+   */
   const filteredData = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
@@ -109,14 +135,15 @@ export default function KegiatanTable({ initialData }: Props) {
         item.nama.toLowerCase().includes(keyword) ||
         (item.lokasi ?? "").toLowerCase().includes(keyword);
 
-      const matchesStatus =
-        !filterStatus ||
-        getKegiatanStatus(
-          item.tanggal_mulai,
-          item.tanggal_selesai,
-          item.jam_mulai,
-          item.jam_selesai,
-        ) === filterStatus;
+      const itemStatus = getKegiatanStatus(
+        item.tanggal_mulai,
+        item.tanggal_selesai,
+        item.jam_mulai,
+        item.jam_selesai,
+        now,
+      );
+
+      const matchesStatus = !filterStatus || itemStatus === filterStatus;
 
       return matchesSearch && matchesStatus;
     });
@@ -134,7 +161,7 @@ export default function KegiatanTable({ initialData }: Props) {
     }
 
     return result;
-  }, [data, search, filterStatus, sortConfig]);
+  }, [data, search, filterStatus, sortConfig, now]);
 
   const hasActiveFilters =
     Boolean(search.trim()) || Boolean(filterStatus) || Boolean(sortConfig);
@@ -155,11 +182,17 @@ export default function KegiatanTable({ initialData }: Props) {
 
     setSortConfig((current) => {
       if (!current || current.key !== key) {
-        return { key, direction: "asc" };
+        return {
+          key,
+          direction: "asc",
+        };
       }
 
       if (current.direction === "asc") {
-        return { key, direction: "desc" };
+        return {
+          key,
+          direction: "desc",
+        };
       }
 
       return null;
@@ -173,18 +206,40 @@ export default function KegiatanTable({ initialData }: Props) {
     setModal({ type: "add" });
   }
 
-  function openEdit(kegiatan: Kegiatan) {
+  async function openEdit(kegiatan: Kegiatan) {
     if (loading || !formContext) return;
 
     clearMessages();
-    setModal({ type: "edit", data: kegiatan });
+    setLoading(true);
+
+    try {
+      const detail = await getKegiatanById(kegiatan.id);
+
+      setData((current) =>
+        current.map((item) => (item.id === detail.id ? detail : item)),
+      );
+
+      setModal({
+        type: "edit",
+        data: detail,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Gagal mengambil detail kegiatan.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   function openDelete(kegiatan: Kegiatan) {
     if (loading) return;
 
     clearMessages();
-    setModal({ type: "delete", data: kegiatan });
+    setModal({
+      type: "delete",
+      data: kegiatan,
+    });
   }
 
   function handleScanQR(kegiatan: Kegiatan) {
@@ -193,6 +248,9 @@ export default function KegiatanTable({ initialData }: Props) {
     window.location.href = `/admin/presensi/scan/${kegiatan.id}`;
   }
 
+  /**
+   * Menyimpan kegiatan baru atau perubahan kegiatan.
+   */
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -229,8 +287,10 @@ export default function KegiatanTable({ initialData }: Props) {
         return;
       }
 
+      // Ambil ulang daftar kegiatan setelah penyimpanan.
       try {
         const refreshedData = (await getKegiatan()) as Kegiatan[];
+
         setData(refreshedData);
       } catch (refreshError) {
         console.error(
@@ -241,6 +301,7 @@ export default function KegiatanTable({ initialData }: Props) {
 
       setModal(null);
       clearMessages();
+
       router.refresh();
     } catch (submitError) {
       console.error("Gagal menyimpan kegiatan:", submitError);
@@ -255,6 +316,9 @@ export default function KegiatanTable({ initialData }: Props) {
     }
   }
 
+  /**
+   * Menghapus kegiatan.
+   */
   async function handleDelete() {
     if (modal?.type !== "delete" || loading) return;
 
@@ -280,6 +344,7 @@ export default function KegiatanTable({ initialData }: Props) {
 
       setModal(null);
       clearMessages();
+
       router.refresh();
     } catch (deleteError) {
       console.error("Gagal menghapus kegiatan:", deleteError);
@@ -362,6 +427,7 @@ export default function KegiatanTable({ initialData }: Props) {
         </section>
       </PageContainer>
 
+      {/* Form tambah dan edit kegiatan */}
       {formContext && (modal?.type === "add" || modal?.type === "edit") && (
         <KegiatanFormModal
           key={modal.type === "edit" ? `edit-${modal.data.id}` : "add"}
@@ -383,6 +449,7 @@ export default function KegiatanTable({ initialData }: Props) {
         />
       )}
 
+      {/* Konfirmasi hapus kegiatan */}
       {modal?.type === "delete" && (
         <DeleteConfirmModal
           data={modal.data}

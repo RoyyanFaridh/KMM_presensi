@@ -1,31 +1,16 @@
-
 "use client";
 
-import React, {
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-  useRef,
-} from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 
-import { PageContainer, EmptyState, Button } from "../../../components/common";
+import { PageContainer, EmptyState } from "../../../components/common";
 
 import { getKegiatanById } from "../../../backend/presensi/public";
-import {
-  getMonitoringPresensi,
-  updatePresensiStatus,
-} from "../../../backend/presensi/actions";
 
 import { formatRentangTanggal } from "../../../backend/kegiatan/format";
 
 import type { CheckinScannerProps, Kegiatan, ScannerMode } from "./types";
 
-import type {
-  MonitoringPeserta,
-  MonitoringPresensi,
-  PresensiStatus,
-} from "../../../backend/presensi/types";
+import type { KegiatanSesi } from "../../../backend/presensi/types";
 
 import { CARD_CLASS } from "./constants";
 import { getFailureMeta, getStatusMeta } from "./utils";
@@ -40,88 +25,210 @@ import { ScannerManual } from "./components/ScannerManual";
 import { ScannerAlat } from "./components/ScannerAlat";
 import { ScannerResultModal } from "./components/ScannerResultModal";
 
-import ScannerMonitoringTable from "../../../components/presensi/monitoring/ScannerMonitoringTable";
-import MonitoringDetailModal from "../../../components/presensi/monitoring/MonitoringDetailModal";
-import MonitoringEditModal from "../../../components/presensi/monitoring/MonitoringEditModal";
+type KegiatanWithSesi = Kegiatan & {
+  sesi?: KegiatanSesi[];
+};
 
-type MonitoringResult =
-  | {
-      data: MonitoringPresensi | null;
-      error: string;
-    }
-  | {
-      data: MonitoringPresensi;
-      error?: never;
-    };
+type PresensiMode = "hadir" | "izin";
+type SesiSelectionMode = "otomatis" | "manual";
+type SesiStatus =
+  | "belum_dimulai"
+  | "presensi_dibuka"
+  | "berlangsung"
+  | "selesai";
 
-function calculateTotals(peserta: MonitoringPeserta[]) {
-  const totals = {
-    totalHadir: 0,
-    totalTerlambat: 0,
-    totalIzin: 0,
-    totalSakit: 0,
-    totalAlpa: 0,
-    totalBelumHadir: 0,
-  };
+const SCAN_EARLY_MINUTES = 30;
 
-  for (const item of peserta) {
-    switch (
-      String(item.status ?? "")
-        .trim()
-        .toLowerCase()
-    ) {
-      case "hadir":
-        totals.totalHadir++;
-        break;
-      case "terlambat":
-        totals.totalTerlambat++;
-        break;
-      case "izin":
-        totals.totalIzin++;
-        break;
-      case "sakit":
-        totals.totalSakit++;
-        break;
-      case "alpa":
-        totals.totalAlpa++;
-        break;
-      default:
-        totals.totalBelumHadir++;
-        break;
-    }
+function getSesiStatus(sesi: KegiatanSesi, now: number): SesiStatus {
+  const start = new Date(sesi.mulai_at).getTime();
+  const end = new Date(sesi.selesai_at).getTime();
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    return "belum_dimulai";
   }
 
-  return totals;
+  const scanStart = start - SCAN_EARLY_MINUTES * 60 * 1000;
+
+  if (now < scanStart) return "belum_dimulai";
+  if (now < start) return "presensi_dibuka";
+  if (now > end) return "selesai";
+
+  return "berlangsung";
+}
+
+function isSesiScanWindowOpen(sesi: KegiatanSesi, now: number): boolean {
+  const start = new Date(sesi.mulai_at).getTime();
+  const end = new Date(sesi.selesai_at).getTime();
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    return false;
+  }
+
+  const scanStart = start - SCAN_EARLY_MINUTES * 60 * 1000;
+
+  return now >= scanStart && now <= end;
+}
+
+function getAutomaticSesiId(sesi: KegiatanSesi[], now: number): number | null {
+  if (sesi.length === 0) return null;
+
+  const availableSesi = sesi.find((item) => isSesiScanWindowOpen(item, now));
+
+  if (availableSesi) return availableSesi.id;
+
+  const upcomingSesi = sesi.find(
+    (item) => getSesiStatus(item, now) === "belum_dimulai",
+  );
+
+  if (upcomingSesi) return upcomingSesi.id;
+
+  return sesi[sesi.length - 1].id;
+}
+
+function formatSesiDateTime(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function getActivityWindow(kegiatan: Kegiatan) {
+  const start = new Date(
+    `${kegiatan.tanggal_mulai}T${kegiatan.jam_mulai}`,
+  ).getTime();
+
+  const end = new Date(
+    `${kegiatan.tanggal_selesai}T${kegiatan.jam_selesai}`,
+  ).getTime();
+
+  const scanStart = start - SCAN_EARLY_MINUTES * 60 * 1000;
+
+  return { start, scanStart, end };
+}
+
+function getWindowStatus(
+  start: number,
+  scanStart: number,
+  end: number,
+  now: number,
+): SesiStatus {
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(scanStart) ||
+    !Number.isFinite(end) ||
+    end <= start
+  ) {
+    return "belum_dimulai";
+  }
+
+  if (now < scanStart) return "belum_dimulai";
+  if (now < start) return "presensi_dibuka";
+  if (now > end) return "selesai";
+
+  return "berlangsung";
+}
+
+function getStatusLabel(status: SesiStatus) {
+  switch (status) {
+    case "presensi_dibuka":
+      return "Presensi dibuka";
+    case "berlangsung":
+      return "Sedang berlangsung";
+    case "selesai":
+      return "Selesai";
+    default:
+      return "Belum dibuka";
+  }
+}
+
+function getStatusStyle(status: SesiStatus) {
+  switch (status) {
+    case "berlangsung":
+      return "border-primary-green bg-light-green text-primary-green";
+    case "presensi_dibuka":
+      return "border-blue-200 bg-blue-50 text-blue-700";
+    case "selesai":
+      return "border-border-green bg-main-bg text-secondary-text";
+    default:
+      return "border-amber-200 bg-amber-50 text-amber-800";
+  }
 }
 
 export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
-  const [kegiatan, setKegiatan] = useState<Kegiatan | null>(null);
+  const [kegiatan, setKegiatan] = useState<KegiatanWithSesi | null>(null);
+  const [selectedSesiId, setSelectedSesiId] = useState<number | null>(null);
+  const [selectionMode, setSelectionMode] =
+    useState<SesiSelectionMode>("otomatis");
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<ScannerMode>("manual");
-
-  const [monitoringData, setMonitoringData] =
-    useState<MonitoringPresensi | null>(null);
-  const [monitoringLoading, setMonitoringLoading] = useState(false);
-  const [monitoringError, setMonitoringError] = useState("");
-
-  const [detailPeserta, setDetailPeserta] = useState<MonitoringPeserta | null>(
-    null,
-  );
-  const [editPeserta, setEditPeserta] = useState<MonitoringPeserta | null>(
-    null,
-  );
-
-  const [editLoading, setEditLoading] = useState(false);
-  const [editError, setEditError] = useState("");
-
-  const monitoringRequestRef = useRef(0);
-  const mountedRef = useRef(true);
+  const [presensiMode, setPresensiMode] = useState<PresensiMode>("hadir");
+  const [isLoading, setIsLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
 
   const { soundEnabled, enableScanSound, disableScanSound, playScanSound } =
     useScanSound();
 
+  const sesiKegiatan = useMemo(() => {
+    if (!kegiatan?.sesi) return [];
+
+    return [...kegiatan.sesi].sort((a, b) => a.urutan - b.urutan);
+  }, [kegiatan]);
+
+  const selectedSesi = useMemo(
+    () => sesiKegiatan.find((item) => item.id === selectedSesiId) ?? null,
+    [sesiKegiatan, selectedSesiId],
+  );
+
+  const selectedSesiStatus = useMemo(
+    () => (selectedSesi ? getSesiStatus(selectedSesi, now) : null),
+    [selectedSesi, now],
+  );
+
+  const sesiDenganStatus = useMemo(
+    () =>
+      sesiKegiatan.map((item) => ({
+        ...item,
+        status: getStatusLabel(getSesiStatus(item, now)),
+      })),
+    [sesiKegiatan, now],
+  );
+
+  const kegiatanWindow = useMemo(
+    () => (kegiatan ? getActivityWindow(kegiatan) : null),
+    [kegiatan],
+  );
+
+  const kegiatanStatus = useMemo(() => {
+    if (!kegiatanWindow) return "belum_dimulai";
+
+    return getWindowStatus(
+      kegiatanWindow.start,
+      kegiatanWindow.scanStart,
+      kegiatanWindow.end,
+      now,
+    );
+  }, [kegiatanWindow, now]);
+
+  const isPresensiWindowOpen =
+    sesiKegiatan.length > 0
+      ? Boolean(selectedSesi && isSesiScanWindowOpen(selectedSesi, now))
+      : kegiatanStatus === "presensi_dibuka" ||
+        kegiatanStatus === "berlangsung";
+
+  const kegiatanReady =
+    Boolean(kegiatan) && (sesiKegiatan.length === 0 || selectedSesiId !== null);
+
   const { result, isProcessing, processQR } = useCheckinProcessor({
     kegiatanId,
+    kegiatanSesiId: selectedSesiId,
+    presensiMode,
     onPlaySound: playScanSound,
   });
 
@@ -134,127 +241,120 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
     void enableScanSound();
   }, [soundEnabled, disableScanSound, enableScanSound]);
 
+  const handleSelectPresensiMode = useCallback(
+    (value: PresensiMode) => {
+      if (isProcessing) return;
+
+      setPresensiMode(value);
+    },
+    [isProcessing],
+  );
+
   const loadKegiatan = useCallback(async () => {
     try {
+      setIsLoading(true);
       setError(null);
 
       const data = await getKegiatanById(kegiatanId);
 
-      if (!mountedRef.current) return;
-
       if (!data) {
         setKegiatan(null);
-        setError("Kegiatan tidak ditemukan atau telah ditutup.");
+        setSelectedSesiId(null);
+        setError("Kegiatan tidak ditemukan atau kamu tidak memiliki akses.");
         return;
       }
 
-      setKegiatan(data as Kegiatan);
-    } catch (err) {
-      if (!mountedRef.current) return;
+      const kegiatanData = data as KegiatanWithSesi;
+      const sesi = Array.isArray(kegiatanData.sesi)
+        ? [...kegiatanData.sesi].sort((a, b) => a.urutan - b.urutan)
+        : [];
 
+      setKegiatan(kegiatanData);
+      setSelectedSesiId(getAutomaticSesiId(sesi, Date.now()));
+      setSelectionMode("otomatis");
+    } catch (err) {
       console.error("[CheckinScanner] Error loading kegiatan:", err);
       setKegiatan(null);
+      setSelectedSesiId(null);
       setError("Gagal memuat data kegiatan.");
-    }
-  }, [kegiatanId]);
-
-  const loadMonitoring = useCallback(async () => {
-    const requestId = ++monitoringRequestRef.current;
-
-    setMonitoringLoading(true);
-    setMonitoringError("");
-
-    try {
-      const response = (await getMonitoringPresensi(
-        kegiatanId,
-      )) as MonitoringResult;
-
-      if (
-        !mountedRef.current ||
-        requestId !== monitoringRequestRef.current
-      ) {
-        return;
-      }
-
-      if ("error" in response && response.error) {
-        setMonitoringError(response.error);
-        return;
-      }
-
-      if (!response.data) {
-        setMonitoringError("Data monitoring tidak ditemukan.");
-        return;
-      }
-
-      setMonitoringData(response.data);
-    } catch (err) {
-      if (
-        !mountedRef.current ||
-        requestId !== monitoringRequestRef.current
-      ) {
-        return;
-      }
-
-      console.error("[CheckinScanner] Error loading monitoring:", err);
-      setMonitoringError("Gagal memuat data monitoring.");
     } finally {
-      if (
-        mountedRef.current &&
-        requestId === monitoringRequestRef.current
-      ) {
-        setMonitoringLoading(false);
-      }
+      setIsLoading(false);
     }
   }, [kegiatanId]);
 
-  /**
-   * Proses scan dan perbarui monitoring hanya jika presensi berhasil.
-   */
-  const handleProcessScan = useCallback(
-    async (text: string): Promise<boolean> => {
-      const success = await processQR(text);
+  const handleSelectSesi = useCallback(
+    (value: string) => {
+      if (isProcessing) return;
 
-      if (success && mountedRef.current) {
-        void loadMonitoring();
-      }
-
-      return success;
+      setSelectedSesiId(value ? Number(value) : null);
     },
-    [processQR, loadMonitoring],
+    [isProcessing],
   );
 
-  useEffect(() => {
-    mountedRef.current = true;
+  const handleSelectionModeChange = useCallback(
+    (value: SesiSelectionMode) => {
+      if (isProcessing) return;
 
-    return () => {
-      mountedRef.current = false;
-      monitoringRequestRef.current++;
-    };
-  }, []);
+      setSelectionMode(value);
+
+      if (value === "otomatis") {
+        setSelectedSesiId(getAutomaticSesiId(sesiKegiatan, Date.now()));
+      }
+    },
+    [isProcessing, sesiKegiatan],
+  );
+
+  const handleProcessScan = useCallback(
+    async (text: string): Promise<boolean> => {
+      if (!isPresensiWindowOpen || isProcessing) {
+        return false;
+      }
+
+      return processQR(text);
+    },
+    [isPresensiWindowOpen, isProcessing, processQR],
+  );
 
   useEffect(() => {
     void loadKegiatan();
   }, [loadKegiatan]);
 
   useEffect(() => {
-    setMonitoringData(null);
-    setMonitoringError("");
+    const interval = setInterval(() => {
+      const currentTime = Date.now();
 
-    void loadMonitoring();
+      setNow(currentTime);
 
-    return () => {
-      monitoringRequestRef.current++;
-    };
-  }, [loadMonitoring]);
+      if (
+        selectionMode === "otomatis" &&
+        sesiKegiatan.length > 0 &&
+        !isProcessing
+      ) {
+        const automaticSesiId = getAutomaticSesiId(sesiKegiatan, currentTime);
+
+        setSelectedSesiId((currentId) =>
+          currentId === automaticSesiId ? currentId : automaticSesiId,
+        );
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [selectionMode, sesiKegiatan, isProcessing]);
 
   const jadwalKegiatan = useMemo(() => {
     if (!kegiatan) return "";
+
+    if (selectedSesi) {
+      return `${selectedSesi.nama_sesi}, ${formatSesiDateTime(
+        selectedSesi.mulai_at,
+      )}–${formatSesiDateTime(selectedSesi.selesai_at)}`;
+    }
 
     return `${formatRentangTanggal(
       kegiatan.tanggal_mulai,
       kegiatan.tanggal_selesai,
     )}, ${kegiatan.jam_mulai.slice(0, 5)}–${kegiatan.jam_selesai.slice(0, 5)}`;
-  }, [kegiatan]);
+  }, [kegiatan, selectedSesi]);
 
   const sasaranKegiatan = useMemo(() => {
     if (!kegiatan) return null;
@@ -276,94 +376,28 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
     return getFailureMeta(result.type);
   }, [result]);
 
-  const handleOpenDetail = useCallback((peserta: MonitoringPeserta) => {
-    setDetailPeserta(peserta);
-  }, []);
+  const statusPresensi =
+    sesiKegiatan.length > 0 ? selectedSesiStatus : kegiatanStatus;
 
-  const handleOpenEdit = useCallback((peserta: MonitoringPeserta) => {
-    setEditError("");
-    setEditPeserta(peserta);
-  }, []);
+  const statusMessage = (() => {
+    if (!kegiatanReady) {
+      return "Pilih sesi terlebih dahulu untuk menyiapkan scanner.";
+    }
 
-  const handleCloseEdit = useCallback(() => {
-    if (editLoading) return;
+    if (statusPresensi === "belum_dimulai") {
+      return "Presensi belum dibuka. Scanner tetap bisa disiapkan, tetapi QR belum dapat diproses.";
+    }
 
-    setEditPeserta(null);
-    setEditError("");
-  }, [editLoading]);
+    if (statusPresensi === "presensi_dibuka") {
+      return "Presensi sudah dibuka. QR dapat dipindai 30 menit sebelum sesi dimulai.";
+    }
 
-  const handleSaveStatus = useCallback(
-    async (status: PresensiStatus, keterangan: string) => {
-      if (!editPeserta || editLoading) return;
+    if (statusPresensi === "selesai") {
+      return "Sesi sudah berakhir. Pencatatan presensi untuk sesi ini telah ditutup.";
+    }
 
-      setEditLoading(true);
-      setEditError("");
-
-      try {
-        const response = await updatePresensiStatus({
-          presensiId: editPeserta.presensi_id,
-          kegiatanId,
-          mudamudiId: editPeserta.mudamudi_id,
-          status,
-          keterangan,
-        });
-
-        if (!mountedRef.current) return;
-
-        if (!response.success) {
-          setEditError(response.error || "Data presensi gagal diperbarui.");
-          return;
-        }
-
-        if (!response.data) {
-          setEditError("Hasil pembaruan data presensi tidak tersedia.");
-          return;
-        }
-
-        const updated = response.data;
-
-        setMonitoringData((current) => {
-          if (!current) return current;
-
-          const peserta = current.peserta.map((item) =>
-            item.mudamudi_id === updated.mudamudiId
-              ? {
-                  ...item,
-                  presensi_id: updated.presensiId,
-                  status: updated.status,
-                  waktu_checkin: updated.waktuCheckin,
-                  metode: updated.metode,
-                  keterangan: updated.keterangan,
-                }
-              : item,
-          );
-
-          return {
-            ...current,
-            peserta,
-            totalPeserta: peserta.length,
-            ...calculateTotals(peserta),
-          };
-        });
-
-        setEditPeserta(null);
-        setEditError("");
-      } catch (err) {
-        if (!mountedRef.current) return;
-
-        console.error(
-          "[CheckinScanner] Error updating attendance status:",
-          err,
-        );
-        setEditError("Terjadi kesalahan saat memperbarui data presensi.");
-      } finally {
-        if (mountedRef.current) {
-          setEditLoading(false);
-        }
-      }
-    },
-    [editPeserta, editLoading, kegiatanId],
-  );
+    return "Sesi sedang berlangsung. Presensi dapat dilakukan.";
+  })();
 
   return (
     <main className="min-h-dvh bg-main-bg xl:h-dvh xl:overflow-hidden">
@@ -375,29 +409,28 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
           <PageHeader />
         </div>
 
-        {!kegiatan ? (
-          error ? (
-            <div className="xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
-              <EmptyState
-                title="Scanner tidak dapat digunakan"
-                description={error}
-                className="py-12"
-              />
+        {isLoading ? (
+          <section
+            className={`${CARD_CLASS} flex items-center justify-center xl:min-h-0 xl:flex-1`}
+            aria-live="polite"
+            aria-busy="true"
+          >
+            <div className="flex items-center gap-3 px-4 py-16 text-secondary-text">
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
+              <span className="text-ui-sm font-medium">Memuat kegiatan...</span>
             </div>
-          ) : (
-            <section
-              className={`${CARD_CLASS} flex items-center justify-center xl:min-h-0 xl:flex-1`}
-              aria-live="polite"
-              aria-busy="true"
-            >
-              <div className="flex items-center gap-3 px-4 py-16 text-secondary-text">
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
-                <span className="text-ui-sm font-medium">
-                  Memuat kegiatan...
-                </span>
-              </div>
-            </section>
-          )
+          </section>
+        ) : !kegiatan ? (
+          <div className="xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
+            <EmptyState
+              title="Scanner tidak dapat digunakan"
+              description={
+                error ||
+                "Kegiatan tidak ditemukan atau kamu tidak memiliki akses."
+              }
+              className="py-12"
+            />
+          </div>
         ) : (
           <>
             <div className="shrink-0">
@@ -405,124 +438,246 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
             </div>
 
             <div className="grid min-w-0 grid-cols-1 gap-3 xl:min-h-0 xl:flex-1 xl:grid-cols-5 xl:overflow-hidden">
-              {/* Scanner - 3/5 */}
-              <div className="min-w-0 xl:col-span-3 xl:min-h-0">
-                <section
-                  className={`relative min-w-0 overflow-hidden ${CARD_CLASS} xl:flex xl:h-full xl:min-h-0 xl:flex-col`}
-                >
-                  <div className="shrink-0">
-                    <ScannerTabs
-                      activeMode={mode}
-                      onModeChange={setMode}
-                      disabled={isProcessing}
-                    />
-                  </div>
-
-                  <div className="xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
-                    {mode === "manual" ? (
-                      <ScannerManual
-                        onScan={handleProcessScan}
-                        isProcessing={isProcessing}
-                        soundEnabled={soundEnabled}
-                        onToggleSound={handleToggleSound}
-                        kegiatanReady={Boolean(kegiatan)}
-                        scannerError={error}
-                        onRetry={loadKegiatan}
-                      />
-                    ) : (
-                      <ScannerAlat
-                        onScan={handleProcessScan}
-                        isProcessing={isProcessing}
-                        soundEnabled={soundEnabled}
-                        onToggleSound={handleToggleSound}
-                        kegiatanReady={Boolean(kegiatan)}
-                      />
-                    )}
-                  </div>
-
-                  <ScannerResultModal
-                    result={result}
-                    failureMeta={failureMeta}
-                    successMeta={successMeta}
-                    jadwalKegiatan={jadwalKegiatan}
-                    sasaranKegiatan={sasaranKegiatan}
+              <section
+                className={`relative min-w-0 overflow-hidden ${CARD_CLASS} xl:col-span-4 xl:flex xl:min-h-0 xl:flex-col`}
+              >
+                <div className="shrink-0">
+                  <ScannerTabs
+                    activeMode={mode}
+                    onModeChange={setMode}
+                    disabled={isProcessing || !kegiatanReady}
                   />
-                </section>
-              </div>
+                </div>
 
-              {/* Monitoring - 2/5 */}
-              <aside className="min-w-0 xl:col-span-2 xl:flex xl:min-h-0 xl:flex-col xl:overflow-hidden">
-                {monitoringError && !monitoringData ? (
-                  <section className="rounded-xl border border-border-green bg-card-bg p-4 xl:shrink-0">
-                    <p className="text-ui-sm font-semibold text-primary-text">
-                      Monitoring tidak tersedia
-                    </p>
-
-                    <p className="mt-1 text-ui-xs text-secondary-text">
-                      {monitoringError}
-                    </p>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void loadMonitoring()}
-                      className="mt-3"
-                    >
-                      Coba Lagi
-                    </Button>
-                  </section>
-                ) : monitoringData ? (
-                  <div className="relative min-w-0 xl:flex xl:min-h-0 xl:flex-1 xl:flex-col xl:overflow-hidden">
-                    {monitoringLoading && (
-                      <div className="absolute right-2 top-2 z-20 flex items-center gap-1.5 rounded-full border border-border-green bg-card-bg/95 px-2 py-1 shadow-sm">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary-green" />
-
-                        <span className="text-ui-xs text-secondary-text">
-                          Memperbarui
-                        </span>
-                      </div>
-                    )}
-
-                    <ScannerMonitoringTable
-                      peserta={monitoringData.peserta}
-                      onDetail={handleOpenDetail}
-                      onEdit={handleOpenEdit}
+                <div className="min-h-80 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
+                  {mode === "manual" ? (
+                    <ScannerManual
+                      onScan={handleProcessScan}
+                      isProcessing={isProcessing}
+                      soundEnabled={soundEnabled}
+                      onToggleSound={handleToggleSound}
+                      kegiatanReady={kegiatanReady}
+                      scannerError={error}
+                      onRetry={loadKegiatan}
                     />
-                  </div>
-                ) : (
-                  <section
-                    className="flex min-h-48 min-w-0 items-center justify-center rounded-xl border border-border-green bg-card-bg p-4 xl:min-h-0 xl:flex-1"
-                    aria-live="polite"
-                    aria-busy="true"
-                  >
-                    <div className="flex items-center gap-2 text-secondary-text">
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
+                  ) : (
+                    <ScannerAlat
+                      onScan={handleProcessScan}
+                      isProcessing={isProcessing}
+                      soundEnabled={soundEnabled}
+                      onToggleSound={handleToggleSound}
+                      kegiatanReady={kegiatanReady}
+                    />
+                  )}
+                </div>
 
-                      <span className="text-ui-xs font-medium">
-                        Memuat monitoring...
-                      </span>
+                <ScannerResultModal
+                  result={result}
+                  failureMeta={failureMeta}
+                  successMeta={successMeta}
+                  jadwalKegiatan={jadwalKegiatan}
+                  sasaranKegiatan={sasaranKegiatan}
+                />
+              </section>
+
+              <aside className="flex min-w-0 flex-col gap-3 xl:col-span-1 xl:min-h-0 xl:overflow-y-auto">
+                <section className={`${CARD_CLASS} shrink-0 p-3 sm:p-4`}>
+                  <div className="mb-3">
+                    <p className="text-ui-sm font-semibold text-primary-text">
+                      Sesi Presensi
+                    </p>
+                    <p className="mt-0.5 text-ui-xs text-secondary-text">
+                      Pilih cara penentuan sesi presensi.
+                    </p>
+                  </div>
+
+                  {sesiKegiatan.length > 0 ? (
+                    <>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectionModeChange("otomatis")}
+                          disabled={isProcessing}
+                          aria-pressed={selectionMode === "otomatis"}
+                          className={`rounded-lg border px-2 py-2 text-ui-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                            selectionMode === "otomatis"
+                              ? "border-primary-green bg-light-green text-primary-green"
+                              : "border-border-green bg-card-bg text-secondary-text hover:bg-main-bg"
+                          }`}
+                        >
+                          Otomatis
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleSelectionModeChange("manual")}
+                          disabled={isProcessing}
+                          aria-pressed={selectionMode === "manual"}
+                          className={`rounded-lg border px-2 py-2 text-ui-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                            selectionMode === "manual"
+                              ? "border-primary-green bg-light-green text-primary-green"
+                              : "border-border-green bg-card-bg text-secondary-text hover:bg-main-bg"
+                          }`}
+                        >
+                          Manual
+                        </button>
+                      </div>
+
+                      <div className="mt-3">
+                        <label
+                          htmlFor="scanner-sesi"
+                          className="mb-1.5 block text-ui-xs font-medium text-secondary-text"
+                        >
+                          Sesi terpilih
+                        </label>
+
+                        <select
+                          id="scanner-sesi"
+                          value={selectedSesiId ?? ""}
+                          onChange={(event) =>
+                            handleSelectSesi(event.target.value)
+                          }
+                          disabled={
+                            isProcessing || selectionMode === "otomatis"
+                          }
+                          className="w-full rounded-lg border border-border-green bg-card-bg px-3 py-2.5 text-ui-sm font-medium text-primary-text outline-none transition focus:border-primary-green focus:ring-2 focus:ring-primary-green/15 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {sesiDenganStatus.map((sesi) => (
+                            <option key={sesi.id} value={sesi.id}>
+                              {sesi.urutan}. {sesi.nama_sesi} — {sesi.status}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {selectedSesi && (
+                        <div className="mt-3 space-y-1 border-t border-border-green pt-3 text-ui-xs text-secondary-text">
+                          <p className="font-semibold text-primary-text">
+                            {selectedSesi.nama_sesi}
+                          </p>
+                          <p>
+                            Mulai: {formatSesiDateTime(selectedSesi.mulai_at)}
+                          </p>
+                          <p>
+                            Selesai:{" "}
+                            {formatSesiDateTime(selectedSesi.selesai_at)}
+                          </p>
+                          <span
+                            className={`mt-2 inline-flex rounded-full border px-2.5 py-1 font-semibold ${getStatusStyle(
+                              selectedSesiStatus ?? "belum_dimulai",
+                            )}`}
+                          >
+                            {getStatusLabel(
+                              selectedSesiStatus ?? "belum_dimulai",
+                            )}
+                          </span>
+                        </div>
+                      )}
+
+                      {selectionMode === "otomatis" && (
+                        <p className="mt-3 text-ui-xs text-secondary-text">
+                          Sesi akan berganti otomatis mengikuti jadwal. Saat
+                          proses scan berlangsung, pergantian sesi ditahan
+                          sampai proses selesai.
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <div className="rounded-lg bg-main-bg px-3 py-2.5">
+                      <p className="text-ui-xs font-medium text-primary-text">
+                        Presensi tanpa sesi
+                      </p>
+                      <p className="mt-1 text-ui-xs text-secondary-text">
+                        Mengikuti jadwal utama kegiatan.
+                      </p>
                     </div>
-                  </section>
-                )}
+                  )}
+
+                  <div
+                    className={`mt-3 rounded-lg border px-3 py-2.5 text-ui-xs ${
+                      statusPresensi === "berlangsung"
+                        ? "border-primary-green/20 bg-light-green text-primary-green"
+                        : statusPresensi === "presensi_dibuka"
+                          ? "border-blue-200 bg-blue-50 text-blue-700"
+                          : statusPresensi === "selesai"
+                            ? "border-border-green bg-main-bg text-secondary-text"
+                            : "border-amber-200 bg-amber-50 text-amber-800"
+                    }`}
+                    aria-live="polite"
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="mt-0.5 shrink-0">
+                        {statusPresensi === "berlangsung"
+                          ? "✓"
+                          : statusPresensi === "presensi_dibuka"
+                            ? "◷"
+                            : statusPresensi === "selesai"
+                              ? "●"
+                              : "◷"}
+                      </span>
+                      <span>{statusMessage}</span>
+                    </div>
+                  </div>
+                </section>
+
+                <section className={`${CARD_CLASS} shrink-0 p-3 sm:p-4`}>
+                  <div className="mb-3">
+                    <p className="text-ui-sm font-semibold text-primary-text">
+                      Mode Presensi
+                    </p>
+                    <p className="mt-0.5 text-ui-xs text-secondary-text">
+                      Tentukan status untuk setiap QR yang dipindai.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 xl:grid-cols-1">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPresensiMode("hadir")}
+                      disabled={isProcessing}
+                      aria-pressed={presensiMode === "hadir"}
+                      className={`rounded-lg border px-3 py-2.5 text-ui-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                        presensiMode === "hadir"
+                          ? "border-primary-green bg-light-green text-primary-green"
+                          : "border-border-green bg-card-bg text-secondary-text hover:bg-main-bg"
+                      }`}
+                    >
+                      Hadir
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPresensiMode("izin")}
+                      disabled={isProcessing}
+                      aria-pressed={presensiMode === "izin"}
+                      className={`rounded-lg border px-3 py-2.5 text-ui-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                        presensiMode === "izin"
+                          ? "border-amber-400 bg-amber-50 text-amber-800"
+                          : "border-border-green bg-card-bg text-secondary-text hover:bg-main-bg"
+                      }`}
+                    >
+                      Perizinan
+                    </button>
+                  </div>
+
+                  <div
+                    className={`mt-3 rounded-lg px-3 py-2 text-ui-xs ${
+                      presensiMode === "izin"
+                        ? "bg-amber-50 text-amber-800"
+                        : "bg-main-bg text-secondary-text"
+                    }`}
+                    aria-live="polite"
+                  >
+                    {presensiMode === "izin"
+                      ? "Mode perizinan aktif. Semua QR yang dipindai akan dicatat sebagai izin."
+                      : "Mode hadir aktif. Status ditentukan otomatis sebagai hadir atau terlambat berdasarkan waktu scan."}
+                  </div>
+                </section>
               </aside>
             </div>
           </>
         )}
       </PageContainer>
-
-      <MonitoringDetailModal
-        peserta={detailPeserta}
-        onClose={() => setDetailPeserta(null)}
-      />
-
-      <MonitoringEditModal
-        peserta={editPeserta}
-        loading={editLoading}
-        error={editError}
-        onClose={handleCloseEdit}
-        onSave={handleSaveStatus}
-      />
     </main>
   );
 }

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -47,42 +48,35 @@ const HEADER_CELL =
 
 const BODY_CELL = "!px-3.5 !py-4 !align-middle";
 
+/**
+ * Menentukan apakah tombol Scan QR dapat digunakan.
+ *
+ * Status menggunakan jadwal utama kegiatan:
+ * - Mulai: sesi pertama.
+ * - Selesai: sesi terakhir.
+ *
+ * Scan dibuka 30 menit sebelum kegiatan dimulai.
+ */
 function getScanWindow(
   kegiatan: Kegiatan,
   now: number,
 ): { enabled: boolean; reason: string } {
-  const { tanggal_mulai, tanggal_selesai, jam_mulai, jam_selesai } = kegiatan;
+  const status = getKegiatanStatus(
+    kegiatan.tanggal_mulai,
+    kegiatan.tanggal_selesai,
+    kegiatan.jam_mulai,
+    kegiatan.jam_selesai,
+    now,
+  );
 
-  if (!tanggal_mulai || !tanggal_selesai || !jam_mulai || !jam_selesai) {
-    return {
-      enabled: false,
-      reason: "Waktu kegiatan belum lengkap",
-    };
-  }
-
-  const start = new Date(
-    `${tanggal_mulai}T${jam_mulai.slice(0, 5)}:00+07:00`,
-  ).getTime();
-
-  const end = new Date(
-    `${tanggal_selesai}T${jam_selesai.slice(0, 5)}:00+07:00`,
-  ).getTime();
-
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
-    return {
-      enabled: false,
-      reason: "Waktu kegiatan tidak valid",
-    };
-  }
-
-  if (now < start - 30 * 60 * 1000) {
+  if (status === "akan_berlangsung") {
     return {
       enabled: false,
       reason: "Scan QR dibuka 30 menit sebelum kegiatan dimulai",
     };
   }
 
-  if (now >= end) {
+  if (status === "selesai") {
     return {
       enabled: false,
       reason: "Kegiatan sudah selesai",
@@ -137,6 +131,7 @@ function SortableHeader({
       ].join(" ")}
     >
       {label}
+
       <SortIcon
         direction={active ? sort.direction : "none"}
         className="h-3.5 w-3.5 shrink-0"
@@ -155,6 +150,7 @@ export default function DesktopTable({
 }: Props) {
   const [now, setNow] = useState(() => Date.now());
 
+  // Perbarui status dan jendela scan secara berkala.
   useEffect(() => {
     const interval = window.setInterval(() => {
       setNow(Date.now());
@@ -326,6 +322,7 @@ export default function DesktopTable({
           item.tanggal_selesai,
           item.jam_mulai,
           item.jam_selesai,
+          now,
         );
 
         return <StatusBadge status={itemStatus} />;
@@ -349,7 +346,10 @@ export default function DesktopTable({
               }
               disabled={!scanWindow.enabled}
               onClick={() => {
-                if (!getScanWindow(item, Date.now()).enabled) return;
+                const latestWindow = getScanWindow(item, Date.now());
+
+                if (!latestWindow.enabled) return;
+
                 onScanQR(item);
               }}
             />

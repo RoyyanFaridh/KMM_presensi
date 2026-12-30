@@ -7,12 +7,15 @@ import {
 } from "./dashboard";
 
 import { getMonitoringPresensi as getMonitoringPresensiAdmin } from "./monitoring";
+
 import {
   getRekapitulasiPresensi as getRekapitulasiPresensiAdmin,
   getRekapitulasiKegiatanExportOptions as getRekapitulasiKegiatanExportOptionsAdmin,
 } from "./rekapitulasi";
+
 import { createManualPresensi as createManualPresensiAdmin } from "./manual";
 import { updatePresensiStatus as updatePresensiStatusAdmin } from "./update";
+
 import type { PresensiStatus } from "./types";
 
 type FilterValue = string | string[];
@@ -21,6 +24,7 @@ type RekapitulasiFilters = {
   search?: string;
   bulan?: string;
   kegiatanId?: number;
+  kegiatanSesiId?: number | null;
   desa?: FilterValue;
   kelompok?: FilterValue;
   kelas?: FilterValue;
@@ -38,8 +42,11 @@ export async function getPresensiTerbaru() {
   return getPresensiTerbaruDashboard();
 }
 
-export async function getMonitoringPresensi(kegiatanId: number) {
-  return getMonitoringPresensiAdmin(kegiatanId);
+export async function getMonitoringPresensi(
+  kegiatanId: number,
+  kegiatanSesiId?: number | null,
+) {
+  return getMonitoringPresensiAdmin(kegiatanId, kegiatanSesiId);
 }
 
 export async function getRekapitulasiPresensi(
@@ -51,19 +58,10 @@ export async function getRekapitulasiPresensi(
   return getRekapitulasiPresensiAdmin(input);
 }
 
-/**
- * Mengambil daftar kegiatan untuk pilihan filter ekspor,
- * tanpa memuat data peserta dan presensi.
- */
 export async function getRekapitulasiKegiatanExportOptions() {
   return getRekapitulasiKegiatanExportOptionsAdmin();
 }
 
-/**
- * Mengambil seluruh data rekapitulasi untuk kebutuhan ekspor Excel.
- * Data diambil per halaman agar ekspor tidak terbatas pada halaman tabel
- * yang sedang ditampilkan.
- */
 export async function getRekapitulasiPresensiExport(
   input: RekapitulasiFilters,
 ) {
@@ -116,6 +114,7 @@ export async function createManualPresensi(input: {
   mudamudiId: number;
   status: PresensiStatus;
   keterangan?: string | null;
+  kegiatanSesiId?: number | null;
 }) {
   return createManualPresensiAdmin(input);
 }
@@ -126,6 +125,7 @@ export async function updatePresensiStatus(input: {
   mudamudiId: number;
   status: PresensiStatus;
   keterangan?: string | null;
+  kegiatanSesiId?: number | null;
 }) {
   return updatePresensiStatusAdmin(input);
 }

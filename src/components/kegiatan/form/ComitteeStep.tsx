@@ -64,9 +64,19 @@ export default function CommitteeStep({
     [anggota],
   );
 
+  const availableIds = useMemo(
+    () => new Set(filteredAnggota.map((item) => item.id)),
+    [filteredAnggota],
+  );
+
+  const validSelectedIds = useMemo(
+    () => selectedIds.filter((id) => availableIds.has(id)),
+    [selectedIds, availableIds],
+  );
+
   const allFilteredSelected =
     filteredAnggota.length > 0 &&
-    filteredAnggota.every((item) => selectedIds.includes(item.id));
+    filteredAnggota.every((item) => validSelectedIds.includes(item.id));
 
   function toggleSelected(id: number) {
     setSelectedIds((current) =>
@@ -80,16 +90,18 @@ export default function CommitteeStep({
     const filteredIds = filteredAnggota.map((item) => item.id);
 
     setSelectedIds((current) => {
+      const validCurrent = current.filter((id) => !assignedIds.has(id));
+
       if (allFilteredSelected) {
-        return current.filter((id) => !filteredIds.includes(id));
+        return validCurrent.filter((id) => !filteredIds.includes(id));
       }
 
-      return [...new Set([...current, ...filteredIds])];
+      return [...new Set([...validCurrent, ...filteredIds])];
     });
   }
 
   function addSelectedPanitia() {
-    const newPanitia = selectedIds
+    const newPanitia = validSelectedIds
       .filter((id) => !assignedIds.has(id))
       .map((id) => ({
         mudamudi_id: id,
@@ -112,6 +124,8 @@ export default function CommitteeStep({
 
   function removePanitia(id: number) {
     onChange(panitia.filter((item) => item.mudamudi_id !== id));
+
+    setSelectedIds((current) => current.filter((item) => item !== id));
   }
 
   return (
@@ -122,10 +136,11 @@ export default function CommitteeStep({
     >
       <SectionHeading
         title="Kepanitiaan"
-        description="Cari dan pilih beberapa Muda-Mudi sekaligus untuk menjadi panitia kegiatan. Sie boleh dilengkapi nanti."
+        description="Cari dan pilih beberapa Muda-Mudi sekaligus untuk menjadi panitia kegiatan. Sie dapat dilengkapi sekarang atau nanti."
       />
 
       <fieldset disabled={loading} className="space-y-4">
+        {/* Pencarian dan pemilihan anggota */}
         <div className="space-y-3 rounded-xl border border-border-green p-3">
           <div>
             <label
@@ -154,7 +169,7 @@ export default function CommitteeStep({
               type="button"
               onClick={toggleAllFiltered}
               disabled={filteredAnggota.length === 0 || loading}
-              className="text-ui-xs font-semibold text-primary-green hover:text-hover-green disabled:opacity-50"
+              className="text-ui-xs font-semibold text-primary-green transition hover:text-hover-green disabled:opacity-50"
             >
               {allFilteredSelected ? "Batalkan semua" : "Pilih semua hasil"}
             </button>
@@ -167,7 +182,7 @@ export default function CommitteeStep({
               </p>
             ) : (
               filteredAnggota.map((item) => {
-                const checked = selectedIds.includes(item.id);
+                const checked = validSelectedIds.includes(item.id);
 
                 return (
                   <label
@@ -204,21 +219,23 @@ export default function CommitteeStep({
 
           <div className="flex items-center justify-between gap-3">
             <p className="text-ui-xs text-secondary-text">
-              {selectedIds.length} anggota dipilih
+              {validSelectedIds.length} anggota dipilih
             </p>
 
             <button
               type="button"
               onClick={addSelectedPanitia}
-              disabled={selectedIds.length === 0 || loading}
+              disabled={validSelectedIds.length === 0 || loading}
               className="rounded-lg bg-primary-green px-4 py-2.5 text-ui-sm font-semibold text-white transition hover:bg-hover-green disabled:cursor-not-allowed disabled:opacity-50"
             >
-              + Tambahkan {selectedIds.length > 0 ? selectedIds.length : ""}{" "}
+              + Tambahkan{" "}
+              {validSelectedIds.length > 0 ? validSelectedIds.length : ""}{" "}
               Panitia
             </button>
           </div>
         </div>
 
+        {/* Daftar panitia terpilih */}
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-ui-sm font-semibold text-primary-text">

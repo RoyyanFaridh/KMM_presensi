@@ -14,6 +14,17 @@ import type {
 
 type AsalPeserta = "Umum" | "Pondok";
 
+type KegiatanSesiMonitoring = {
+  id: number;
+  kegiatan_id: number;
+  nama_sesi: string;
+  urutan: number;
+  mulai_at: string;
+  selesai_at: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
 type KegiatanMonitoring = {
   id: number;
   nama: string;
@@ -29,6 +40,7 @@ type KegiatanMonitoring = {
   jenjang: string[] | null;
   jenis_kelamin: string | null;
   target_frozen_at: string | null;
+  sesi?: KegiatanSesiMonitoring[];
 };
 
 type MudamudiMonitoring = {
@@ -57,6 +69,7 @@ type MudamudiSnapshot = {
 type PresensiMonitoringRow = {
   id: number;
   mudamudi_id: number;
+  kegiatan_sesi_id: number | null;
   waktu_checkin: string | null;
   status: string;
   metode: string;
@@ -71,6 +84,15 @@ type PanitiaMonitoringRow = {
 type MonitoringSource = {
   peserta: MudamudiMonitoring;
   snapshot: MudamudiSnapshot | null;
+};
+
+type ResolvedPresensi = {
+  presensi_id: number | null;
+  kegiatan_sesi_id: number | null;
+  waktu_checkin: string | null;
+  status: PresensiStatus | null;
+  metode: PresensiMetode | null;
+  keterangan: string | null;
 };
 
 const PAGE_SIZE = 1000;
@@ -120,7 +142,7 @@ function isValidStatus(value: string): value is PresensiStatus {
 }
 
 function isValidMetode(value: string): value is PresensiMetode {
-  return value === "qr" || value === "manual";
+  return value === "qr" || value === "manual" || value === "otomatis";
 }
 
 function resolveSnapshot(
@@ -165,7 +187,10 @@ async function fetchAllMudamudi(
       .range(offset, offset + PAGE_SIZE - 1);
 
     if (error) {
-      return { data: null, error };
+      return {
+        data: null,
+        error,
+      };
     }
 
     const rows = (data ?? []) as MudamudiMonitoring[];
@@ -262,7 +287,98 @@ async function fetchSnapshot(
   };
 }
 
-export async function getMonitoringPresensi(kegiatanId: number) {
+function normalizeInheritedStatus(status: PresensiStatus): PresensiStatus {
+  return status === "terlambat" ? "hadir" : status;
+}
+
+function resolvePresensiUntukSesi(
+  presensiRows: PresensiMonitoringRow[],
+  sesi: KegiatanSesiMonitoring[],
+  selectedSesiId: number,
+): Map<number, ResolvedPresensi> {
+  const result = new Map<number, ResolvedPresensi>();
+
+  const selectedIndex = sesi.findIndex((item) => item.id === selectedSesiId);
+
+  if (selectedIndex < 0) {
+    return result;
+  }
+
+  const sesiTerpilih = sesi.slice(0, selectedIndex + 1);
+  const sesiIds = new Set(sesiTerpilih.map((item) => item.id));
+
+  const presensiByMudamudi = new Map<
+    number,
+    Map<number, PresensiMonitoringRow>
+  >();
+
+  for (const row of presensiRows) {
+    if (row.kegiatan_sesi_id === null || !sesiIds.has(row.kegiatan_sesi_id)) {
+      continue;
+    }
+
+    const rowsBySesi =
+      presensiByMudamudi.get(row.mudamudi_id) ??
+      new Map<number, PresensiMonitoringRow>();
+
+    rowsBySesi.set(row.kegiatan_sesi_id, row);
+    presensiByMudamudi.set(row.mudamudi_id, rowsBySesi);
+  }
+
+  for (const [mudamudiId, rowsBySesi] of presensiByMudamudi) {
+    let statusSebelumnya: PresensiStatus | null = null;
+    let presensiTerpilih: ResolvedPresensi | null = null;
+
+    for (const itemSesi of sesiTerpilih) {
+      const row = rowsBySesi.get(itemSesi.id);
+
+      if (row) {
+        const status = isValidStatus(row.status) ? row.status : null;
+        const metode = isValidMetode(row.metode) ? row.metode : null;
+
+        presensiTerpilih = {
+          presensi_id: row.id,
+          kegiatan_sesi_id: row.kegiatan_sesi_id,
+          waktu_checkin: row.waktu_checkin,
+          status,
+          metode,
+          keterangan: row.keterangan,
+        };
+
+        statusSebelumnya = status;
+        continue;
+      }
+
+      if (statusSebelumnya !== null) {
+        const inheritedStatus = normalizeInheritedStatus(statusSebelumnya);
+
+        presensiTerpilih = {
+          presensi_id: null,
+          kegiatan_sesi_id: null,
+          waktu_checkin: null,
+          status: inheritedStatus,
+          metode: "otomatis",
+          keterangan: null,
+        };
+
+        statusSebelumnya = inheritedStatus;
+      } else {
+        presensiTerpilih = null;
+      }
+    }
+
+    if (presensiTerpilih) {
+      result.set(mudamudiId, presensiTerpilih);
+    }
+  }
+
+  return result;
+}
+
+export async function getMonitoringPresensi(
+  kegiatanId: number,
+  kegiatanSesiId?: number | null,
+) {
   const admin = await requireAdmin();
   const supabase = await createClient();
 
@@ -339,10 +455,19 @@ export async function getMonitoringPresensi(kegiatanId: number) {
   const isFrozen = kegiatanMonitoring.target_frozen_at !== null;
 
   const [
+    { data: sesiData, error: sesiError },
     { data: panitiaData, error: panitiaError },
     { data: presensiData, error: presensiError },
     snapshotResult,
   ] = await Promise.all([
+    supabase
+      .from("kegiatan_sesi")
+      .select(
+        "id, kegiatan_id, nama_sesi, urutan, mulai_at, selesai_at, created_at, updated_at",
+      )
+      .eq("kegiatan_id", kegiatanId)
+      .order("urutan", { ascending: true }),
+
     supabase
       .from("kegiatan_panitia")
       .select("mudamudi_id, sie")
@@ -350,7 +475,9 @@ export async function getMonitoringPresensi(kegiatanId: number) {
 
     supabase
       .from("presensi")
-      .select("id, mudamudi_id, waktu_checkin, status, metode, keterangan")
+      .select(
+        "id, mudamudi_id, kegiatan_sesi_id, waktu_checkin, status, metode, keterangan",
+      )
       .eq("kegiatan_id", kegiatanId)
       .order("waktu_checkin", {
         ascending: true,
@@ -364,6 +491,11 @@ export async function getMonitoringPresensi(kegiatanId: number) {
           error: null,
         }),
   ]);
+
+  if (sesiError) {
+    console.error("Gagal mengambil sesi kegiatan:", sesiError);
+    return emptyResult("Gagal mengambil data sesi kegiatan.");
+  }
 
   if (panitiaError) {
     console.error("Gagal mengambil data panitia:", panitiaError);
@@ -380,39 +512,79 @@ export async function getMonitoringPresensi(kegiatanId: number) {
     return emptyResult("Gagal mengambil data snapshot peserta kegiatan.");
   }
 
+  const sesi = (sesiData ?? []) as KegiatanSesiMonitoring[];
+
+  kegiatanMonitoring.sesi = sesi;
+
+  let selectedSesi: KegiatanSesiMonitoring | null = null;
+
+  if (sesi.length > 0) {
+    if (kegiatanSesiId !== undefined && kegiatanSesiId !== null) {
+      selectedSesi = sesi.find((item) => item.id === kegiatanSesiId) ?? null;
+
+      if (!selectedSesi) {
+        return emptyResult("Sesi presensi tidak ditemukan pada kegiatan ini.");
+      }
+    } else {
+      selectedSesi = sesi[0];
+    }
+  } else if (kegiatanSesiId !== undefined && kegiatanSesiId !== null) {
+    return emptyResult("Kegiatan ini belum memiliki sesi presensi.");
+  }
+
+  const selectedSesiId = selectedSesi?.id ?? null;
+
   const panitiaRows = (panitiaData ?? []) as PanitiaMonitoringRow[];
   const snapshotRows = snapshotResult.data;
+  const presensiRows = (presensiData ?? []) as PresensiMonitoringRow[];
 
   const panitiaIds = new Set(panitiaRows.map((item) => item.mudamudi_id));
 
-  const presensiRows = (presensiData ?? []) as PresensiMonitoringRow[];
+  const presensiMap = new Map<number, ResolvedPresensi>();
 
-  const presensiMap = new Map<
-    number,
-    {
-      presensi_id: number;
-      waktu_checkin: string | null;
-      status: PresensiStatus | null;
-      metode: PresensiMetode | null;
-      keterangan: string | null;
+  let relevantPresensiRows: PresensiMonitoringRow[] = [];
+
+  if (selectedSesiId !== null) {
+    const selectedIndex = sesi.findIndex((item) => item.id === selectedSesiId);
+
+    const relevantSesiIds = new Set(
+      sesi.slice(0, selectedIndex + 1).map((item) => item.id),
+    );
+
+    relevantPresensiRows = presensiRows.filter(
+      (item) =>
+        item.kegiatan_sesi_id !== null &&
+        relevantSesiIds.has(item.kegiatan_sesi_id),
+    );
+
+    const resolved = resolvePresensiUntukSesi(
+      relevantPresensiRows,
+      sesi,
+      selectedSesiId,
+    );
+
+    for (const [mudamudiId, presensi] of resolved) {
+      presensiMap.set(mudamudiId, presensi);
     }
-  >();
+  } else {
+    relevantPresensiRows = presensiRows.filter(
+      (item) => item.kegiatan_sesi_id === null,
+    );
 
-  for (const item of presensiRows) {
-    const status = isValidStatus(item.status) ? item.status : null;
-    const metode = isValidMetode(item.metode) ? item.metode : null;
-
-    presensiMap.set(item.mudamudi_id, {
-      presensi_id: item.id,
-      waktu_checkin: item.waktu_checkin,
-      status,
-      metode,
-      keterangan: item.keterangan,
-    });
+    for (const item of relevantPresensiRows) {
+      presensiMap.set(item.mudamudi_id, {
+        presensi_id: item.id,
+        kegiatan_sesi_id: null,
+        waktu_checkin: item.waktu_checkin,
+        status: isValidStatus(item.status) ? item.status : null,
+        metode: isValidMetode(item.metode) ? item.metode : null,
+        keterangan: item.keterangan,
+      });
+    }
   }
 
   const presensiMudamudiIds = new Set(
-    presensiRows.map((item) => item.mudamudi_id),
+    relevantPresensiRows.map((item) => item.mudamudi_id),
   );
 
   const requiredMudamudiIds = isFrozen
@@ -438,6 +610,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       "Gagal mengambil data Muda-Mudi terkait:",
       mudamudiByIdsResult.error,
     );
+
     return emptyResult("Gagal mengambil data Muda-Mudi.");
   }
 
@@ -446,6 +619,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       "Gagal mengambil Muda-Mudi aktif:",
       activeMudamudiResult.error,
     );
+
     return emptyResult("Gagal mengambil data Muda-Mudi.");
   }
 
@@ -465,6 +639,10 @@ export async function getMonitoringPresensi(kegiatanId: number) {
 
   if (isFrozen) {
     for (const snapshot of snapshotRows) {
+      if (panitiaIds.has(snapshot.mudamudi_id)) {
+        continue;
+      }
+
       const fallback = mudamudiMap.get(snapshot.mudamudi_id) ?? null;
       const resolved = resolveSnapshot(snapshot, fallback);
 
@@ -538,6 +716,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       return {
         presensi_id: presensi?.presensi_id ?? null,
         mudamudi_id: item.id,
+        kegiatan_sesi_id: presensi?.kegiatan_sesi_id ?? null,
         nama: item.nama,
         kategori: "peserta",
         sie: null,
@@ -568,6 +747,7 @@ export async function getMonitoringPresensi(kegiatanId: number) {
       {
         presensi_id: presensi?.presensi_id ?? null,
         mudamudi_id: mudamudi.id,
+        kegiatan_sesi_id: presensi?.kegiatan_sesi_id ?? null,
         nama: mudamudi.nama,
         kategori: "panitia",
         sie: item.sie,
@@ -627,6 +807,8 @@ export async function getMonitoringPresensi(kegiatanId: number) {
   return {
     data: {
       kegiatan: kegiatanMonitoring,
+      kegiatanSesiId: selectedSesiId,
+      kegiatanSesi: selectedSesi,
       totalPeserta: semuaAnggota.length,
       totalHadir,
       totalTerlambat,

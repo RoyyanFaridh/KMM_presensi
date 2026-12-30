@@ -409,7 +409,11 @@ function createRekapTableHeaderRows(): TableRow[] {
 }
 
 function createRekapTableUmum(rekap: RekapitulasiBeritaAcara): Table | null {
-  if (rekap.perDesa.length === 0 && rekap.perMT.totalWajib <= 0) {
+  const totalWajib =
+    rekap.perDesa.reduce((total, desa) => total + desa.totalWajib, 0) +
+    rekap.perMT.totalWajib;
+
+  if (totalWajib <= 0) {
     return null;
   }
 
@@ -417,7 +421,9 @@ function createRekapTableUmum(rekap: RekapitulasiBeritaAcara): Table | null {
   let nomor = 1;
 
   rekap.perDesa.forEach((desa) => {
-    dataRows.push(createRekapDataRow(String(nomor++), desa.desa, desa, "desa"));
+    dataRows.push(
+      createRekapDataRow(String(nomor++), desa.desa, desa, "desa"),
+    );
 
     desa.perKelompok.forEach((kelompok) => {
       dataRows.push(
@@ -427,7 +433,9 @@ function createRekapTableUmum(rekap: RekapitulasiBeritaAcara): Table | null {
   });
 
   if (rekap.perMT.totalWajib > 0) {
-    dataRows.push(createRekapDataRow(String(nomor++), "MT", rekap.perMT, "mt"));
+    dataRows.push(
+      createRekapDataRow(String(nomor++), "MT", rekap.perMT, "mt"),
+    );
   }
 
   return new Table({
@@ -438,15 +446,26 @@ function createRekapTableUmum(rekap: RekapitulasiBeritaAcara): Table | null {
 }
 
 function createRekapTablePondok(rekap: RekapitulasiBeritaAcara): Table | null {
-  if (rekap.perPondok.length === 0) {
+  const pondokAktif = rekap.perPondok.filter(
+    (kelas) => kelas.totalWajib > 0,
+  );
+
+  if (pondokAktif.length === 0) {
     return null;
   }
 
-  const dataRows: TableRow[] = [createRekapSectionRow("PONDOK")];
+  const dataRows: TableRow[] = [
+    createRekapSectionRow("PONDOK"),
+  ];
 
-  rekap.perPondok.forEach((kelas, index) => {
+  pondokAktif.forEach((kelas, index) => {
     dataRows.push(
-      createRekapDataRow(String(index + 1), kelas.kelompok, kelas, "pondok"),
+      createRekapDataRow(
+        String(index + 1),
+        kelas.kelompok,
+        kelas,
+        "pondok",
+      ),
     );
   });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   Card,
@@ -11,13 +11,14 @@ import {
   ClockIcon,
   LocationIcon,
   ChevronDownIcon,
-} from "../../../../components/common";
+} from "../../../../../src/components/common";
 
-import { formatRentangTanggal } from "../../../../backend/kegiatan/format";
+import { formatRentangTanggal } from "../../../../../src/backend/kegiatan/format";
 import type { Kegiatan } from "../types";
 
 export function KegiatanInfoCard({ kegiatan }: { kegiatan: Kegiatan }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const detailsId = useId();
 
   const asalPeserta = kegiatan.asal_peserta?.length
     ? kegiatan.asal_peserta
@@ -37,7 +38,7 @@ export function KegiatanInfoCard({ kegiatan }: { kegiatan: Kegiatan }) {
   return (
     <Card>
       <CardHeader>
-        <div className="relative w-full min-w-0 pr-8">
+        <div className="relative w-full min-w-0 pr-9">
           <p className="text-ui-xs font-semibold uppercase tracking-wide text-secondary-text">
             Informasi Kegiatan
           </p>
@@ -48,18 +49,18 @@ export function KegiatanInfoCard({ kegiatan }: { kegiatan: Kegiatan }) {
 
           <button
             type="button"
-            onClick={() => setIsExpanded((prev) => !prev)}
+            onClick={() => setIsExpanded((previous) => !previous)}
             aria-expanded={isExpanded}
-            aria-controls="kegiatan-info-details"
+            aria-controls={detailsId}
             aria-label={
               isExpanded
                 ? "Sembunyikan informasi kegiatan"
                 : "Lihat informasi kegiatan"
             }
-            className="absolute right-0 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-secondary-text transition-colors hover:bg-main-bg hover:text-primary-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/30 sm:hidden"
+            className="absolute right-0 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-secondary-text transition-colors hover:bg-main-bg hover:text-primary-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/30"
           >
             <ChevronDownIcon
-              className={`h-3 w-3 transition-transform duration-200 ${
+              className={`h-3.5 w-3.5 transition-transform duration-200 ${
                 isExpanded ? "rotate-180" : ""
               }`}
             />
@@ -68,109 +69,117 @@ export function KegiatanInfoCard({ kegiatan }: { kegiatan: Kegiatan }) {
       </CardHeader>
 
       <div
-        id="kegiatan-info-details"
-        className={`${isExpanded ? "block" : "hidden"} sm:block`}
+        id={detailsId}
+        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${
+          isExpanded
+            ? "grid-rows-[1fr] opacity-100"
+            : "grid-rows-[0fr] opacity-0"
+        }`}
+        aria-hidden={!isExpanded}
       >
-        <CardBody>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6">
-            {/* Jadwal kegiatan */}
-            <section className="min-w-0">
-              <h3 className="mb-3 text-ui-sm font-semibold text-primary-text">
-                Jadwal Kegiatan
-              </h3>
-
-              <div className="space-y-3">
-                <div className="flex items-start gap-2.5">
-                  <CalendarIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary-green" />
-
-                  <div className="min-w-0">
-                    <p className="text-ui-xs text-secondary-text">Tanggal</p>
-                    <p className="mt-0.5 wrap-break-word text-ui-sm font-medium text-primary-text">
-                      {tanggal}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2.5">
-                  <ClockIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary-green" />
-
-                  <div className="min-w-0">
-                    <p className="text-ui-xs text-secondary-text">Waktu</p>
-                    <p className="mt-0.5 text-ui-sm font-medium text-primary-text">
-                      {waktu}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2.5">
-                  <LocationIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary-green" />
-
-                  <div className="min-w-0">
-                    <p className="text-ui-xs text-secondary-text">Lokasi</p>
-                    <p className="mt-0.5 wrap-break-word text-ui-sm font-medium text-primary-text">
-                      {kegiatan.lokasi?.trim() || "Belum diisi"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Sasaran peserta */}
-            <section className="min-w-0 border-t border-border-green pt-5 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h3 className="text-ui-sm font-semibold text-primary-text">
-                  Sasaran Peserta
+        <div className="overflow-hidden">
+          <CardBody>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6">
+              <section className="min-w-0">
+                <h3 className="mb-3 text-ui-sm font-semibold text-primary-text">
+                  Jadwal Kegiatan
                 </h3>
 
-                <span className="shrink-0 text-ui-xs text-secondary-text">
-                  {desa.length} desa
-                </span>
-              </div>
+                <div className="space-y-3">
+                  <div className="flex items-start gap-2.5">
+                    <CalendarIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary-green" />
 
-              <div className="space-y-3">
-                <div>
-                  <p className="mb-1.5 text-ui-xs text-secondary-text">
-                    Asal peserta
-                  </p>
+                    <div className="min-w-0">
+                      <p className="text-ui-xs text-secondary-text">Tanggal</p>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {asalPeserta.length > 0 ? (
-                      asalPeserta.map((asal) => (
-                        <Badge key={asal} variant="success" size="sm">
-                          {asal}
-                        </Badge>
-                      ))
-                    ) : (
-                      <span className="text-ui-sm text-secondary-text">
-                        Semua asal peserta
-                      </span>
-                    )}
+                      <p className="mt-0.5 wrap-break-word text-ui-sm font-medium text-primary-text">
+                        {tanggal}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2.5">
+                    <ClockIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary-green" />
+
+                    <div className="min-w-0">
+                      <p className="text-ui-xs text-secondary-text">Waktu</p>
+
+                      <p className="mt-0.5 text-ui-sm font-medium tabular-nums text-primary-text">
+                        {waktu}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2.5">
+                    <LocationIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary-green" />
+
+                    <div className="min-w-0">
+                      <p className="text-ui-xs text-secondary-text">Lokasi</p>
+
+                      <p className="mt-0.5 wrap-break-word text-ui-sm font-medium text-primary-text">
+                        {kegiatan.lokasi?.trim() || "Belum diisi"}
+                      </p>
+                    </div>
                   </div>
                 </div>
+              </section>
 
-                <div>
-                  <p className="mb-1.5 text-ui-xs text-secondary-text">
-                    Desa sasaran
-                  </p>
+              <section className="min-w-0 border-t border-border-green pt-5 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h3 className="text-ui-sm font-semibold text-primary-text">
+                    Sasaran Peserta
+                  </h3>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {desa.length > 0 ? (
-                      desa.map((namaDesa) => (
-                        <Badge key={namaDesa} variant="neutral" size="sm">
-                          {namaDesa}
-                        </Badge>
-                      ))
-                    ) : (
-                      <span className="text-ui-sm text-secondary-text">
-                        Tidak ada sasaran desa yang ditentukan.
-                      </span>
-                    )}
+                  <span className="shrink-0 text-ui-xs text-secondary-text">
+                    {desa.length} desa
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <p className="mb-1.5 text-ui-xs text-secondary-text">
+                      Asal peserta
+                    </p>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {asalPeserta.length > 0 ? (
+                        asalPeserta.map((asal) => (
+                          <Badge key={asal} variant="success" size="sm">
+                            {asal}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-ui-sm text-secondary-text">
+                          Semua asal peserta
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mb-1.5 text-ui-xs text-secondary-text">
+                      Desa sasaran
+                    </p>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {desa.length > 0 ? (
+                        desa.map((namaDesa) => (
+                          <Badge key={namaDesa} variant="neutral" size="sm">
+                            {namaDesa}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-ui-sm text-secondary-text">
+                          Tidak ada sasaran desa yang ditentukan.
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </section>
-          </div>
-        </CardBody>
+              </section>
+            </div>
+          </CardBody>
+        </div>
       </div>
     </Card>
   );

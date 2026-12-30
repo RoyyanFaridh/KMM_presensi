@@ -29,7 +29,10 @@ import {
   validateActivity,
 } from "./form/FormComponents";
 
-import ActivityInfoStep from "./form/ActivityInfoStep";
+import ActivityInfoStep, {
+  type ActivitySesiForm,
+} from "./form/ActivityInfoStep";
+
 import TargetStep from "./form/TargetStep";
 import CommitteeStep, { type PanitiaOption } from "./form/ComitteeStep";
 import ConfirmationStep from "./form/ConfirmationStep";
@@ -53,6 +56,17 @@ type KelasOption =
   | (typeof UMUM_KELAS_OPTIONS)[number]
   | (typeof PONDOK_KELAS_OPTIONS)[number];
 
+type KegiatanWithSesi = Kegiatan & {
+  sesi?: {
+    id: number;
+    kegiatan_id: number;
+    nama_sesi: string;
+    urutan: number;
+    mulai_at: string;
+    selesai_at: string;
+  }[];
+};
+
 const isUmumKelas = (kelas: string): boolean =>
   (UMUM_KELAS_OPTIONS as readonly string[]).includes(kelas);
 
@@ -61,6 +75,123 @@ const getJenjangByKelas = (kelas: string): string[] => {
 
   return [...(JENJANG_BY_KELAS[kelas as keyof typeof JENJANG_BY_KELAS] ?? [])];
 };
+
+function toDateTimeLocal(value: string): string {
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  const offset = date.getTimezoneOffset() * 60_000;
+
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function toLocalDateTime(tanggal: string, jam: string): string {
+  if (!tanggal || !jam) return "";
+
+  return `${tanggal.slice(0, 10)}T${jam.slice(0, 5)}`;
+}
+
+function createInitialSesi(initialData?: Kegiatan): ActivitySesiForm[] {
+  const data = initialData as KegiatanWithSesi | undefined;
+
+  if (data?.sesi?.length) {
+    return [...data.sesi]
+      .sort((a, b) => a.urutan - b.urutan)
+      .map((item) => ({
+        id: item.id,
+        nama_sesi: item.nama_sesi,
+        mulai_at: toDateTimeLocal(item.mulai_at),
+        selesai_at: toDateTimeLocal(item.selesai_at),
+      }));
+  }
+
+  if (
+    initialData?.tanggal_mulai &&
+    initialData?.tanggal_selesai &&
+    initialData?.jam_mulai &&
+    initialData?.jam_selesai
+  ) {
+    return [
+      {
+        nama_sesi: "Sesi 1",
+        mulai_at: toLocalDateTime(
+          initialData.tanggal_mulai,
+          initialData.jam_mulai,
+        ),
+        selesai_at: toLocalDateTime(
+          initialData.tanggal_selesai,
+          initialData.jam_selesai,
+        ),
+      },
+    ];
+  }
+
+  return [
+    {
+      nama_sesi: "Sesi 1",
+      mulai_at: "",
+      selesai_at: "",
+    },
+  ];
+}
+
+function createSesiPayload(
+  sesi: ActivitySesiForm[],
+  multiSesi: boolean,
+  activity: ActivityForm,
+) {
+  const source: ActivitySesiForm[] = multiSesi
+    ? sesi
+    : [
+        {
+          nama_sesi: "Sesi 1",
+          mulai_at: toLocalDateTime(activity.tanggal_mulai, activity.jam_mulai),
+          selesai_at: toLocalDateTime(
+            activity.tanggal_selesai,
+            activity.jam_selesai,
+          ),
+        },
+      ];
+
+  return source.map((item, index) => ({
+    ...(item.id ? { id: item.id } : {}),
+    nama_sesi: item.nama_sesi.trim() || `Sesi ${index + 1}`,
+    urutan: index + 1,
+    mulai_at:
+      item.mulai_at && Number.isFinite(new Date(item.mulai_at).getTime())
+        ? new Date(item.mulai_at).toISOString()
+        : "",
+    selesai_at:
+      item.selesai_at && Number.isFinite(new Date(item.selesai_at).getTime())
+        ? new Date(item.selesai_at).toISOString()
+        : "",
+  }));
+}
+
+/**
+ * Pada mode multi-sesi, tanggal dan jam utama hanya merupakan
+ * representasi rentang keseluruhan kegiatan.
+ *
+ * Validasi detail jadwal dilakukan oleh validateSesi().
+ */
+function getActivityErrors(
+  activity: ActivityForm,
+  multiSesi: boolean,
+): ClientErrors {
+  const errors = validateActivity(activity);
+
+  if (multiSesi) {
+    delete errors.tanggal_mulai;
+    delete errors.tanggal_selesai;
+    delete errors.jam_mulai;
+    delete errors.jam_selesai;
+  }
+
+  return errors;
+}
 
 export default function KegiatanFormModal({
   mode,
@@ -96,6 +227,13 @@ export default function KegiatanFormModal({
     return isSuperAdmin ? [...asal] : ["Umum"];
   }, [initialData?.asal_peserta, isSuperAdmin]);
 
+  const initialSesi = useMemo(
+    () => createInitialSesi(initialData),
+    [initialData],
+  );
+
+  const initialSesiData = (initialData as KegiatanWithSesi | undefined)?.sesi;
+
   const [currentStep, setCurrentStep] = useState(1);
   const [stepError, setStepError] = useState("");
   const [clientErrors, setClientErrors] = useState<ClientErrors>({});
@@ -108,6 +246,12 @@ export default function KegiatanFormModal({
     jam_selesai: initialData?.jam_selesai?.slice(0, 5) ?? "",
     lokasi: initialData?.lokasi ?? "",
   });
+
+  const [multiSesi, setMultiSesi] = useState(
+    (initialSesiData?.length ?? 0) > 1,
+  );
+
+  const [sesi, setSesi] = useState<ActivitySesiForm[]>(initialSesi);
 
   const [selectedDesa, setSelectedDesa] = useState<string[]>(initialDesa);
 
@@ -230,24 +374,20 @@ export default function KegiatanFormModal({
     setActivity(nextActivity);
 
     setClientErrors((current) => {
-      const validation = validateActivity(nextActivity);
+      const validation = getActivityErrors(nextActivity, multiSesi);
 
       const nextErrors: ClientErrors = {
         ...current,
         [field]: validation[field],
       };
 
-      if (
-        (field === "tanggal_mulai" || field === "tanggal_selesai") &&
-        current.tanggal_selesai
-      ) {
+      if (field === "tanggal_mulai" || field === "tanggal_selesai") {
+        nextErrors.tanggal_mulai = validation.tanggal_mulai;
         nextErrors.tanggal_selesai = validation.tanggal_selesai;
       }
 
-      if (
-        (field === "jam_mulai" || field === "jam_selesai") &&
-        current.jam_selesai
-      ) {
+      if (field === "jam_mulai" || field === "jam_selesai") {
+        nextErrors.jam_mulai = validation.jam_mulai;
         nextErrors.jam_selesai = validation.jam_selesai;
       }
 
@@ -256,6 +396,68 @@ export default function KegiatanFormModal({
 
     setStepError("");
   }
+
+  function validateSesi(): boolean {
+    if (!multiSesi) return true;
+
+    if (sesi.length < 2) {
+      setStepError("Tambahkan minimal dua sesi presensi.");
+      return false;
+    }
+
+    const normalized = sesi.map((item) => ({
+      ...item,
+      mulai: item.mulai_at ? new Date(item.mulai_at).getTime() : Number.NaN,
+      selesai: item.selesai_at
+        ? new Date(item.selesai_at).getTime()
+        : Number.NaN,
+    }));
+
+    for (let index = 0; index < normalized.length; index += 1) {
+      const item = normalized[index];
+
+      if (!item.nama_sesi.trim()) {
+        setStepError(`Nama sesi ${index + 1} belum diisi.`);
+        return false;
+      }
+
+      if (item.nama_sesi.trim().length > 100) {
+        setStepError(`Nama sesi ${index + 1} maksimal 100 karakter.`);
+        return false;
+      }
+
+      if (!item.mulai_at || !item.selesai_at) {
+        setStepError(`Lengkapi waktu mulai dan selesai sesi ${index + 1}.`);
+        return false;
+      }
+
+      if (!Number.isFinite(item.mulai) || !Number.isFinite(item.selesai)) {
+        setStepError(`Waktu sesi ${index + 1} tidak valid.`);
+        return false;
+      }
+
+      if (item.selesai <= item.mulai) {
+        setStepError(
+          `Waktu selesai sesi ${index + 1} harus setelah waktu mulai.`,
+        );
+        return false;
+      }
+
+      if (index > 0 && item.mulai < normalized[index - 1].selesai) {
+        setStepError(
+          `Sesi ${index + 1} bertumpang tindih dengan sesi sebelumnya. Periksa kembali urutan waktunya.`,
+        );
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  const sesiPayload = useMemo(
+    () => createSesiPayload(sesi, multiSesi, activity),
+    [sesi, multiSesi, activity],
+  );
 
   function toggleAsalPeserta(asal: string) {
     if (!isSuperAdmin && asal === "Pondok") return;
@@ -518,12 +720,16 @@ export default function KegiatanFormModal({
     setStepError("");
 
     if (currentStep === 1) {
-      const errors = validateActivity(activity);
+      const errors = getActivityErrors(activity, multiSesi);
 
       setClientErrors(errors);
 
       if (Object.keys(errors).length > 0) {
         setStepError("Periksa kembali informasi kegiatan yang bertanda merah.");
+        return false;
+      }
+
+      if (!validateSesi()) {
         return false;
       }
 
@@ -593,7 +799,7 @@ export default function KegiatanFormModal({
       return;
     }
 
-    const errors = validateActivity(activity);
+    const errors = getActivityErrors(activity, multiSesi);
 
     setClientErrors(errors);
 
@@ -601,10 +807,22 @@ export default function KegiatanFormModal({
       setStepError(
         "Informasi kegiatan belum lengkap atau belum valid. Silakan kembali ke langkah pertama.",
       );
+      setCurrentStep(1);
       return;
     }
 
-    if (!validateTarget()) return;
+    if (!validateSesi()) {
+      setStepError(
+        "Pengaturan sesi presensi belum valid. Silakan periksa kembali.",
+      );
+      setCurrentStep(1);
+      return;
+    }
+
+    if (!validateTarget()) {
+      setCurrentStep(2);
+      return;
+    }
 
     setStepError("");
     submitLockRef.current = true;
@@ -637,6 +855,7 @@ export default function KegiatanFormModal({
   const canSubmit =
     !loading &&
     selectedAsalPeserta.length > 0 &&
+    (!multiSesi || sesi.length >= 2) &&
     (!isUmumSelected ||
       (selectedDesa.length > 0 &&
         (groupMode !== "specific" || effectiveKelompok.length > 0))) &&
@@ -664,6 +883,8 @@ export default function KegiatanFormModal({
         className="flex max-h-[90dvh] min-h-0 w-full flex-col overflow-hidden bg-card-bg"
       >
         <input type="hidden" name="panitia" value={JSON.stringify(panitia)} />
+
+        <input type="hidden" name="sesi" value={JSON.stringify(sesiPayload)} />
 
         {selectedAsalPeserta.map((asal) => (
           <input
@@ -789,6 +1010,10 @@ export default function KegiatanFormModal({
             fieldErrors={fieldErrors}
             getFieldError={getFieldError}
             updateActivity={updateActivity}
+            multiSesi={multiSesi}
+            sesi={sesi}
+            onMultiSesiChange={setMultiSesi}
+            onSesiChange={setSesi}
           />
 
           <TargetStep
@@ -845,6 +1070,8 @@ export default function KegiatanFormModal({
           <ConfirmationStep
             hidden={currentStep !== 4}
             activity={activity}
+            multiSesi={multiSesi}
+            sesi={sesi}
             selectedAsalPeserta={selectedAsalPeserta}
             asalPesertaLabel={asalPesertaLabel}
             selectedDesa={selectedDesa}
