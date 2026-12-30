@@ -2,7 +2,6 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
-  HeightRule,
   Packer,
   PageOrientation,
   Paragraph,
@@ -14,32 +13,13 @@ import {
   WidthType,
 } from "docx";
 
-import { RekapitulasiBeritaAcara } from "./beritaAcaraData";
+import type { RekapitulasiBeritaAcara, RekapTotal } from "./beritaAcaraData";
 
 export type BeritaAcaraKegiatan = {
   nama: string;
   tanggal_mulai: string;
   tanggal_selesai: string;
   lokasi: string;
-};
-
-export type PemateriRow = {
-  waktu: string;
-  materi: string;
-  petugas: string;
-  keterangan: string;
-};
-
-export type BeritaAcaraFormData = {
-  pembawaAcara: string;
-  petugas: string;
-  kyaiDesa: string;
-  jabatanKyai: string;
-  pemateriList: PemateriRow[];
-  infaqAmplop: number;
-  infaqPpg: number;
-  infaqPresensi: number;
-  totalInfaq: number;
 };
 
 const NAMA_HARI = [
@@ -55,10 +35,8 @@ const NAMA_HARI = [
 const FONT_FAMILY = "Times New Roman";
 const FONT_SIZE_TITLE = 28;
 const FONT_SIZE_HEADING = 22;
-const FONT_SIZE_BODY = 22;
 const FONT_SIZE_TABLE_HEADER = 19;
 const FONT_SIZE_TABLE_DATA = 19;
-const FONT_SIZE_PEMATERI = 20;
 
 const tableBorder = {
   top: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
@@ -69,36 +47,11 @@ const tableBorder = {
   insideVertical: { style: BorderStyle.SINGLE, size: 4, color: "000000" },
 };
 
-const noBorder = {
-  top: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  bottom: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  left: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  right: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" },
-};
-
-const underlineBorder = {
-  top: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  bottom: { style: BorderStyle.SINGLE, size: 6, color: "000000" },
-  left: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  right: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" },
-  insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" },
-};
-
 const cellMarginsRekap = {
   top: 60,
   bottom: 60,
   left: 60,
   right: 60,
-};
-
-const cellMarginsPemateri = {
-  top: 60,
-  bottom: 60,
-  left: 80,
-  right: 80,
 };
 
 type CellOptions = {
@@ -107,7 +60,6 @@ type CellOptions = {
   alignment?: (typeof AlignmentType)[keyof typeof AlignmentType];
   bold?: boolean;
   fontSize?: number;
-  borders?: typeof tableBorder | typeof noBorder | typeof underlineBorder;
   margins?: {
     top: number;
     bottom: number;
@@ -126,7 +78,6 @@ function createCell({
   alignment = AlignmentType.CENTER,
   bold = false,
   fontSize = FONT_SIZE_TABLE_DATA,
-  borders = tableBorder,
   margins = cellMarginsRekap,
   shading,
   verticalAlign = VerticalAlign.CENTER,
@@ -139,7 +90,7 @@ function createCell({
     }),
     ...(columnSpan !== undefined && { columnSpan }),
     ...(rowSpan !== undefined && { rowSpan }),
-    borders,
+    borders: tableBorder,
     margins,
     verticalAlign,
     ...(shading && { shading: { fill: shading } }),
@@ -159,88 +110,6 @@ function createCell({
   });
 }
 
-function createInfoRow(label: string, value: string): TableRow {
-  return new TableRow({
-    cantSplit: true,
-    children: [
-      new TableCell({
-        width: { size: 20, type: WidthType.PERCENTAGE },
-        borders: noBorder,
-        margins: { top: 25, bottom: 25, left: 0, right: 40 },
-        verticalAlign: VerticalAlign.CENTER,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.LEFT,
-            children: [
-              new TextRun({
-                text: label,
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_BODY,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: 3, type: WidthType.PERCENTAGE },
-        borders: noBorder,
-        margins: { top: 25, bottom: 25, left: 0, right: 40 },
-        verticalAlign: VerticalAlign.CENTER,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: ":",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_BODY,
-              }),
-            ],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: 77, type: WidthType.PERCENTAGE },
-        borders: noBorder,
-        margins: { top: 25, bottom: 25, left: 0, right: 0 },
-        verticalAlign: VerticalAlign.CENTER,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.LEFT,
-            children: [
-              new TextRun({
-                text: value || "-",
-                font: FONT_FAMILY,
-                size: FONT_SIZE_BODY,
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
-}
-
-function createRekapHeaderCell(
-  text: string,
-  width: number,
-  options: {
-    columnSpan?: number;
-    rowSpan?: number;
-  } = {},
-): TableCell {
-  return createCell({
-    text,
-    width,
-    bold: true,
-    fontSize: FONT_SIZE_TABLE_HEADER,
-    shading: "F3F4F6",
-    ...options,
-  });
-}
-
 type RekapData = {
   hadirPutra: number;
   hadirPutri: number;
@@ -252,7 +121,7 @@ type RekapData = {
   persentaseText: string;
 };
 
-type JenisRekapRow = "desa" | "kelompok" | "mt" | "pondok";
+type JenisRekapRow = "desa" | "kelompok" | "mt" | "pondok" | "panitia";
 
 function createRekapDataRow(
   nomor: string,
@@ -263,15 +132,16 @@ function createRekapDataRow(
   const isDesa = jenis === "desa";
   const isMT = jenis === "mt";
   const isPondok = jenis === "pondok";
-  const isMainRow = isDesa || isMT || isPondok;
+  const isPanitia = jenis === "panitia";
 
-  const shading = isMainRow
-    ? isPondok
-      ? "E2EFDA"
-      : isMT
-        ? "FFF2CC"
-        : "E8EEF7"
-    : undefined;
+  const isMainRow = isDesa || isMT || isPondok || isPanitia;
+
+  let shading: string | undefined;
+
+  if (isDesa) shading = "E8EEF7";
+  if (isMT) shading = "FFF2CC";
+  if (isPondok) shading = "E2EFDA";
+  if (isPanitia) shading = "FCE4D6";
 
   const values = [
     nomor,
@@ -293,10 +163,9 @@ function createRekapDataRow(
     children: values.map((value, index) =>
       createCell({
         text:
-          jenis === "kelompok" || jenis === "pondok"
-            ? index === 1
-              ? `   ${value}`
-              : value
+          (jenis === "kelompok" || jenis === "pondok" || jenis === "panitia") &&
+          index === 1
+            ? `   ${value}`
             : value,
         width: widths[index],
         alignment: index === 1 ? AlignmentType.LEFT : AlignmentType.CENTER,
@@ -308,7 +177,7 @@ function createRekapDataRow(
   });
 }
 
-function createRekapSectionRow(title: string): TableRow {
+function createRekapSectionRow(title: string, shading = "DCE6F1"): TableRow {
   return new TableRow({
     cantSplit: true,
     children: [
@@ -319,7 +188,7 @@ function createRekapSectionRow(title: string): TableRow {
         alignment: AlignmentType.LEFT,
         bold: true,
         fontSize: FONT_SIZE_TABLE_HEADER,
-        shading: "DCE6F1",
+        shading,
         margins: {
           top: 90,
           bottom: 90,
@@ -331,16 +200,15 @@ function createRekapSectionRow(title: string): TableRow {
   });
 }
 
-function createRekapTotalRow(rekap: RekapitulasiBeritaAcara): TableRow {
-  const total = rekap.total;
-
+function createRekapTotalRow(label: string, total: RekapTotal): TableRow {
   return new TableRow({
     cantSplit: true,
     children: [
       createCell({
-        text: "TOTAL KESELURUHAN",
+        text: label,
         width: 24,
         columnSpan: 2,
+        alignment: AlignmentType.LEFT,
         bold: true,
         fontSize: FONT_SIZE_TABLE_HEADER,
         shading: "F9FAFB",
@@ -373,18 +241,42 @@ function createRekapTotalRow(rekap: RekapitulasiBeritaAcara): TableRow {
   });
 }
 
-function createRekapTableHeaderRows(): TableRow[] {
+function createRekapHeaderCell(
+  text: string,
+  width: number,
+  options: {
+    columnSpan?: number;
+    rowSpan?: number;
+  } = {},
+): TableCell {
+  return createCell({
+    text,
+    width,
+    bold: true,
+    fontSize: FONT_SIZE_TABLE_HEADER,
+    shading: "F3F4F6",
+    ...options,
+  });
+}
+
+function createRekapTableHeaderRows(namaKolom: string): TableRow[] {
   const headerRow1 = new TableRow({
     cantSplit: true,
     tableHeader: true,
     children: [
       createRekapHeaderCell("No.", 5, { rowSpan: 2 }),
-      createRekapHeaderCell("Desa / Kelas / Kelompok", 19, {
+      createRekapHeaderCell(namaKolom, 19, {
         rowSpan: 2,
       }),
-      createRekapHeaderCell("Kehadiran", 24, { columnSpan: 3 }),
-      createRekapHeaderCell("Izin", 16, { columnSpan: 2 }),
-      createRekapHeaderCell("Wajib Hadir", 16, { columnSpan: 2 }),
+      createRekapHeaderCell("Kehadiran", 24, {
+        columnSpan: 3,
+      }),
+      createRekapHeaderCell("Izin", 16, {
+        columnSpan: 2,
+      }),
+      createRekapHeaderCell("Wajib Hadir", 16, {
+        columnSpan: 2,
+      }),
       createRekapHeaderCell("Persentase Kehadiran", 20, {
         rowSpan: 2,
       }),
@@ -408,359 +300,162 @@ function createRekapTableHeaderRows(): TableRow[] {
   return [headerRow1, headerRow2];
 }
 
-function createRekapTableUmum(rekap: RekapitulasiBeritaAcara): Table | null {
-  const totalWajib =
-    rekap.perDesa.reduce((total, desa) => total + desa.totalWajib, 0) +
-    rekap.perMT.totalWajib;
+function createRekapTable(namaKolom: string, rows: TableRow[]): Table {
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: tableBorder,
+    rows: [...createRekapTableHeaderRows(namaKolom), ...rows],
+  });
+}
 
-  if (totalWajib <= 0) {
+function createRekapTableUmum(
+  rekap: RekapitulasiBeritaAcara,
+  includeTotal: boolean,
+): Table | null {
+  const totalUmum = rekap.perDesa.reduce(
+    (total, desa) => total + desa.totalWajib,
+    0,
+  );
+
+  if (totalUmum <= 0) {
     return null;
   }
 
-  const dataRows: TableRow[] = [createRekapSectionRow("UMUM")];
+  const rows: TableRow[] = [createRekapSectionRow("UMUM")];
+
   let nomor = 1;
 
   rekap.perDesa.forEach((desa) => {
-    dataRows.push(
-      createRekapDataRow(String(nomor++), desa.desa, desa, "desa"),
-    );
+    rows.push(createRekapDataRow(String(nomor++), desa.desa, desa, "desa"));
 
     desa.perKelompok.forEach((kelompok) => {
-      dataRows.push(
+      rows.push(
         createRekapDataRow("", kelompok.kelompok, kelompok, "kelompok"),
       );
     });
   });
 
-  if (rekap.perMT.totalWajib > 0) {
-    dataRows.push(
-      createRekapDataRow(String(nomor++), "MT", rekap.perMT, "mt"),
-    );
+  if (includeTotal) {
+    rows.push(createRekapTotalRow("TOTAL PESERTA", rekap.total));
   }
 
-  return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: tableBorder,
-    rows: [...createRekapTableHeaderRows(), ...dataRows],
-  });
+  return createRekapTable("Desa / Kelompok", rows);
 }
 
-function createRekapTablePondok(rekap: RekapitulasiBeritaAcara): Table | null {
-  const pondokAktif = rekap.perPondok.filter(
-    (kelas) => kelas.totalWajib > 0,
-  );
+function createRekapTablePondok(
+  rekap: RekapitulasiBeritaAcara,
+  includeTotal: boolean,
+): Table | null {
+  const pondokAktif = rekap.perPondok.filter((kelas) => kelas.totalWajib > 0);
 
   if (pondokAktif.length === 0) {
     return null;
   }
 
-  const dataRows: TableRow[] = [
-    createRekapSectionRow("PONDOK"),
-  ];
+  const rows: TableRow[] = [createRekapSectionRow("PONDOK", "E2EFDA")];
 
   pondokAktif.forEach((kelas, index) => {
-    dataRows.push(
-      createRekapDataRow(
-        String(index + 1),
-        kelas.kelompok,
-        kelas,
-        "pondok",
-      ),
+    rows.push(
+      createRekapDataRow(String(index + 1), kelas.kelompok, kelas, "pondok"),
     );
   });
 
-  return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: tableBorder,
-    rows: [...createRekapTableHeaderRows(), ...dataRows],
+  if (includeTotal) {
+    rows.push(createRekapTotalRow("TOTAL PESERTA", rekap.total));
+  }
+
+  return createRekapTable("Kelas Pondok", rows);
+}
+
+function createRekapTableMT(
+  rekap: RekapitulasiBeritaAcara,
+  includeTotal: boolean,
+): Table | null {
+  if (rekap.perMT.totalWajib <= 0) {
+    return null;
+  }
+
+  const rows: TableRow[] = [
+    createRekapSectionRow("MT", "FFF2CC"),
+    createRekapDataRow("1", "MT", rekap.perMT, "mt"),
+  ];
+
+  if (includeTotal) {
+    rows.push(createRekapTotalRow("TOTAL PESERTA", rekap.total));
+  }
+
+  return createRekapTable("Kelas", rows);
+}
+
+function createRekapTablePanitia(rekap: RekapitulasiBeritaAcara): Table | null {
+  const panitiaAktif = rekap.perPanitia.filter((sie) => sie.totalWajib > 0);
+
+  if (panitiaAktif.length === 0) {
+    return null;
+  }
+
+  const rows: TableRow[] = [createRekapSectionRow("PANITIA", "FCE4D6")];
+
+  panitiaAktif.forEach((sie, index) => {
+    rows.push(
+      createRekapDataRow(String(index + 1), sie.kelompok, sie, "panitia"),
+    );
   });
+
+  rows.push(createRekapTotalRow("TOTAL PANITIA", rekap.totalPanitia));
+
+  return createRekapTable("Sie Panitia", rows);
 }
 
 function createRekapTables(rekap: RekapitulasiBeritaAcara): Table[] {
-  const tables = [
-    createRekapTableUmum(rekap),
-    createRekapTablePondok(rekap),
-  ].filter((table): table is Table => table !== null);
+  // Tentukan kategori peserta yang benar-benar memiliki data.
+  const adaUmum = rekap.perDesa.some((desa) => desa.totalWajib > 0);
 
-  if (tables.length === 0) {
-    return [
-      new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        borders: tableBorder,
-        rows: [
-          ...createRekapTableHeaderRows(),
-          createRekapSectionRow("BELUM ADA DATA PESERTA"),
-        ],
-      }),
-    ];
+  const adaPondok = rekap.perPondok.some((kelas) => kelas.totalWajib > 0);
+
+  const adaMT = rekap.perMT.totalWajib > 0;
+
+  // Kategori peserta terakhir akan menampung total peserta.
+  const kategoriPesertaTerakhir = adaMT
+    ? "mt"
+    : adaPondok
+      ? "pondok"
+      : adaUmum
+        ? "umum"
+        : null;
+
+  const tableUmum = createRekapTableUmum(
+    rekap,
+    kategoriPesertaTerakhir === "umum",
+  );
+
+  const tablePondok = createRekapTablePondok(
+    rekap,
+    kategoriPesertaTerakhir === "pondok",
+  );
+
+  const tableMT = createRekapTableMT(rekap, kategoriPesertaTerakhir === "mt");
+
+  const tablePanitia = createRekapTablePanitia(rekap);
+
+  const tables = [tableUmum, tablePondok, tableMT, tablePanitia].filter(
+    (table): table is Table => table !== null,
+  );
+
+  if (tables.length > 0) {
+    return tables;
   }
 
-  return tables;
-}
-
-function createPemateriTable(pemateriList: PemateriRow[]): Table {
-  const validPemateri = pemateriList.filter(
-    (row) =>
-      row.waktu.trim() ||
-      row.materi.trim() ||
-      row.petugas.trim() ||
-      row.keterangan.trim(),
-  );
-
-  const rowsToRender =
-    validPemateri.length > 0
-      ? validPemateri
-      : [
-          { waktu: "", materi: "", petugas: "", keterangan: "" },
-          { waktu: "", materi: "", petugas: "", keterangan: "" },
-        ];
-
-  const header = new TableRow({
-    cantSplit: true,
-    tableHeader: true,
-    children: [
-      createCell({
-        text: "No.",
-        width: 6,
-        bold: true,
-        fontSize: FONT_SIZE_PEMATERI,
-        shading: "F3F4F6",
-        margins: cellMarginsPemateri,
-      }),
-      createCell({
-        text: "Waktu",
-        width: 16,
-        bold: true,
-        fontSize: FONT_SIZE_PEMATERI,
-        shading: "F3F4F6",
-        margins: cellMarginsPemateri,
-      }),
-      createCell({
-        text: "Materi",
-        width: 34,
-        bold: true,
-        fontSize: FONT_SIZE_PEMATERI,
-        shading: "F3F4F6",
-        margins: cellMarginsPemateri,
-      }),
-      createCell({
-        text: "Petugas",
-        width: 24,
-        bold: true,
-        fontSize: FONT_SIZE_PEMATERI,
-        shading: "F3F4F6",
-        margins: cellMarginsPemateri,
-      }),
-      createCell({
-        text: "Keterangan",
-        width: 20,
-        bold: true,
-        fontSize: FONT_SIZE_PEMATERI,
-        shading: "F3F4F6",
-        margins: cellMarginsPemateri,
-      }),
-    ],
-  });
-
-  const dataRows = rowsToRender.map(
-    (item, index) =>
-      new TableRow({
-        cantSplit: true,
-        children: [
-          createCell({
-            text: String(index + 1),
-            width: 6,
-            fontSize: FONT_SIZE_PEMATERI,
-            margins: cellMarginsPemateri,
-          }),
-          createCell({
-            text: item.waktu.trim() || "-",
-            width: 16,
-            fontSize: FONT_SIZE_PEMATERI,
-            margins: cellMarginsPemateri,
-          }),
-          createCell({
-            text: item.materi.trim() || "-",
-            width: 34,
-            alignment: AlignmentType.LEFT,
-            fontSize: FONT_SIZE_PEMATERI,
-            margins: cellMarginsPemateri,
-          }),
-          createCell({
-            text: item.petugas.trim() || "-",
-            width: 24,
-            alignment: AlignmentType.LEFT,
-            fontSize: FONT_SIZE_PEMATERI,
-            margins: cellMarginsPemateri,
-          }),
-          createCell({
-            text: item.keterangan.trim() || "-",
-            width: 20,
-            alignment: AlignmentType.LEFT,
-            fontSize: FONT_SIZE_PEMATERI,
-            margins: cellMarginsPemateri,
-          }),
-        ],
-      }),
-  );
-
-  return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: tableBorder,
-    rows: [header, ...dataRows],
-  });
-}
-
-function createInfaqTable(formData: BeritaAcaraFormData): Table {
-  const totalInfaq =
-    (formData.infaqAmplop || 0) +
-    (formData.infaqPpg || 0) +
-    (formData.infaqPresensi || 0);
-
-  const createInfaqRow = (label: string, nominal: number, bold = false) =>
-    new TableRow({
-      cantSplit: true,
-      children: [
-        new TableCell({
-          width: { size: 38, type: WidthType.PERCENTAGE },
-          borders: noBorder,
-          margins: { top: 20, bottom: 20, left: 0, right: 30 },
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.LEFT,
-              children: [
-                new TextRun({
-                  text: label,
-                  bold,
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_BODY,
-                }),
-              ],
-            }),
-          ],
-        }),
-        new TableCell({
-          width: { size: 4, type: WidthType.PERCENTAGE },
-          borders: noBorder,
-          margins: { top: 20, bottom: 20, left: 0, right: 30 },
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: ":",
-                  bold,
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_BODY,
-                }),
-              ],
-            }),
-          ],
-        }),
-        new TableCell({
-          width: { size: 58, type: WidthType.PERCENTAGE },
-          borders: underlineBorder,
-          margins: { top: 20, bottom: 20, left: 30, right: 30 },
-          verticalAlign: VerticalAlign.CENTER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.LEFT,
-              children: [
-                new TextRun({
-                  text: formatRupiahIndonesia(nominal),
-                  bold,
-                  font: FONT_FAMILY,
-                  size: FONT_SIZE_BODY,
-                }),
-              ],
-            }),
-          ],
-        }),
+  return [
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: tableBorder,
+      rows: [
+        ...createRekapTableHeaderRows("Kategori"),
+        createRekapSectionRow("BELUM ADA DATA REKAP"),
       ],
-    });
-
-  return new Table({
-    width: { size: 55, type: WidthType.PERCENTAGE },
-    borders: noBorder,
-    rows: [
-      createInfaqRow("Infaq Amplop", formData.infaqAmplop),
-      createInfaqRow("Infaq PPG", formData.infaqPpg),
-      createInfaqRow("Infaq Presensi", formData.infaqPresensi),
-      createInfaqRow("Jumlah", totalInfaq, true),
-    ],
-  });
-}
-
-function createTandaTanganTable(formData: BeritaAcaraFormData): Table {
-  const jabatanKyaiDisplay = formData.jabatanKyai || "KYAI DESA";
-
-  const createEmptyCell = (width: number) =>
-    new TableCell({
-      width: { size: width, type: WidthType.PERCENTAGE },
-      borders: noBorder,
-      children: [new Paragraph("")],
-    });
-
-  const createSignatureCell = (width: number, text: string, bold = false) =>
-    new TableCell({
-      width: { size: width, type: WidthType.PERCENTAGE },
-      borders: noBorder,
-      children: [
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new TextRun({
-              text,
-              bold,
-              font: FONT_FAMILY,
-              size: FONT_SIZE_BODY,
-            }),
-          ],
-        }),
-      ],
-    });
-
-  return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: noBorder,
-    rows: [
-      new TableRow({
-        cantSplit: true,
-        children: [
-          createEmptyCell(33),
-          createSignatureCell(34, "Mengetahui,"),
-          createEmptyCell(33),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
-          createSignatureCell(33, "Petugas,"),
-          createEmptyCell(34),
-          createSignatureCell(33, jabatanKyaiDisplay, true),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        height: { value: 1200, rule: HeightRule.ATLEAST },
-        children: [
-          createEmptyCell(33),
-          createEmptyCell(34),
-          createEmptyCell(33),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
-          createSignatureCell(33, formData.petugas.trim() || "", true),
-          createEmptyCell(34),
-          createSignatureCell(33, formData.kyaiDesa.trim() || "", true),
-        ],
-      }),
-    ],
-  });
+    }),
+  ];
 }
 
 export function formatTanggalBeritaAcara(tanggalRaw: string): string {
@@ -799,24 +494,18 @@ export function formatRentangTanggalBeritaAcara(
   return `${mulaiFormatted} sampai ${selesaiFormatted}`;
 }
 
-export function formatRupiahIndonesia(nominal: number): string {
-  const safeNumber = Number.isFinite(nominal) && nominal >= 0 ? nominal : 0;
-
-  return `Rp${safeNumber.toLocaleString("id-ID")}`;
-}
-
 export function sanitizeFileName(name: string): string {
   return name.replace(/[/\\?%*:|"<>]/g, "_").replace(/\s+/g, "_");
 }
 
-export async function generateBeritaAcaraDocx(
+async function generateDocx(
   kegiatan: BeritaAcaraKegiatan,
   rekap: RekapitulasiBeritaAcara,
-  formData: BeritaAcaraFormData,
+  orientation: (typeof PageOrientation)[keyof typeof PageOrientation],
 ): Promise<Blob> {
   const titleParagraph = new Paragraph({
     alignment: AlignmentType.CENTER,
-    spacing: { after: 180 },
+    spacing: { after: 100 },
     children: [
       new TextRun({
         text: "BERITA ACARA",
@@ -827,69 +516,56 @@ export async function generateBeritaAcaraDocx(
     ],
   });
 
-  const tanggalText = formatRentangTanggalBeritaAcara(
-    kegiatan.tanggal_mulai,
-    kegiatan.tanggal_selesai,
-  );
-
-  const identitasTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: noBorder,
-    rows: [
-      createInfoRow("Acara", kegiatan.nama || "-"),
-      createInfoRow("Hari/Tanggal", tanggalText),
-      createInfoRow("Tempat", kegiatan.lokasi || "-"),
-      createInfoRow("Pembawa Acara", formData.pembawaAcara || "-"),
+  const kegiatanParagraph = new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: { after: 240 },
+    children: [
+      new TextRun({
+        text: kegiatan.nama || "-",
+        bold: true,
+        font: FONT_FAMILY,
+        size: FONT_SIZE_HEADING,
+      }),
     ],
   });
 
   const rekapTables = createRekapTables(rekap);
-  const pemateriTable = createPemateriTable(formData.pemateriList);
-  const infaqTable = createInfaqTable(formData);
-  const tandaTanganTable = createTandaTanganTable(formData);
 
   const doc = new Document({
     sections: [
       {
         properties: {
           page: {
-            size: {
-              orientation: PageOrientation.PORTRAIT,
-            },
-            margin: {
-              top: 1134,
-              bottom: 1134,
-              left: 1134,
-              right: 1134,
-            },
+            size: { orientation },
+            margin:
+              orientation === PageOrientation.LANDSCAPE
+                ? {
+                    top: 850,
+                    bottom: 850,
+                    left: 850,
+                    right: 850,
+                  }
+                : {
+                    top: 1134,
+                    bottom: 1134,
+                    left: 1134,
+                    right: 1134,
+                  },
           },
         },
         children: [
           titleParagraph,
-          identitasTable,
-          new Paragraph({ spacing: { before: 120 } }),
+          kegiatanParagraph,
           ...rekapTables.flatMap((table, index) =>
             index === 0
               ? [table]
-              : [new Paragraph({ spacing: { before: 120 } }), table],
+              : [
+                  new Paragraph({
+                    spacing: { before: 180 },
+                  }),
+                  table,
+                ],
           ),
-          new Paragraph({
-            keepNext: true,
-            spacing: { before: 160, after: 60 },
-            children: [
-              new TextRun({
-                text: "PEMATERI",
-                bold: true,
-                font: FONT_FAMILY,
-                size: FONT_SIZE_HEADING,
-              }),
-            ],
-          }),
-          pemateriTable,
-          new Paragraph({ spacing: { before: 120 } }),
-          infaqTable,
-          new Paragraph({ spacing: { before: 160 } }),
-          tandaTanganTable,
         ],
       },
     ],
@@ -898,12 +574,25 @@ export async function generateBeritaAcaraDocx(
   return await Packer.toBlob(doc);
 }
 
+export async function generateBeritaAcaraDocx(
+  kegiatan: BeritaAcaraKegiatan,
+  rekap: RekapitulasiBeritaAcara,
+): Promise<Blob> {
+  return generateDocx(kegiatan, rekap, PageOrientation.PORTRAIT);
+}
+
+export async function generateRekapBeritaAcaraDocx(
+  kegiatan: BeritaAcaraKegiatan,
+  rekap: RekapitulasiBeritaAcara,
+): Promise<Blob> {
+  return generateDocx(kegiatan, rekap, PageOrientation.LANDSCAPE);
+}
+
 export async function downloadBeritaAcaraDocxFile(
   kegiatan: BeritaAcaraKegiatan,
   rekap: RekapitulasiBeritaAcara,
-  formData: BeritaAcaraFormData,
 ): Promise<void> {
-  const blob = await generateBeritaAcaraDocx(kegiatan, rekap, formData);
+  const blob = await generateRekapBeritaAcaraDocx(kegiatan, rekap);
 
   const safeKegiatan = sanitizeFileName(kegiatan.nama || "Kegiatan");
 

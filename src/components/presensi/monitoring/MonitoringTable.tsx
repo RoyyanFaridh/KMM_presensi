@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import type { MonitoringPeserta } from "../../../backend/presensi/types";
 
@@ -27,6 +28,10 @@ type Props = {
 };
 
 const PER_PAGE_OPTIONS = [10, 25, 50, 100];
+
+function getMonitoringKey(item: MonitoringPeserta) {
+  return `${item.kategori ?? "peserta"}:${item.mudamudi_id}`;
+}
 
 function getInitials(nama: string) {
   return nama
@@ -114,7 +119,7 @@ function TimeLabel({ waktu }: { waktu: string | null }) {
 
 function RowNumber({ value }: { value: number }) {
   return (
-    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-gray-100 px-1 text-ui-sm font-normal tabular-nums text-gray-500 transition-colors group-hover:bg-light-green group-hover:text-primary-green">
+    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-gray-100 px-1 text-ui-sm font-medium tabular-nums text-gray-500 transition-colors group-hover:bg-light-green group-hover:text-primary-green">
       {value}
     </span>
   );
@@ -125,7 +130,7 @@ function DetailItem({
   children,
 }: {
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="min-w-0 rounded-lg bg-main-bg px-2.5 py-1.5">
@@ -140,25 +145,11 @@ function DetailItem({
   );
 }
 
-function CategoryBadge({
-  kategori,
-}: {
-  kategori: MonitoringPeserta["kategori"];
-}) {
-  const isPanitia = kategori === "panitia";
-
-  return (
-    <Badge variant={isPanitia ? "info" : "neutral"} size="sm">
-      {isPanitia ? "Panitia" : "Peserta"}
-    </Badge>
-  );
-}
-
 function EmptyMonitoringState() {
   return (
     <EmptyState
-      title="Tidak ada data peserta"
-      description="Belum ada peserta yang cocok dengan filter atau pencarian saat ini."
+      title="Tidak ada data anggota"
+      description="Belum ada anggota yang cocok dengan filter atau pencarian saat ini."
     />
   );
 }
@@ -171,12 +162,12 @@ function EmptyMobileList() {
           <JamaahIcon className="h-4 w-4" />
         </span>
 
-        <p className="text-ui-lg font-bold text-primary-text">
-          Tidak ada data peserta
+        <p className="text-ui-base font-bold text-primary-text">
+          Tidak ada data anggota
         </p>
 
         <p className="mt-1 text-ui-sm leading-4 text-secondary-text">
-          Belum ada peserta yang cocok dengan filter atau pencarian saat ini.
+          Belum ada anggota yang cocok dengan filter atau pencarian saat ini.
         </p>
       </div>
     </div>
@@ -200,13 +191,13 @@ function MobileList({
 
   return (
     <div className="md:hidden">
-      <ul aria-label="Daftar peserta monitoring" className="space-y-2">
+      <ul aria-label="Daftar anggota monitoring" className="space-y-2">
         {data.map((item, index) => {
           const avatarColor = getAvatarColor(item.nama);
 
           return (
             <li
-              key={item.mudamudi_id}
+              key={getMonitoringKey(item)}
               className="overflow-hidden rounded-xl border border-border-green bg-card-bg shadow-xs transition-shadow hover:shadow-sm motion-reduce:transition-none"
             >
               <div className="p-3">
@@ -220,17 +211,11 @@ function MobileList({
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="mb-0.5 flex items-center gap-1.5">
-                      <span className="text-ui-xs font-semibold uppercase tracking-wider text-primary-green">
-                        {item.kategori === "panitia" ? "Panitia" : "Peserta"}
-                      </span>
+                    <p className="mb-0.5 text-ui-xs font-medium text-secondary-text">
+                      #{String(startIndex + index + 1).padStart(2, "0")}
+                    </p>
 
-                      <span className="text-ui-xs text-secondary-text">
-                        #{String(startIndex + index + 1).padStart(2, "0")}
-                      </span>
-                    </div>
-
-                    <h3 className="wrap-break-word text-ui-lg font-bold leading-5 text-primary-text">
+                    <h3 className="wrap-break-word text-ui-base font-bold leading-5 text-primary-text">
                       {item.nama}
                     </h3>
                   </div>
@@ -258,10 +243,6 @@ function MobileList({
                     <span className="block truncate">
                       {item.kelompok || "-"}
                     </span>
-                  </DetailItem>
-
-                  <DetailItem label="Jenis">
-                    <CategoryBadge kategori={item.kategori} />
                   </DetailItem>
 
                   <DetailItem label="Kelas">
@@ -310,28 +291,22 @@ function MobileList({
         <span className="font-semibold tabular-nums text-primary-text">
           {data.length}
         </span>{" "}
-        peserta
+        anggota
       </p>
     </div>
   );
 }
 
-export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
+export default function MonitoringTable({
+  peserta,
+  onDetail,
+  onEdit,
+}: Props) {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(25);
 
-  const totalPages = Math.ceil(peserta.length / itemsPerPage);
-
-  useEffect(() => {
-    if (totalPages === 0) {
-      setCurrentPage(1);
-      return;
-    }
-
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
+  const totalData = peserta.length;
+  const totalPages = Math.ceil(totalData / itemsPerPage);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -341,13 +316,26 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
     setCurrentPage(1);
   }, [itemsPerPage]);
 
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
+  useEffect(() => {
+    if (totalPages === 0) {
+      if (currentPage !== 1) setCurrentPage(1);
+      return;
+    }
 
-  const paginatedPeserta = peserta.slice(startIndex, endIndex);
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const startIndex = (currentPage - 1) * itemsPerPage;
+
+  const paginatedPeserta = peserta.slice(
+    startIndex,
+    startIndex + itemsPerPage,
+  );
 
   function goToPage(page: number) {
-    if (page < 1 || page > totalPages) return;
+    if (page < 1 || page > totalPages || page === currentPage) return;
 
     setCurrentPage(page);
 
@@ -355,6 +343,10 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
       top: 0,
       behavior: "smooth",
     });
+  }
+
+  function handleItemsPerPageChange(value: number) {
+    setItemsPerPage(value);
   }
 
   const columns: DataTableColumn<MonitoringPeserta>[] = [
@@ -367,8 +359,8 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
     },
     {
       key: "nama",
-      header: "Nama Peserta",
-      headerClassName: "w-[22%] text-center",
+      header: "Nama Anggota",
+      headerClassName: "w-[24%] text-center",
       className: "text-left align-middle",
       cell: (item) => {
         const avatarColor = getAvatarColor(item.nama);
@@ -383,7 +375,7 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
               {getInitials(item.nama) || "?"}
             </div>
 
-            <span className="wrap-break-word text-ui-lg font-semibold leading-5 text-primary-text">
+            <span className="wrap-break-word text-ui-sm font-semibold leading-5 text-primary-text">
               {item.nama}
             </span>
           </div>
@@ -393,29 +385,22 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
     {
       key: "desa",
       header: "Desa",
-      headerClassName: "w-[11%] text-center",
-      className: "text-center align-middle text-ui-lg",
+      headerClassName: "w-[12%] text-center",
+      className: "text-center align-middle text-ui-sm",
       cell: (item) => item.desa || "-",
     },
     {
       key: "kelompok",
       header: "Kelompok",
-      headerClassName: "w-[12%] text-center",
-      className: "text-center align-middle text-ui-lg",
+      headerClassName: "w-[13%] text-center",
+      className: "text-center align-middle text-ui-sm",
       cell: (item) => item.kelompok || "-",
-    },
-    {
-      key: "kategori",
-      header: "Jenis",
-      headerClassName: "w-[10%] text-center",
-      className: "text-center align-middle",
-      cell: (item) => <CategoryBadge kategori={item.kategori} />,
     },
     {
       key: "kelas",
       header: "Kelas",
-      headerClassName: "w-[8%] text-center",
-      className: "text-center align-middle text-ui-lg",
+      headerClassName: "w-[9%] text-center",
+      className: "text-center align-middle text-ui-sm",
       cell: (item) => item.kelas || "-",
     },
     {
@@ -482,7 +467,7 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
   ];
 
   return (
-    <section aria-label="Daftar peserta monitoring" className="min-w-0">
+    <section aria-label="Daftar anggota monitoring" className="min-w-0">
       <div className="flex items-center justify-between gap-3 border-b border-border-green px-3 py-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border-green bg-light-green text-primary-green">
@@ -490,19 +475,20 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
           </div>
 
           <div className="min-w-0">
-            <h2 className="text-ui-lg font-bold tracking-tight text-primary-text">
-              Daftar Peserta Monitoring
+            <h2 className="text-ui-base font-bold tracking-tight text-primary-text">
+              Daftar Monitoring
             </h2>
 
-            <p className="mt-0.5 text-ui-sm leading-4 text-secondary-text">
-              Data peserta dan informasi presensi kegiatan
+            <p className="mt-0.5 text-ui-xs leading-4 text-secondary-text">
+              Data anggota dan informasi presensi kegiatan
             </p>
           </div>
         </div>
 
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-green bg-main-bg px-2.5 py-1 text-ui-sm font-medium text-primary-text">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-green bg-main-bg px-2.5 py-1 text-ui-xs font-medium text-primary-text">
           <span className="h-1.5 w-1.5 rounded-full bg-primary-green" />
-          {peserta.length} Peserta
+          <span className="tabular-nums">{totalData}</span>
+          Terdata
         </span>
       </div>
 
@@ -510,9 +496,9 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
         <DataTable<MonitoringPeserta>
           columns={columns}
           data={paginatedPeserta}
-          keyExtractor={(item) => item.mudamudi_id}
+          keyExtractor={getMonitoringKey}
           emptyState={<EmptyMonitoringState />}
-          caption="Daftar peserta monitoring presensi"
+          caption="Daftar anggota monitoring presensi"
           className="rounded-none border-0 shadow-none"
         />
       </div>
@@ -532,7 +518,7 @@ export default function MonitoringTable({ peserta, onDetail, onEdit }: Props) {
           totalPages={totalPages}
           itemsPerPage={itemsPerPage}
           perPageOptions={PER_PAGE_OPTIONS}
-          onItemsPerPageChange={setItemsPerPage}
+          onItemsPerPageChange={handleItemsPerPageChange}
           onGoToPage={goToPage}
         />
       </footer>

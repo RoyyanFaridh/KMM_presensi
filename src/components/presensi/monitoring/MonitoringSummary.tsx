@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import {
   Card,
@@ -17,6 +17,7 @@ type PesertaSummary = {
   status: string | null;
   jenis_kelamin: string | null;
   jenjang?: string | null;
+  kategori?: "peserta" | "panitia" | null;
 };
 
 type Props = {
@@ -48,7 +49,7 @@ type StatusCardConfig = {
 };
 
 function formatNumber(value: number) {
-  return value.toLocaleString("id-ID");
+  return Math.max(0, value).toLocaleString("id-ID");
 }
 
 function formatPercentage(value: number) {
@@ -61,8 +62,14 @@ function getPercentage(value: number, total: number) {
   return total > 0 ? (value / total) * 100 : 0;
 }
 
+function normalizeText(value: string | null | undefined) {
+  return String(value ?? "")
+    .trim()
+    .toLocaleLowerCase("id");
+}
+
 function getStatusKey(status: string | null): StatusKey {
-  switch (status) {
+  switch (normalizeText(status)) {
     case "hadir":
       return "hadir";
     case "terlambat":
@@ -73,9 +80,20 @@ function getStatusKey(status: string | null): StatusKey {
       return "sakit";
     case "alpa":
       return "alpa";
+    case "belum hadir":
+    case "belum_hadir":
+      return "belum_hadir";
     default:
       return "belum_hadir";
   }
+}
+
+function getKategori(item: PesertaSummary): "peserta" | "panitia" {
+  return item.kategori === "panitia" ? "panitia" : "peserta";
+}
+
+function getJenjang(item: PesertaSummary) {
+  return item.jenjang?.trim() || "Tanpa Jenjang";
 }
 
 const STATUS_CONFIG: StatusCardConfig[] = [
@@ -127,17 +145,25 @@ function getJenjangList(
   peserta: PesertaSummary[],
   jenjangSasaran: string[] | null,
 ) {
-  if (jenjangSasaran && jenjangSasaran.length > 0) {
-    return [...new Set(jenjangSasaran)];
-  }
-
   const jenjangSet = new Set<string>();
 
   for (const item of peserta) {
-    jenjangSet.add(item.jenjang?.trim() || "Belum Diisi");
+    jenjangSet.add(getJenjang(item));
   }
 
-  return Array.from(jenjangSet).sort((a, b) => a.localeCompare(b, "id"));
+  if (jenjangSasaran) {
+    for (const jenjang of jenjangSasaran) {
+      if (jenjang?.trim()) {
+        jenjangSet.add(jenjang.trim());
+      }
+    }
+  }
+
+  return Array.from(jenjangSet).sort((a, b) => {
+    if (a === "Tanpa Jenjang") return 1;
+    if (b === "Tanpa Jenjang") return -1;
+    return a.localeCompare(b, "id");
+  });
 }
 
 function BreakdownRow({
@@ -190,7 +216,7 @@ function StatusCard({
           type="button"
           onClick={onClick}
           aria-label={`Lihat rincian ${config.label}`}
-          className="w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-green"
+          className="w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-green"
         >
           <div className="flex items-center justify-between gap-1.5">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -245,19 +271,24 @@ function StatusDetailModal({
   );
 
   const totalLakiLaki = pesertaStatus.filter(
-    (item) => item.jenis_kelamin === "Laki-laki",
+    (item) => normalizeText(item.jenis_kelamin) === "laki-laki",
   ).length;
 
   const totalPerempuan = pesertaStatus.filter(
-    (item) => item.jenis_kelamin === "Perempuan",
+    (item) => normalizeText(item.jenis_kelamin) === "perempuan",
+  ).length;
+
+  const totalPesertaStatus = pesertaStatus.filter(
+    (item) => getKategori(item) === "peserta",
+  ).length;
+
+  const totalPanitiaStatus = pesertaStatus.filter(
+    (item) => getKategori(item) === "panitia",
   ).length;
 
   const jenjangCounts = jenjangList.map((jenjang) => ({
     jenjang,
-    jumlah: pesertaStatus.filter((item) => {
-      const nilaiJenjang = item.jenjang?.trim() || "Belum Diisi";
-      return nilaiJenjang === jenjang;
-    }).length,
+    jumlah: pesertaStatus.filter((item) => getJenjang(item) === jenjang).length,
   }));
 
   const percentage = getPercentage(totalStatus, totalPeserta);
@@ -270,7 +301,6 @@ function StatusDetailModal({
     >
       <div className="max-h-[min(78dvh,36rem)] overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
         <div className="space-y-4">
-          {/* Header */}
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-start gap-2.5">
               <span
@@ -283,7 +313,7 @@ function StatusDetailModal({
                   Rincian {config.label}
                 </h3>
                 <p className="mt-0.5 text-ui-xs leading-4 text-secondary-text">
-                  Ringkasan peserta berdasarkan kategori.
+                  Distribusi kehadiran berdasarkan kategori anggota.
                 </p>
               </div>
             </div>
@@ -298,7 +328,6 @@ function StatusDetailModal({
             </IconButton>
           </div>
 
-          {/* Total status */}
           <div className="flex items-center justify-between gap-3 rounded-xl border border-border-green/60 bg-light-green px-3.5 py-3">
             <div>
               <p className="text-ui-xs font-medium text-secondary-text">
@@ -316,7 +345,30 @@ function StatusDetailModal({
             </Badge>
           </div>
 
-          {/* Jenis kelamin */}
+          <section className="space-y-2">
+            <h4 className="text-ui-sm font-semibold text-primary-text">
+              Kategori Anggota
+            </h4>
+
+            <div className="overflow-hidden rounded-lg border border-border-green px-3">
+              <BreakdownRow
+                label="Peserta"
+                value={totalPesertaStatus}
+                total={totalStatus}
+                color="text-primary-green"
+              />
+
+              <div className="border-t border-border-green" />
+
+              <BreakdownRow
+                label="Panitia"
+                value={totalPanitiaStatus}
+                total={totalStatus}
+                color="text-amber-700"
+              />
+            </div>
+          </section>
+
           <section className="space-y-2">
             <div className="flex items-center gap-2">
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-light-green">
@@ -332,7 +384,7 @@ function StatusDetailModal({
               <BreakdownRow
                 label="Laki-laki"
                 value={totalLakiLaki}
-                total={totalPeserta}
+                total={totalStatus}
                 color="text-blue-700"
               />
 
@@ -341,13 +393,12 @@ function StatusDetailModal({
               <BreakdownRow
                 label="Perempuan"
                 value={totalPerempuan}
-                total={totalPeserta}
+                total={totalStatus}
                 color="text-pink-600"
               />
             </div>
           </section>
 
-          {/* Jenjang */}
           <section className="space-y-2">
             <h4 className="text-ui-sm font-semibold text-primary-text">
               Jenjang
@@ -364,7 +415,7 @@ function StatusDetailModal({
                     <BreakdownRow
                       label={item.jenjang}
                       value={item.jumlah}
-                      total={totalPeserta}
+                      total={totalStatus}
                       color={config.color}
                     />
                   </div>
@@ -396,15 +447,36 @@ export default function MonitoringSummary({
   const [selectedStatus, setSelectedStatus] = useState<StatusKey | null>(null);
 
   const safeTotal = Math.max(0, totalPeserta);
-  const jenjangList = getJenjangList(peserta, jenjangSasaran);
 
-  const totalLakiLaki = peserta.filter(
-    (item) => item.jenis_kelamin === "Laki-laki",
-  ).length;
+  const summary = useMemo(() => {
+    const totalLakiLaki = peserta.filter(
+      (item) => normalizeText(item.jenis_kelamin) === "laki-laki",
+    ).length;
 
-  const totalPerempuan = peserta.filter(
-    (item) => item.jenis_kelamin === "Perempuan",
-  ).length;
+    const totalPerempuan = peserta.filter(
+      (item) => normalizeText(item.jenis_kelamin) === "perempuan",
+    ).length;
+
+    const totalPesertaKategori = peserta.filter(
+      (item) => getKategori(item) === "peserta",
+    ).length;
+
+    const totalPanitiaKategori = peserta.filter(
+      (item) => getKategori(item) === "panitia",
+    ).length;
+
+    return {
+      totalLakiLaki,
+      totalPerempuan,
+      totalPesertaKategori,
+      totalPanitiaKategori,
+    };
+  }, [peserta]);
+
+  const jenjangList = useMemo(
+    () => getJenjangList(peserta, jenjangSasaran),
+    [peserta, jenjangSasaran],
+  );
 
   const statusTotals: Record<StatusKey, number> = {
     hadir: totalHadir,
@@ -421,55 +493,90 @@ export default function MonitoringSummary({
 
   return (
     <section aria-label="Ringkasan presensi" className="min-w-0 space-y-3">
-      {/* Ringkasan peserta */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Card className="border-primary-green/20 bg-light-green">
-          <CardBody className="p-2.5 sm:p-3">
-            <p className="text-ui-xs font-medium text-primary-green">
-              Total Generus
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+        <Card className="col-span-2 border-primary-green/20 bg-light-green sm:col-span-1 sm:row-span-2">
+          <CardBody className="flex h-full min-h-20 flex-col justify-center p-3 sm:min-h-0 sm:p-4">
+            <p className="text-ui-xs font-semibold text-primary-green sm:text-ui-sm">
+              Total Terdata
             </p>
-            <p className="mt-1.5 text-xl font-bold leading-none tabular-nums text-primary-green sm:text-2xl">
+
+            <p className="mt-2 text-2xl font-bold leading-none tabular-nums text-primary-green sm:text-3xl">
               {formatNumber(safeTotal)}
+            </p>
+
+            <p className="mt-1 text-ui-xs text-primary-green/80">
+              Peserta dan panitia
             </p>
           </CardBody>
         </Card>
 
         <Card>
-          <CardBody className="p-2.5 sm:p-3">
+          <CardBody className="flex h-full min-h-20 flex-col justify-center p-2.5 sm:p-3">
+            <p className="text-ui-xs font-medium text-secondary-text">
+              Peserta
+            </p>
+
+            <p className="mt-1.5 text-xl font-bold leading-none tabular-nums text-primary-text sm:text-2xl">
+              {formatNumber(summary.totalPesertaKategori)}
+            </p>
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardBody className="flex h-full min-h-20 flex-col justify-center p-2.5 sm:p-3">
             <div className="flex items-center gap-1">
               <MaleIcon className="h-3.5 w-3.5 shrink-0 text-blue-700" />
               <p className="truncate text-ui-xs font-medium text-secondary-text">
                 Laki-laki
               </p>
             </div>
+
             <p className="mt-1.5 text-xl font-bold leading-none tabular-nums text-blue-700 sm:text-2xl">
-              {formatNumber(totalLakiLaki)}
+              {formatNumber(summary.totalLakiLaki)}
             </p>
+
             <p className="mt-1 text-ui-xs text-secondary-text">
-              {formatPercentage(getPercentage(totalLakiLaki, safeTotal))}
+              {formatPercentage(
+                getPercentage(summary.totalLakiLaki, safeTotal),
+              )}
             </p>
           </CardBody>
         </Card>
 
         <Card>
-          <CardBody className="p-2.5 sm:p-3">
+          <CardBody className="flex h-full min-h-20 flex-col justify-center p-2.5 sm:p-3">
+            <p className="text-ui-xs font-medium text-secondary-text">
+              Panitia
+            </p>
+
+            <p className="mt-1.5 text-xl font-bold leading-none tabular-nums text-primary-text sm:text-2xl">
+              {formatNumber(summary.totalPanitiaKategori)}
+            </p>
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardBody className="flex h-full min-h-20 flex-col justify-center p-2.5 sm:p-3">
             <div className="flex items-center gap-1">
               <FemaleIcon className="h-3.5 w-3.5 shrink-0 text-pink-600" />
               <p className="truncate text-ui-xs font-medium text-secondary-text">
                 Perempuan
               </p>
             </div>
+
             <p className="mt-1.5 text-xl font-bold leading-none tabular-nums text-pink-600 sm:text-2xl">
-              {formatNumber(totalPerempuan)}
+              {formatNumber(summary.totalPerempuan)}
             </p>
+
             <p className="mt-1 text-ui-xs text-secondary-text">
-              {formatPercentage(getPercentage(totalPerempuan, safeTotal))}
+              {formatPercentage(
+                getPercentage(summary.totalPerempuan, safeTotal),
+              )}
             </p>
           </CardBody>
         </Card>
       </div>
 
-      {/* Distribusi presensi */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div>

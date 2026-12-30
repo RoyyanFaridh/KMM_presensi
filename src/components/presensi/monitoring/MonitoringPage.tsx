@@ -7,9 +7,9 @@ import {
   updatePresensiStatus,
 } from "../../../backend/presensi/actions";
 
-import { Kegiatan } from "../../../backend/kegiatan/types";
+import type { Kegiatan } from "../../../backend/kegiatan/types";
 
-import {
+import type {
   MonitoringPeserta,
   MonitoringPresensi,
   PresensiStatus,
@@ -44,6 +44,8 @@ type MonitoringResult =
       data: MonitoringPresensi;
       error?: never;
     };
+
+type KategoriFilter = "semua" | "peserta" | "panitia";
 
 const STATUS_OPTIONS = [
   "Hadir",
@@ -83,6 +85,10 @@ function getUniqueSortedValues(
         .filter((value): value is string => Boolean(value)),
     ),
   ].sort((a, b) => a.localeCompare(b, "id"));
+}
+
+function getMonitoringKey(peserta: MonitoringPeserta) {
+  return `${peserta.kategori ?? "peserta"}:${peserta.mudamudi_id}`;
 }
 
 function calculateTotals(peserta: MonitoringPeserta[]) {
@@ -125,6 +131,92 @@ function calculateTotals(peserta: MonitoringPeserta[]) {
   return totals;
 }
 
+function CategoryFilter({
+  value,
+  onChange,
+  totalPeserta,
+  totalPanitia,
+}: {
+  value: KategoriFilter;
+  onChange: (value: KategoriFilter) => void;
+  totalPeserta: number;
+  totalPanitia: number;
+}) {
+  const options: {
+    value: KategoriFilter;
+    label: string;
+    count: number;
+  }[] = [
+    {
+      value: "semua",
+      label: "Semua",
+      count: totalPeserta + totalPanitia,
+    },
+    {
+      value: "peserta",
+      label: "Peserta",
+      count: totalPeserta,
+    },
+    {
+      value: "panitia",
+      label: "Panitia",
+      count: totalPanitia,
+    },
+  ];
+
+  return (
+    <div
+      className="flex min-w-0 flex-wrap items-center gap-1.5"
+      aria-label="Filter kategori anggota"
+    >
+      {options.map((option) => {
+        const active = value === option.value;
+
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange(option.value)}
+            aria-pressed={active}
+            className={[
+              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-ui-sm font-medium transition",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-green/30",
+              active
+                ? "border-primary-green bg-light-green text-primary-green"
+                : "border-border-green bg-white text-secondary-text hover:bg-main-bg",
+            ].join(" ")}
+          >
+            <span>{option.label}</span>
+            <span
+              className={[
+                "rounded-md px-1.5 py-0.5 text-ui-xs tabular-nums",
+                active
+                  ? "bg-primary-green/10 text-primary-green"
+                  : "bg-main-bg text-secondary-text",
+              ].join(" ")}
+            >
+              {option.count.toLocaleString("id-ID")}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function LoadingState({ message }: { message: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-2xl border border-border-green bg-white p-6 text-center shadow-xs"
+    >
+      <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
+      <p className="mt-3 text-ui-sm text-secondary-text">{message}</p>
+    </div>
+  );
+}
+
 export default function MonitoringPage({ kegiatan }: Props) {
   const [selectedKegiatanId, setSelectedKegiatanId] = useState<number | null>(
     null,
@@ -145,6 +237,8 @@ export default function MonitoringPage({ kegiatan }: Props) {
   const [selectedJenjang, setSelectedJenjang] = useState<string[]>([]);
   const [selectedAsalPeserta, setSelectedAsalPeserta] = useState<string[]>([]);
   const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
+  const [selectedKategori, setSelectedKategori] =
+    useState<KategoriFilter>("semua");
 
   const [showBeritaAcara, setShowBeritaAcara] = useState(false);
 
@@ -169,6 +263,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
     setSelectedJenjang([]);
     setSelectedAsalPeserta([]);
     setSelectedStatus([]);
+    setSelectedKategori("semua");
   }
 
   async function loadMonitoring(
@@ -190,11 +285,13 @@ export default function MonitoringPage({ kegiatan }: Props) {
 
       if ("error" in result && result.error) {
         setError(result.error);
+        setData(null);
         return;
       }
 
       if (!result.data) {
         setError("Data monitoring tidak ditemukan.");
+        setData(null);
         return;
       }
 
@@ -203,13 +300,13 @@ export default function MonitoringPage({ kegiatan }: Props) {
       )[0];
 
       setSelectedKegiatanSesiId(kegiatanSesiId ?? sesiPertama?.id ?? null);
-
       setData(result.data);
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
 
       console.error("Gagal memuat monitoring:", err);
       setError("Terjadi kesalahan saat memuat data monitoring.");
+      setData(null);
     } finally {
       if (requestId === requestIdRef.current) {
         setLoading(false);
@@ -225,6 +322,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
     setSelectedKegiatanId(kegiatanId);
     setSelectedKegiatanSesiId(null);
     setData(null);
+    setLoading(false);
     setError("");
     setShowBeritaAcara(false);
 
@@ -246,6 +344,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
     }
 
     setSelectedKegiatanSesiId(kegiatanSesiId);
+    setData(null);
     setDetailPeserta(null);
     setEditPeserta(null);
     setEditError("");
@@ -299,7 +398,9 @@ export default function MonitoringPage({ kegiatan }: Props) {
     if (!editPeserta || selectedKegiatanId === null || editLoading) return;
 
     const pesertaId = editPeserta.mudamudi_id;
+    const pesertaKey = getMonitoringKey(editPeserta);
     const kegiatanId = selectedKegiatanId;
+    const sesiId = selectedKegiatanSesiId;
 
     setEditLoading(true);
     setEditError("");
@@ -311,7 +412,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
         mudamudiId: pesertaId,
         status,
         keterangan,
-        kegiatanSesiId: selectedKegiatanSesiId,
+        kegiatanSesiId: sesiId,
       });
 
       if (!result.success) {
@@ -330,7 +431,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
         if (!current) return current;
 
         const peserta: MonitoringPeserta[] = current.peserta.map((item) =>
-          item.mudamudi_id === updated.mudamudiId
+          getMonitoringKey(item) === pesertaKey
             ? {
                 ...item,
                 presensi_id: updated.presensiId,
@@ -403,6 +504,15 @@ export default function MonitoringPage({ kegiatan }: Props) {
     );
   }, [data]);
 
+  const kategoriCounts = useMemo(() => {
+    const peserta = data?.peserta ?? [];
+
+    return {
+      peserta: peserta.filter((item) => item.kategori !== "panitia").length,
+      panitia: peserta.filter((item) => item.kategori === "panitia").length,
+    };
+  }, [data]);
+
   const filteredPeserta = useMemo(() => {
     if (!data) return [];
 
@@ -411,6 +521,12 @@ export default function MonitoringPage({ kegiatan }: Props) {
     return data.peserta.filter((peserta) => {
       const cocokPencarian =
         !keyword || peserta.nama.toLocaleLowerCase("id").includes(keyword);
+
+      const cocokKategori =
+        selectedKategori === "semua" ||
+        (selectedKategori === "panitia"
+          ? peserta.kategori === "panitia"
+          : peserta.kategori !== "panitia");
 
       const cocokDesa =
         selectedDesa.length === 0 ||
@@ -440,6 +556,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
 
       return (
         cocokPencarian &&
+        cocokKategori &&
         cocokDesa &&
         cocokKelompok &&
         cocokKelas &&
@@ -451,6 +568,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
   }, [
     data,
     search,
+    selectedKategori,
     selectedDesa,
     selectedKelompok,
     selectedKelas,
@@ -470,12 +588,22 @@ export default function MonitoringPage({ kegiatan }: Props) {
   const canDownloadBeritaAcara =
     Boolean(data) && !loading && !error && Boolean(selectedKegiatan);
 
+  const hasActiveFilter =
+    selectedKategori !== "semua" ||
+    selectedDesa.length > 0 ||
+    selectedKelompok.length > 0 ||
+    selectedKelas.length > 0 ||
+    selectedJenjang.length > 0 ||
+    selectedAsalPeserta.length > 0 ||
+    selectedStatus.length > 0 ||
+    search.trim().length > 0;
+
   return (
     <PageContainer className="sikema-ui-match gap-4 py-5">
       <PageHeader
         eyebrow="Presensi"
         title="Monitoring Presensi"
-        description="Pantau dan kelola kehadiran peserta berdasarkan kegiatan."
+        description="Pantau dan kelola kehadiran peserta maupun panitia berdasarkan kegiatan."
         actions={
           canDownloadBeritaAcara ? (
             <Button
@@ -501,16 +629,20 @@ export default function MonitoringPage({ kegiatan }: Props) {
       />
 
       {loading && !data && (
-        <div className="rounded-2xl border border-border-green bg-white p-6 text-center shadow-xs">
-          <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-border-green border-t-primary-green" />
-          <p className="mt-3 text-ui-sm text-secondary-text">
-            Memuat data monitoring...
-          </p>
-        </div>
+        <LoadingState
+          message={
+            selectedKegiatanSesiId
+              ? "Memuat data sesi presensi..."
+              : "Memuat data monitoring..."
+          }
+        />
       )}
 
       {!loading && error && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3"
+        >
           <p className="text-ui-sm font-medium text-red-700">{error}</p>
 
           {selectedKegiatanId !== null && (
@@ -552,11 +684,11 @@ export default function MonitoringPage({ kegiatan }: Props) {
         </div>
       )}
 
-      {data && (
+      {data && !loading && (
         <>
           {daftarSesi.length > 0 && (
             <div className="rounded-2xl border border-border-green bg-white p-4 shadow-xs">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-ui-sm font-semibold text-primary-text">
                     Sesi Presensi
@@ -610,7 +742,7 @@ export default function MonitoringPage({ kegiatan }: Props) {
               <p className="min-w-0 text-ui-sm text-red-800">
                 Terdapat{" "}
                 <span className="font-semibold tabular-nums">
-                  {data.totalAlpa} peserta
+                  {data.totalAlpa} anggota
                 </span>{" "}
                 berstatus Alpa. Silakan periksa status kehadirannya.
               </p>
@@ -618,32 +750,76 @@ export default function MonitoringPage({ kegiatan }: Props) {
           )}
 
           <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-border-green bg-white shadow-xs">
-            <div className="flex min-w-0 items-center gap-3 border-b border-border-green p-3 sm:p-4">
-              <div className="min-w-0 flex-1">
-                <MonitoringFilters
-                  search={search}
-                  onSearchChange={setSearch}
-                  selectedDesa={selectedDesa}
-                  onDesaChange={handleDesaChange}
-                  desaOptions={desaOptions}
-                  selectedKelompok={selectedKelompok}
-                  onKelompokChange={setSelectedKelompok}
-                  kelompokOptions={kelompokOptions}
-                  selectedKelas={selectedKelas}
-                  onKelasChange={setSelectedKelas}
-                  kelasOptions={kelasOptions}
-                  selectedJenjang={selectedJenjang}
-                  onJenjangChange={setSelectedJenjang}
-                  jenjangOptions={jenjangOptions}
-                  selectedAsalPeserta={selectedAsalPeserta}
-                  onAsalPesertaChange={setSelectedAsalPeserta}
-                  asalPesertaOptions={asalPesertaOptions}
-                  selectedStatus={selectedStatus}
-                  onStatusChange={setSelectedStatus}
-                  statusOptions={STATUS_OPTIONS}
-                  onReset={resetFilters}
+            <div className="space-y-3 border-b border-border-green p-3 sm:p-4">
+              <div className="flex min-w-0 flex-col gap-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <h2 className="text-ui-sm font-semibold text-primary-text">
+                      Daftar Monitoring
+                    </h2>
+                    <p className="mt-0.5 text-ui-xs text-secondary-text">
+                      Tampilkan data peserta atau panitia sesuai kebutuhan.
+                    </p>
+                  </div>
+
+                  <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-border-green bg-main-bg px-2.5 py-1 text-ui-xs font-medium text-primary-text">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary-green" />
+                    {filteredPeserta.length.toLocaleString("id-ID")} dari{" "}
+                    {data.totalPeserta.toLocaleString("id-ID")} anggota
+                  </span>
+                </div>
+
+                <CategoryFilter
+                  value={selectedKategori}
+                  onChange={setSelectedKategori}
+                  totalPeserta={kategoriCounts.peserta}
+                  totalPanitia={kategoriCounts.panitia}
                 />
               </div>
+
+              <MonitoringFilters
+                search={search}
+                onSearchChange={setSearch}
+                selectedDesa={selectedDesa}
+                onDesaChange={handleDesaChange}
+                desaOptions={desaOptions}
+                selectedKelompok={selectedKelompok}
+                onKelompokChange={setSelectedKelompok}
+                kelompokOptions={kelompokOptions}
+                selectedKelas={selectedKelas}
+                onKelasChange={setSelectedKelas}
+                kelasOptions={kelasOptions}
+                selectedJenjang={selectedJenjang}
+                onJenjangChange={setSelectedJenjang}
+                jenjangOptions={jenjangOptions}
+                selectedAsalPeserta={selectedAsalPeserta}
+                onAsalPesertaChange={setSelectedAsalPeserta}
+                asalPesertaOptions={asalPesertaOptions}
+                selectedStatus={selectedStatus}
+                onStatusChange={setSelectedStatus}
+                statusOptions={STATUS_OPTIONS}
+                selectedKategori={selectedKategori}
+                onKategoriChange={setSelectedKategori}
+                onReset={resetFilters}
+              />
+
+              {hasActiveFilter && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-ui-xs text-secondary-text">
+                    Filter sedang diterapkan pada daftar monitoring.
+                  </p>
+
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={resetFilters}
+                    className="h-7 px-2 text-ui-xs text-primary-green"
+                  >
+                    Reset semua filter
+                  </Button>
+                </div>
+              )}
             </div>
 
             {filteredPeserta.length > 0 ? (
@@ -655,22 +831,24 @@ export default function MonitoringPage({ kegiatan }: Props) {
             ) : (
               <div className="px-4 py-10 text-center">
                 <p className="text-ui-sm font-medium text-primary-text">
-                  Peserta tidak ditemukan
+                  Tidak ada data yang ditemukan
                 </p>
                 <p className="mt-1 text-ui-xs text-secondary-text">
-                  Tidak ada peserta yang sesuai dengan pencarian atau filter
+                  Tidak ada anggota yang sesuai dengan pencarian atau filter
                   yang dipilih.
                 </p>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={resetFilters}
-                  className="mt-3"
-                >
-                  Reset Pencarian dan Filter
-                </Button>
+                {hasActiveFilter && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={resetFilters}
+                    className="mt-3"
+                  >
+                    Reset Pencarian dan Filter
+                  </Button>
+                )}
               </div>
             )}
           </div>
