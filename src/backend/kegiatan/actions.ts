@@ -28,6 +28,12 @@ type SesiInput = {
   urutan: number;
 };
 
+type PanitiaParseResult = {
+  data: PanitiaInput[];
+  error: string | null;
+  present: boolean;
+};
+
 function normalize(value: string) {
   return value.trim().toLowerCase();
 }
@@ -148,10 +154,8 @@ function validatePanitiaInput(panitia: PanitiaInput[]) {
 
   return null;
 }
-function getPanitiaInput(formData: FormData): {
-  data: PanitiaInput[];
-  error: string | null;
-} {
+
+function getPanitiaInput(formData: FormData): PanitiaParseResult {
   const rawPanitia = formData.getAll("panitia");
 
   if (rawPanitia.length > 0) {
@@ -162,6 +166,7 @@ function getPanitiaInput(formData: FormData): {
         return {
           data: [],
           error: "Format data panitia tidak valid.",
+          present: true,
         };
       }
 
@@ -173,11 +178,13 @@ function getPanitiaInput(formData: FormData): {
       return {
         data,
         error: validatePanitiaInput(data),
+        present: true,
       };
     } catch {
       return {
         data: [],
         error: "Format data panitia tidak valid.",
+        present: true,
       };
     }
   }
@@ -187,7 +194,9 @@ function getPanitiaInput(formData: FormData): {
   for (const [key, value] of formData.entries()) {
     const match = key.match(/^panitia\[(\d+)\]\[(mudamudi_id|sie)\]$/);
 
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
 
     const index = Number(match[1]);
     const field = match[2];
@@ -202,6 +211,14 @@ function getPanitiaInput(formData: FormData): {
     entries.set(index, current);
   }
 
+  if (entries.size === 0) {
+    return {
+      data: [],
+      error: null,
+      present: false,
+    };
+  }
+
   const data: PanitiaInput[] = [...entries.entries()]
     .sort(([a], [b]) => a - b)
     .map(([, item]) => ({
@@ -212,6 +229,7 @@ function getPanitiaInput(formData: FormData): {
   return {
     data,
     error: validatePanitiaInput(data),
+    present: true,
   };
 }
 
@@ -502,6 +520,7 @@ async function validatePanitiaMembers(
 
   return null;
 }
+
 async function attachCreatorInfo<T extends { created_by?: string | null }>(
   kegiatan: T[],
   includeCreator: boolean,
@@ -588,13 +607,10 @@ async function saveKegiatanPanitia(
   }
 
   const existingIds = new Set((existing ?? []).map((item) => item.mudamudi_id));
-
   const newIds = new Set(panitia.map((item) => item.mudamudi_id));
 
   const toDelete = [...existingIds].filter((id) => !newIds.has(id));
-
   const toInsert = panitia.filter((item) => !existingIds.has(item.mudamudi_id));
-
   const toUpdate = panitia.filter((item) => existingIds.has(item.mudamudi_id));
 
   if (toDelete.length > 0) {
@@ -651,6 +667,7 @@ async function validateSesiDeletion(kegiatanId: number, sesi: SesiInput[]) {
 
   if (error) {
     console.error("Gagal membaca sesi kegiatan:", error);
+
     return {
       error: "Gagal membaca sesi kegiatan.",
       existingIds: [] as number[],
@@ -879,7 +896,6 @@ export async function getKegiatan() {
   return attachCreatorInfo(kegiatanWithSesi, true);
 }
 
-
 export async function getKegiatanById(id: number) {
   const { user, isSuperAdmin } = await requireAdmin();
   const supabase = await createClient();
@@ -909,26 +925,40 @@ export async function getKegiatanById(id: number) {
     throw new Error("Kegiatan tidak ditemukan atau tidak dapat diakses.");
   }
 
-  const { data: sesiData, error: sesiError } = await supabase
-    .from("kegiatan_sesi")
-    .select("id, kegiatan_id, nama_sesi, urutan, mulai_at, selesai_at")
-    .eq("kegiatan_id", id)
-    .order("urutan", { ascending: true });
+  const [
+    { data: sesiData, error: sesiError },
+    { data: panitiaData, error: panitiaError },
+  ] = await Promise.all([
+    supabase
+      .from("kegiatan_sesi")
+      .select("id, kegiatan_id, nama_sesi, urutan, mulai_at, selesai_at")
+      .eq("kegiatan_id", id)
+      .order("urutan", { ascending: true }),
+
+    supabase
+      .from("kegiatan_panitia")
+      .select("mudamudi_id, sie")
+      .eq("kegiatan_id", id),
+  ]);
 
   if (sesiError) {
     throw new Error(sesiError.message);
   }
 
-  const kegiatanWithSesi = {
+  if (panitiaError) {
+    throw new Error(panitiaError.message);
+  }
+
+  const kegiatanWithRelations = {
     ...data,
     sesi: sesiData ?? [],
+    panitia: panitiaData ?? [],
   };
 
-  const result = await attachCreatorInfo([kegiatanWithSesi], true);
+  const result = await attachCreatorInfo([kegiatanWithRelations], true);
 
   return result[0];
 }
-
 
 export async function addKegiatan(formData: FormData) {
   const { user, desa: desaAdmin, isSuperAdmin } = await requireAdmin();
@@ -950,11 +980,13 @@ export async function addKegiatan(formData: FormData) {
   const jenjang = getStringArray(formData, "jenjang");
   const jenisKelamin = String(formData.get("jenis_kelamin") ?? "").trim();
 
-  const { data: panitia, error: panitiaParseError } = getPanitiaInput(formData);
+  const panitiaResult = getPanitiaInput(formData);
 
-  if (panitiaParseError) {
-    return { error: panitiaParseError };
+  if (panitiaResult.error) {
+    return { error: panitiaResult.error };
   }
+
+  const panitia = panitiaResult.data;
 
   const { data: sesi, error: sesiParseError } = getSesiInput(formData);
 
@@ -997,7 +1029,6 @@ export async function addKegiatan(formData: FormData) {
   }
 
   const kelompokTersimpan = normalizeKelompokSelection(desa, kelompok);
-
   const asalPesertaTersimpan = normalizeAsalPesertaSelection(asalPeserta);
 
   const { data: candidates, error: candidatesError } = await supabase
@@ -1128,11 +1159,20 @@ export async function updateKegiatan(id: number, formData: FormData) {
   const jenjang = getStringArray(formData, "jenjang");
   const jenisKelamin = String(formData.get("jenis_kelamin") ?? "").trim();
 
-  const { data: panitia, error: panitiaParseError } = getPanitiaInput(formData);
+  const panitiaResult = getPanitiaInput(formData);
 
-  if (panitiaParseError) {
-    return { error: panitiaParseError };
+  if (panitiaResult.error) {
+    return { error: panitiaResult.error };
   }
+
+  if (!panitiaResult.present) {
+    return {
+      error:
+        "Data panitia tidak terkirim. Periksa kembali form kegiatan sebelum menyimpan.",
+    };
+  }
+
+  const panitia = panitiaResult.data;
 
   const { data: sesi, error: sesiParseError } = getSesiInput(formData);
 
@@ -1208,7 +1248,6 @@ export async function updateKegiatan(id: number, formData: FormData) {
   }
 
   const kelompokTersimpan = normalizeKelompokSelection(desa, kelompok);
-
   const asalPesertaTersimpan = normalizeAsalPesertaSelection(asalPeserta);
 
   const { data: candidates, error: candidatesError } = await supabase
@@ -1290,6 +1329,7 @@ export async function updateKegiatan(id: number, formData: FormData) {
   }
 
   revalidatePath("/admin/kegiatan");
+  revalidatePath(`/admin/kegiatan/${id}`);
   revalidatePath("/admin");
 
   return { success: true };

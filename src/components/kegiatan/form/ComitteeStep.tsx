@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 
 import type { PanitiaInput } from "../../../backend/kegiatan/types";
 
@@ -21,6 +22,8 @@ type CommitteeStepProps = {
   anggota: PanitiaOption[];
   panitia: PanitiaInput[];
   onChange: (panitia: PanitiaInput[]) => void;
+  selectedIds: number[];
+  onSelectedIdsChange: Dispatch<SetStateAction<number[]>>;
   error?: string;
 };
 
@@ -30,16 +33,34 @@ export default function CommitteeStep({
   anggota,
   panitia,
   onChange,
+  selectedIds,
+  onSelectedIdsChange,
   error,
 }: CommitteeStepProps) {
   const [search, setSearch] = useState("");
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
+  // ID anggota yang sudah masuk daftar panitia.
   const assignedIds = useMemo(
     () => new Set(panitia.map((item) => item.mudamudi_id)),
     [panitia],
   );
 
+  // Peta anggota berdasarkan ID.
+  const anggotaMap = useMemo(
+    () => new Map(anggota.map((item) => [item.id, item])),
+    [anggota],
+  );
+
+  // Pilihan sementara yang masih tersedia untuk ditambahkan.
+  const validSelectedIds = useMemo(
+    () =>
+      selectedIds.filter((id) => anggotaMap.has(id) && !assignedIds.has(id)),
+    [selectedIds, anggotaMap, assignedIds],
+  );
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  // Filter anggota berdasarkan pencarian.
   const filteredAnggota = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
@@ -59,62 +80,72 @@ export default function CommitteeStep({
       .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
   }, [anggota, search, assignedIds]);
 
-  const selectedAnggota = useMemo(
-    () => new Map(anggota.map((item) => [item.id, item])),
-    [anggota],
-  );
-
-  const availableIds = useMemo(
-    () => new Set(filteredAnggota.map((item) => item.id)),
-    [filteredAnggota],
-  );
-
-  const validSelectedIds = useMemo(
-    () => selectedIds.filter((id) => availableIds.has(id)),
-    [selectedIds, availableIds],
-  );
-
   const allFilteredSelected =
     filteredAnggota.length > 0 &&
-    filteredAnggota.every((item) => validSelectedIds.includes(item.id));
+    filteredAnggota.every((item) => selectedSet.has(item.id));
 
-  function toggleSelected(id: number) {
-    setSelectedIds((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
-    );
-  }
+  // Centang atau batalkan satu anggota.
+  function toggleSelection(id: number) {
+    if (loading || assignedIds.has(id)) return;
 
-  function toggleAllFiltered() {
-    const filteredIds = filteredAnggota.map((item) => item.id);
-
-    setSelectedIds((current) => {
-      const validCurrent = current.filter((id) => !assignedIds.has(id));
-
-      if (allFilteredSelected) {
-        return validCurrent.filter((id) => !filteredIds.includes(id));
+    onSelectedIdsChange((current) => {
+      if (current.includes(id)) {
+        return current.filter((item) => item !== id);
       }
 
-      return [...new Set([...validCurrent, ...filteredIds])];
+      return [...current, id];
     });
   }
 
-  function addSelectedPanitia() {
-    const newPanitia = validSelectedIds
-      .filter((id) => !assignedIds.has(id))
-      .map((id) => ({
-        mudamudi_id: id,
-        sie: "",
-      }));
+  // Centang atau batalkan semua hasil pencarian.
+  function toggleAllFiltered() {
+    if (loading || filteredAnggota.length === 0) return;
 
-    if (newPanitia.length === 0) return;
+    const filteredIds = filteredAnggota.map((item) => item.id);
 
-    onChange([...panitia, ...newPanitia]);
-    setSelectedIds([]);
+    onSelectedIdsChange((current) => {
+      const currentSet = new Set(current);
+
+      const allSelected = filteredIds.every((id) => currentSet.has(id));
+
+      if (allSelected) {
+        return current.filter((id) => !filteredIds.includes(id));
+      }
+
+      return [...new Set([...current, ...filteredIds])];
+    });
   }
 
+  // Masukkan seluruh anggota yang dicentang ke daftar panitia.
+  function addSelectedPanitia() {
+    if (loading || validSelectedIds.length === 0) return;
+
+    const anggotaBaru: PanitiaInput[] = validSelectedIds.map((id) => ({
+      mudamudi_id: id,
+      sie: "",
+    }));
+
+    onChange([...panitia, ...anggotaBaru]);
+
+    // Pilihan sementara dikosongkan setelah berhasil ditambahkan.
+    onSelectedIdsChange([]);
+  }
+
+  // Hapus anggota dari daftar panitia.
+  function removePanitia(id: number) {
+    if (loading) return;
+
+    onChange(panitia.filter((item) => item.mudamudi_id !== id));
+
+    onSelectedIdsChange((current) =>
+      current.filter((selectedId) => selectedId !== id),
+    );
+  }
+
+  // Perbarui Sie anggota panitia.
   function updateSie(id: number, sie: string) {
+    if (loading) return;
+
     onChange(
       panitia.map((item) =>
         item.mudamudi_id === id ? { ...item, sie } : item,
@@ -122,11 +153,13 @@ export default function CommitteeStep({
     );
   }
 
-  function removePanitia(id: number) {
-    onChange(panitia.filter((item) => item.mudamudi_id !== id));
+  const totalUmum = panitia.filter(
+    (item) => anggotaMap.get(item.mudamudi_id)?.asal_peserta === "Umum",
+  ).length;
 
-    setSelectedIds((current) => current.filter((item) => item !== id));
-  }
+  const totalPondok = panitia.filter(
+    (item) => anggotaMap.get(item.mudamudi_id)?.asal_peserta === "Pondok",
+  ).length;
 
   return (
     <section
@@ -136,11 +169,11 @@ export default function CommitteeStep({
     >
       <SectionHeading
         title="Kepanitiaan"
-        description="Cari dan pilih beberapa Muda-Mudi sekaligus untuk menjadi panitia kegiatan. Sie dapat dilengkapi sekarang atau nanti."
+        description="Pilih beberapa anggota sekaligus, kemudian tambahkan ke daftar panitia. Sie dapat dilengkapi setelah anggota ditambahkan."
       />
 
       <fieldset disabled={loading} className="space-y-4">
-        {/* Pencarian dan pemilihan anggota */}
+        {/* Pemilihan anggota */}
         <div className="space-y-3 rounded-xl border border-border-green p-3">
           <div>
             <label
@@ -162,7 +195,7 @@ export default function CommitteeStep({
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-ui-xs text-secondary-text">
-              {filteredAnggota.length} anggota ditemukan
+              {filteredAnggota.length} anggota tersedia
             </p>
 
             <button
@@ -171,18 +204,20 @@ export default function CommitteeStep({
               disabled={filteredAnggota.length === 0 || loading}
               className="text-ui-xs font-semibold text-primary-green transition hover:text-hover-green disabled:opacity-50"
             >
-              {allFilteredSelected ? "Batalkan semua" : "Pilih semua hasil"}
+              {allFilteredSelected ? "Batal pilih hasil" : "Pilih semua hasil"}
             </button>
           </div>
 
-          <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border-green p-2">
+          <div className="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-border-green p-2">
             {filteredAnggota.length === 0 ? (
               <p className="px-2 py-6 text-center text-ui-xs text-secondary-text">
-                Tidak ada anggota yang sesuai dengan pencarian.
+                {anggota.length === 0
+                  ? "Belum ada anggota yang tersedia."
+                  : "Tidak ada anggota yang sesuai dengan pencarian."}
               </p>
             ) : (
               filteredAnggota.map((item) => {
-                const checked = validSelectedIds.includes(item.id);
+                const checked = selectedSet.has(item.id);
 
                 return (
                   <label
@@ -194,7 +229,7 @@ export default function CommitteeStep({
                     <input
                       type="checkbox"
                       checked={checked}
-                      onChange={() => toggleSelected(item.id)}
+                      onChange={() => toggleSelection(item.id)}
                       className="mt-0.5 h-4 w-4 shrink-0 accent-primary-green"
                     />
 
@@ -217,10 +252,17 @@ export default function CommitteeStep({
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-ui-xs text-secondary-text">
-              {validSelectedIds.length} anggota dipilih
-            </p>
+          {/* Ringkasan pilihan sementara */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-green pt-3">
+            <div>
+              <p className="text-ui-sm font-semibold text-primary-text">
+                {validSelectedIds.length} anggota dipilih
+              </p>
+
+              <p className="mt-0.5 text-ui-xs text-secondary-text">
+                Pilihan tetap tersimpan saat kamu mengganti pencarian.
+              </p>
+            </div>
 
             <button
               type="button"
@@ -228,16 +270,15 @@ export default function CommitteeStep({
               disabled={validSelectedIds.length === 0 || loading}
               className="rounded-lg bg-primary-green px-4 py-2.5 text-ui-sm font-semibold text-white transition hover:bg-hover-green disabled:cursor-not-allowed disabled:opacity-50"
             >
-              + Tambahkan{" "}
-              {validSelectedIds.length > 0 ? validSelectedIds.length : ""}{" "}
-              Panitia
+              Tambahkan Panitia
+              {validSelectedIds.length > 0 && ` (${validSelectedIds.length})`}
             </button>
           </div>
         </div>
 
         {/* Daftar panitia terpilih */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-ui-sm font-semibold text-primary-text">
               Daftar Panitia
             </h3>
@@ -247,6 +288,18 @@ export default function CommitteeStep({
             </span>
           </div>
 
+          {panitia.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-lg bg-light-green px-2.5 py-1.5 text-ui-xs font-medium text-primary-green">
+                Umum: {totalUmum}
+              </span>
+
+              <span className="rounded-lg bg-main-bg px-2.5 py-1.5 text-ui-xs font-medium text-secondary-text">
+                Pondok: {totalPondok}
+              </span>
+            </div>
+          )}
+
           {panitia.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border-green px-4 py-8 text-center">
               <p className="text-ui-sm font-medium text-primary-text">
@@ -254,13 +307,13 @@ export default function CommitteeStep({
               </p>
 
               <p className="mt-1 text-ui-xs text-secondary-text">
-                Pilih anggota dari daftar di atas untuk menambah panitia.
+                Pilih anggota di atas, kemudian klik Tambahkan Panitia.
               </p>
             </div>
           ) : (
             <div className="space-y-2">
               {panitia.map((item, index) => {
-                const anggotaItem = selectedAnggota.get(item.mudamudi_id);
+                const anggotaItem = anggotaMap.get(item.mudamudi_id);
 
                 return (
                   <div
@@ -321,7 +374,7 @@ export default function CommitteeStep({
                         onChange={(event) =>
                           updateSie(item.mudamudi_id, event.target.value)
                         }
-                        placeholder="Boleh dikosongkan sementara"
+                        placeholder="Contoh: Acara, Konsumsi, Perlengkapan"
                         maxLength={100}
                         className="mt-1.5 w-full rounded-lg border border-border-green bg-white px-3 py-2 text-ui-sm text-primary-text outline-none transition placeholder:text-secondary-text focus:border-primary-green"
                       />

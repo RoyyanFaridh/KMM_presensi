@@ -433,6 +433,9 @@ export default function KegiatanTable({ initialData }: Props) {
           key={modal.type === "edit" ? `edit-${modal.data.id}` : "add"}
           mode={modal.type}
           initialData={modal.type === "edit" ? modal.data : undefined}
+          initialPanitia={
+            modal.type === "edit" ? (modal.data.panitia ?? []) : []
+          }
           desaAdmin={formContext.desaAdmin}
           isSuperAdmin={formContext.isSuperAdmin}
           anggotaPanitia={availablePanitia}

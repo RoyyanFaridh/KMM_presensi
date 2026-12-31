@@ -16,11 +16,6 @@ export type PanitiaInput = {
   sie: string;
 };
 
-/**
- * Data kegiatan beserta konfigurasi sesi presensi.
- *
- * Kegiatan lama tetap valid tanpa properti sesi.
- */
 export type Kegiatan = {
   id: number;
   nama: string;
@@ -44,23 +39,12 @@ export type Kegiatan = {
   creator_desa?: string | null;
   creator_label?: string;
 
-  /**
-   * Daftar sesi presensi kegiatan.
-   *
-   * - undefined / []: kegiatan lama atau belum menggunakan sesi.
-   * - Berisi satu atau lebih sesi: kegiatan menggunakan presensi sesi.
-   */
   sesi?: KegiatanSesi[];
+  panitia?: PanitiaInput[];
 };
 
-/**
- * Input sesi ketika membuat atau mengedit kegiatan.
- */
 export type KegiatanSesiFormInput = KegiatanSesiInput;
 
-/**
- * Data panitia sekaligus sesi untuk kebutuhan form.
- */
 export type KegiatanFormInput = {
   nama: string;
   tanggal_mulai: string;
@@ -77,11 +61,6 @@ export type KegiatanFormInput = {
   jenis_kelamin: string | null;
 
   panitia: PanitiaInput[];
-
-  /**
-   * Tidak wajib diisi untuk mempertahankan kompatibilitas
-   * dengan form kegiatan satu kali presensi.
-   */
   sesi?: KegiatanSesiFormInput[];
 };
 

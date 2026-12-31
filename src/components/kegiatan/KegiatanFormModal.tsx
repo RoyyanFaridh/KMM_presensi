@@ -289,6 +289,8 @@ export default function KegiatanFormModal({
       sie: item.sie ?? "",
     })),
   );
+  
+  const [selectedPanitiaIds, setSelectedPanitiaIds] = useState<number[]>([]);
 
   const isUmumSelected = selectedAsalPeserta.includes("Umum");
   const isPondokSelected = selectedAsalPeserta.includes("Pondok");
@@ -1065,6 +1067,8 @@ export default function KegiatanFormModal({
             anggota={anggotaPanitia}
             panitia={panitia}
             onChange={setPanitia}
+            selectedIds={selectedPanitiaIds}
+            onSelectedIdsChange={setSelectedPanitiaIds}
           />
 
           <ConfirmationStep
