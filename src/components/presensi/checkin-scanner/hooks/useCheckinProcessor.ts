@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import { scanMudamudiQR } from "../../../../backend/presensi/public";
+
 import { MUDA_MUDI_QR_PREFIX, SCAN_COOLDOWN } from "../constants";
 import { getDisplayDuration } from "../utils";
+
 import type { ScanResult } from "../types";
 
 export type PresensiMode = "hadir" | "izin";
@@ -14,6 +17,9 @@ type UseCheckinProcessorOptions = {
   presensiMode: PresensiMode;
   onPlaySound?: (success: boolean) => void;
 };
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function useCheckinProcessor({
   kegiatanId,
@@ -27,26 +33,16 @@ export function useCheckinProcessor({
 
   const mountedRef = useRef(false);
   const processingRef = useRef(false);
+
   const lastScannedQRRef = useRef<string | null>(null);
   const lastScannedAtRef = useRef(0);
-  const resultTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const scanContextRef = useRef({
-    kegiatanId,
-    kegiatanSesiId,
-    presensiMode,
-  });
+  const resultTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pendingContextRef = useRef(false);
 
-  scanContextRef.current = {
-    kegiatanId,
-    kegiatanSesiId,
-    presensiMode,
-  };
-
   const clearResultTimeout = useCallback(() => {
-    if (resultTimeoutRef.current) {
+    if (resultTimeoutRef.current !== null) {
       clearTimeout(resultTimeoutRef.current);
       resultTimeoutRef.current = null;
     }
@@ -60,23 +56,47 @@ export function useCheckinProcessor({
     }
   }, []);
 
+  const resetScanState = useCallback(() => {
+    clearResultTimeout();
+
+    setResult(null);
+    setError(null);
+
+    lastScannedQRRef.current = null;
+    lastScannedAtRef.current = 0;
+
+    pendingContextRef.current = false;
+
+    releaseProcessing();
+  }, [clearResultTimeout, releaseProcessing]);
+
   const showResult = useCallback(
     (scanResult: ScanResult) => {
       if (!mountedRef.current) return;
 
       setResult(scanResult);
+      setError(scanResult.success ? null : scanResult.message);
+
       clearResultTimeout();
 
       resultTimeoutRef.current = setTimeout(() => {
         if (!mountedRef.current) return;
 
         setResult(null);
-        lastScannedAtRef.current = Date.now();
+        setError(null);
+
         resultTimeoutRef.current = null;
+        lastScannedAtRef.current = Date.now();
+
+        if (pendingContextRef.current) {
+          resetScanState();
+          return;
+        }
+
         releaseProcessing();
       }, getDisplayDuration(scanResult));
     },
-    [clearResultTimeout, releaseProcessing],
+    [clearResultTimeout, releaseProcessing, resetScanState],
   );
 
   const processQR = useCallback(
@@ -94,16 +114,44 @@ export function useCheckinProcessor({
 
       const qrText = rawText.trim();
 
-      if (!qrText) return false;
+      if (!qrText) {
+        console.warn("[SIKEMA QR] Payload kosong.");
+        return false;
+      }
+
+      // ==========================================
+      // 1. DEBUG PAYLOAD QR
+      // ==========================================
+
+      const matchedPrefix = MUDA_MUDI_QR_PREFIX.find((prefix) =>
+        qrText.startsWith(prefix),
+      );
+
+      const qrId = matchedPrefix ? qrText.slice(matchedPrefix.length) : "";
+
+      console.group("[SIKEMA QR DEBUG]");
+      console.log("Payload asli:", JSON.stringify(rawText));
+      console.log("Payload trim:", JSON.stringify(qrText));
+      console.log("Panjang payload:", qrText.length);
+      console.log("Prefix ditemukan:", matchedPrefix ?? "TIDAK COCOK");
+      console.log("QR ID:", qrId);
+      console.log("Panjang QR ID:", qrId.length);
+      console.log("UUID valid:", UUID_REGEX.test(qrId));
+      console.log("Kegiatan ID:", kegiatanId);
+      console.log("Sesi ID:", kegiatanSesiId);
+      console.log("Mode:", presensiMode);
+      console.groupEnd();
+
+      // ==========================================
+      // 2. VALIDASI PREFIX
+      // ==========================================
 
       const shouldValidatePrefix = options?.validatePrefix ?? true;
 
-      if (
-        shouldValidatePrefix &&
-        !MUDA_MUDI_QR_PREFIX.some((prefix) => qrText.startsWith(prefix))
-      ) {
+      if (shouldValidatePrefix && !matchedPrefix) {
         processingRef.current = true;
         setIsProcessing(true);
+
         onPlaySound?.(false);
 
         showResult({
@@ -115,6 +163,10 @@ export function useCheckinProcessor({
         return false;
       }
 
+      // ==========================================
+      // 3. CEK SCAN COOLDOWN
+      // ==========================================
+
       const now = Date.now();
 
       if (
@@ -124,43 +176,72 @@ export function useCheckinProcessor({
         return false;
       }
 
-      const scanContext = {
-        kegiatanId,
-        kegiatanSesiId,
-        presensiMode,
-      };
+      // ==========================================
+      // 4. MULAI PROSES PRESENSI
+      // ==========================================
 
       processingRef.current = true;
       setIsProcessing(true);
+
       lastScannedQRRef.current = qrText;
       lastScannedAtRef.current = now;
+
       setError(null);
 
       try {
         const scanResult = (await scanMudamudiQR(
           qrText,
-          scanContext.kegiatanId,
-          scanContext.kegiatanSesiId,
-          scanContext.presensiMode,
+          kegiatanId,
+          kegiatanSesiId,
+          presensiMode,
         )) as ScanResult;
+
+        // ==========================================
+        // 5. DEBUG HASIL BACKEND
+        // ==========================================
+
+        console.group("[SIKEMA BACKEND RESULT]");
+        console.log("QR:", qrText);
+        console.log("Success:", scanResult.success);
+        console.log("Type:", scanResult.type);
+        console.log("Message:", scanResult.message);
+        console.log("Kategori:", scanResult.kategori ?? "-");
+        console.log("Sie:", scanResult.sie ?? "-");
+        console.log("Muda-Mudi:", scanResult.mudamudi ?? "-");
+        console.log("Kegiatan:", scanResult.kegiatan?.nama ?? "-");
+        console.log("Full result:", scanResult);
+        console.groupEnd();
 
         if (!mountedRef.current) return false;
 
         onPlaySound?.(scanResult.success);
+
+        // Tampilkan hasil asli dari backend.
         showResult(scanResult);
 
         return scanResult.success;
       } catch (err) {
-        console.error("[useCheckinProcessor] Scan error:", err);
+        console.error("[SIKEMA BACKEND ERROR]", {
+          qrText,
+          kegiatanId,
+          kegiatanSesiId,
+          presensiMode,
+          error: err,
+        });
 
         if (!mountedRef.current) return false;
 
         onPlaySound?.(false);
 
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Terjadi kesalahan saat memproses presensi.";
+
         showResult({
           success: false,
           type: "database_error",
-          message: "Terjadi kesalahan saat memproses presensi.",
+          message,
         });
 
         return false;
@@ -170,20 +251,19 @@ export function useCheckinProcessor({
   );
 
   const resetState = useCallback(() => {
+    // Jangan menghapus proses scan yang sedang berjalan.
+    // Reset akan dijalankan setelah hasil scan selesai ditampilkan.
     if (processingRef.current) {
       pendingContextRef.current = true;
       return;
     }
 
-    clearResultTimeout();
-    setResult(null);
-    setError(null);
-    lastScannedQRRef.current = null;
-    lastScannedAtRef.current = 0;
-    processingRef.current = false;
-    pendingContextRef.current = false;
-    setIsProcessing(false);
-  }, [clearResultTimeout]);
+    resetScanState();
+  }, [resetScanState]);
+
+  // ==========================================
+  // 6. RESET KETIKA KONTEKS BERUBAH
+  // ==========================================
 
   useEffect(() => {
     if (!mountedRef.current) return;
@@ -191,36 +271,40 @@ export function useCheckinProcessor({
     resetState();
   }, [kegiatanId, kegiatanSesiId, presensiMode, resetState]);
 
+  // ==========================================
+  // 7. MOUNT / UNMOUNT
+  // ==========================================
+
   useEffect(() => {
     mountedRef.current = true;
 
     return () => {
       mountedRef.current = false;
+
       clearResultTimeout();
+
       processingRef.current = false;
       pendingContextRef.current = false;
     };
   }, [clearResultTimeout]);
 
-  useEffect(() => {
-    if (!pendingContextRef.current || processingRef.current) return;
+  // ==========================================
+  // 8. PROSES RESET YANG TERTUNDA
+  // ==========================================
 
-    clearResultTimeout();
-    setResult(null);
-    setError(null);
-    lastScannedQRRef.current = null;
-    lastScannedAtRef.current = 0;
-    pendingContextRef.current = false;
-    setIsProcessing(false);
-  }, [kegiatanId, kegiatanSesiId, presensiMode, clearResultTimeout]);
+  useEffect(() => {
+    if (!pendingContextRef.current || processingRef.current) {
+      return;
+    }
+
+    resetScanState();
+  }, [kegiatanId, kegiatanSesiId, presensiMode, resetScanState]);
 
   return {
     result,
     error,
     isProcessing,
-    setError,
     processQR,
     resetState,
-    processingRef,
   };
 }

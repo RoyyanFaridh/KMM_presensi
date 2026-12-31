@@ -2,21 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { ScanResult } from "../types";
+
 interface ScannerAlatProps {
   onScan: (decodedText: string) => Promise<boolean>;
+  result: ScanResult | null;
   isProcessing: boolean;
   soundEnabled: boolean;
   onToggleSound: () => void;
   kegiatanReady: boolean;
 }
 
-type ScanResult = {
-  type: "success" | "error";
-  message: string;
-};
-
 export function ScannerAlat({
   onScan,
+  result,
   isProcessing,
   soundEnabled,
   onToggleSound,
@@ -25,19 +24,19 @@ export function ScannerAlat({
   const [rawBuffer, setRawBuffer] = useState("");
   const [lastScannedText, setLastScannedText] = useState("");
   const [scanCount, setScanCount] = useState(0);
-  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
 
   const bufferRef = useRef("");
   const isProcessingRef = useRef(isProcessing);
   const onScanRef = useRef(onScan);
 
   const bufferTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const resultTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   isProcessingRef.current = isProcessing;
   onScanRef.current = onScan;
 
-  // ─── Clear buffer ──────────────────────────────────────────────────────────
+  // ==========================================
+  // 1. CLEAR BUFFER
+  // ==========================================
 
   const clearBuffer = useCallback(() => {
     bufferRef.current = "";
@@ -49,22 +48,9 @@ export function ScannerAlat({
     }
   }, []);
 
-  // ─── Show scan result ──────────────────────────────────────────────────────
-
-  const showResult = useCallback((result: ScanResult) => {
-    if (resultTimeoutRef.current) {
-      clearTimeout(resultTimeoutRef.current);
-    }
-
-    setScanResult(result);
-
-    resultTimeoutRef.current = setTimeout(() => {
-      setScanResult(null);
-      resultTimeoutRef.current = null;
-    }, 4000);
-  }, []);
-
-  // ─── Process scanned QR ────────────────────────────────────────────────────
+  // ==========================================
+  // 2. PROCESS SCAN
+  // ==========================================
 
   const handleProcessScan = useCallback(
     async (code: string) => {
@@ -75,36 +61,31 @@ export function ScannerAlat({
       }
 
       isProcessingRef.current = true;
+
       clearBuffer();
 
       setLastScannedText(trimmed);
       setScanCount((prev) => prev + 1);
 
       try {
-        const success = await onScanRef.current(trimmed);
-
-        showResult({
-          type: success ? "success" : "error",
-          message: success
-            ? "Presensi berhasil diproses."
-            : "Presensi gagal diproses. Periksa notifikasi atau alasan penolakan.",
-        });
+        await onScanRef.current(trimmed);
       } catch (error) {
         console.error("[ScannerAlat] Scan processing error:", error);
-
-        showResult({
-          type: "error",
-          message: "Terjadi kesalahan saat memproses presensi.",
-        });
       } finally {
-        isProcessingRef.current = false;
         clearBuffer();
+
+        // Jangan langsung mengaktifkan scanner kembali.
+        // useCheckinProcessor mengatur waktu tampil hasil
+        // sekaligus waktu pelepasan processingRef.
+        isProcessingRef.current = false;
       }
     },
-    [kegiatanReady, clearBuffer, showResult],
+    [kegiatanReady, clearBuffer],
   );
 
-  // ─── Global keyboard listener ──────────────────────────────────────────────
+  // ==========================================
+  // 3. GLOBAL KEYBOARD LISTENER
+  // ==========================================
 
   useEffect(() => {
     if (!kegiatanReady) {
@@ -129,10 +110,10 @@ export function ScannerAlat({
     };
 
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      // Jangan mengambil alih ketikan pengguna pada kolom formulir.
+      // Jangan mengganggu input formulir.
       if (isEditableElement(event.target)) return;
 
-      // Abaikan shortcut browser atau kombinasi tombol.
+      // Abaikan shortcut browser.
       if (event.ctrlKey || event.altKey || event.metaKey) return;
 
       if (isProcessingRef.current) return;
@@ -143,6 +124,7 @@ export function ScannerAlat({
         event.preventDefault();
 
         const scannedCode = bufferRef.current;
+
         clearBuffer();
 
         void handleProcessScan(scannedCode);
@@ -156,10 +138,11 @@ export function ScannerAlat({
 
         bufferRef.current = bufferRef.current.slice(0, -1);
         setRawBuffer(bufferRef.current);
+
         return;
       }
 
-      // Hanya menerima karakter biasa dari scanner.
+      // Hanya menerima karakter biasa dari scanner HID.
       if (event.key.length !== 1) return;
 
       event.preventDefault();
@@ -167,7 +150,6 @@ export function ScannerAlat({
       bufferRef.current += event.key;
       setRawBuffer(bufferRef.current);
 
-      // Bersihkan buffer jika scanner berhenti mengirim karakter.
       if (bufferTimeoutRef.current) {
         clearTimeout(bufferTimeoutRef.current);
       }
@@ -185,27 +167,29 @@ export function ScannerAlat({
     };
   }, [kegiatanReady, handleProcessScan, clearBuffer]);
 
-  // ─── Sync processing state ─────────────────────────────────────────────────
+  // ==========================================
+  // 4. SYNC PROCESSING STATE
+  // ==========================================
 
   useEffect(() => {
     isProcessingRef.current = isProcessing;
   }, [isProcessing]);
 
-  // ─── Cleanup ───────────────────────────────────────────────────────────────
+  // ==========================================
+  // 5. CLEANUP
+  // ==========================================
 
   useEffect(() => {
     return () => {
       if (bufferTimeoutRef.current) {
         clearTimeout(bufferTimeoutRef.current);
       }
-
-      if (resultTimeoutRef.current) {
-        clearTimeout(resultTimeoutRef.current);
-      }
     };
   }, []);
 
-  // ─── Status ────────────────────────────────────────────────────────────────
+  // ==========================================
+  // 6. STATUS
+  // ==========================================
 
   const statusText = !kegiatanReady
     ? "Pilih kegiatan terlebih dahulu"
@@ -218,6 +202,8 @@ export function ScannerAlat({
     : isProcessing
       ? "bg-amber-500"
       : "bg-emerald-500";
+
+  const isSuccess = result?.success === true;
 
   return (
     <div className="min-w-0">
@@ -476,25 +462,25 @@ export function ScannerAlat({
             </div>
           </div>
 
-          {/* Scan result */}
-          {scanResult && (
+          {/* Scan result: gunakan hasil asli dari backend */}
+          {result && (
             <div
               role="status"
               aria-live="polite"
               className={`flex items-start gap-3 rounded-xl border p-4 ${
-                scanResult.type === "success"
+                isSuccess
                   ? "border-emerald-200 bg-emerald-50"
                   : "border-red-200 bg-red-50"
               }`}
             >
               <div
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                  scanResult.type === "success"
+                  isSuccess
                     ? "bg-emerald-100 text-emerald-700"
                     : "bg-red-100 text-red-700"
                 }`}
               >
-                {scanResult.type === "success" ? (
+                {isSuccess ? (
                   <svg
                     className="h-4 w-4"
                     viewBox="0 0 24 24"
@@ -530,25 +516,38 @@ export function ScannerAlat({
               <div className="min-w-0 flex-1">
                 <p
                   className={`text-ui-sm font-semibold ${
-                    scanResult.type === "success"
-                      ? "text-emerald-800"
-                      : "text-red-800"
+                    isSuccess ? "text-emerald-800" : "text-red-800"
                   }`}
                 >
-                  {scanResult.type === "success"
-                    ? "Pemindaian Berhasil"
-                    : "Pemindaian Gagal"}
+                  {isSuccess ? "Pemindaian Berhasil" : "Pemindaian Gagal"}
                 </p>
 
                 <p
                   className={`mt-1 text-ui-sm leading-relaxed ${
-                    scanResult.type === "success"
-                      ? "text-emerald-700"
-                      : "text-red-700"
+                    isSuccess ? "text-emerald-700" : "text-red-700"
                   }`}
                 >
-                  {scanResult.message}
+                  {result.message}
                 </p>
+
+                {result.kategori && (
+                  <p className="mt-1 text-ui-xs text-secondary-text">
+                    Kategori: {result.kategori}
+                    {result.sie ? ` • Sie ${result.sie}` : ""}
+                  </p>
+                )}
+
+                {result.mudamudi?.nama && (
+                  <p className="mt-1 text-ui-xs text-secondary-text">
+                    Nama: {result.mudamudi.nama}
+                  </p>
+                )}
+
+                {result.kegiatan?.nama && (
+                  <p className="mt-1 text-ui-xs text-secondary-text">
+                    Kegiatan: {result.kegiatan.nama}
+                  </p>
+                )}
 
                 {lastScannedText && (
                   <p className="mt-1.5 truncate font-mono text-ui-xs text-gray-500">

@@ -462,7 +462,8 @@ export function CheckinScanner({ kegiatanId }: CheckinScannerProps) {
                     />
                   ) : (
                     <ScannerAlat
-                      onScan={handleProcessScan}
+                      onScan={processQR}
+                      result={result}
                       isProcessing={isProcessing}
                       soundEnabled={soundEnabled}
                       onToggleSound={handleToggleSound}

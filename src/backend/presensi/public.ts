@@ -195,12 +195,7 @@ function canAccessKegiatan(
     return false;
   }
 
-  return (
-    kegiatan.desa.length > 0 &&
-    kegiatan.desa.every(
-      (desa) => typeof desa === "string" && desa === desaAdmin,
-    )
-  );
+  return kegiatan.desa.includes(desaAdmin);
 }
 
 function canAccessMudamudi(
@@ -579,88 +574,8 @@ export async function scanMudamudiQR(
 
   const mudamudi = mudamudiData as Mudamudi;
 
-  if (!canAccessMudamudi(mudamudi, profile.desa, isSuperAdmin)) {
-    return {
-      success: false,
-      type: "not_authorized",
-      message: "Kamu tidak memiliki akses untuk memproses peserta ini.",
-    };
-  }
-
-  const sesiKegiatan = kegiatan.sesi ?? [];
-  const menggunakanSesi = sesiKegiatan.length > 0;
-
-  let sesiTerpilih: KegiatanSesi | null = null;
-  let waktuMulaiPresensi: Date;
-
-  if (menggunakanSesi) {
-    if (kegiatanSesiId == null) {
-      return {
-        success: false,
-        type: "kegiatan_inactive",
-        message: "Pilih sesi presensi terlebih dahulu.",
-        kegiatan,
-        mudamudi,
-      };
-    }
-
-    sesiTerpilih =
-      sesiKegiatan.find((item) => item.id === kegiatanSesiId) ?? null;
-
-    if (!sesiTerpilih) {
-      return {
-        success: false,
-        type: "kegiatan_inactive",
-        message: "Sesi tidak ditemukan pada kegiatan ini.",
-        kegiatan,
-        mudamudi,
-      };
-    }
-
-    const waktuSekarang = new Date();
-
-    if (!isSesiAktifUntukScan(sesiTerpilih, waktuSekarang)) {
-      return {
-        success: false,
-        type: "kegiatan_inactive",
-        message: getSesiScanFailureMessage(sesiTerpilih, waktuSekarang),
-        kegiatan,
-        mudamudi,
-      };
-    }
-
-    waktuMulaiPresensi = new Date(sesiTerpilih.mulai_at);
-  } else {
-    if (
-      !isKegiatanAktif(
-        kegiatan.tanggal_mulai,
-        kegiatan.tanggal_selesai,
-        kegiatan.jam_mulai,
-        kegiatan.jam_selesai,
-      )
-    ) {
-      return {
-        success: false,
-        type: "kegiatan_inactive",
-        message: "Kegiatan belum dimulai atau sudah selesai.",
-        kegiatan,
-        mudamudi,
-      };
-    }
-
-    waktuMulaiPresensi = getKegiatanStartDateTime(kegiatan);
-  }
-
-  if (Number.isNaN(waktuMulaiPresensi.getTime())) {
-    return {
-      success: false,
-      type: "database_error",
-      message: "Jadwal mulai presensi tidak valid.",
-      kegiatan,
-      mudamudi,
-    };
-  }
-
+  // Periksa keanggotaan terlebih dahulu agar kategori peserta/panitia
+  // diketahui sebelum aturan akses anggota diterapkan.
   const membership = await getKegiatanMembership(kegiatanId, mudamudi.id);
 
   if (!membership.success) {
@@ -688,6 +603,120 @@ export async function scanMudamudiQR(
   }
 
   const { kategori, sie } = membership.data;
+
+  // Panitia hanya boleh melakukan presensi melalui superadmin.
+  if (kategori === "panitia" && !isSuperAdmin) {
+    return {
+      success: false,
+      type: "not_authorized",
+      message: "QR Panitia hanya dapat diproses oleh superadmin.",
+      kategori,
+      sie,
+      kegiatan,
+      mudamudi,
+    };
+  }
+
+  // Peserta tetap mengikuti pembatasan akses berdasarkan desa.
+  // Peserta Pondok hanya dapat diproses oleh superadmin.
+  if (
+    kategori === "peserta" &&
+    !canAccessMudamudi(mudamudi, profile.desa, isSuperAdmin)
+  ) {
+    return {
+      success: false,
+      type: "not_authorized",
+      message: "Kamu tidak memiliki akses untuk memproses peserta ini.",
+      kategori,
+      sie,
+      kegiatan,
+      mudamudi,
+    };
+  }
+
+  const sesiKegiatan = kegiatan.sesi ?? [];
+  const menggunakanSesi = sesiKegiatan.length > 0;
+
+  let sesiTerpilih: KegiatanSesi | null = null;
+  let waktuMulaiPresensi: Date;
+
+  if (menggunakanSesi) {
+    if (kegiatanSesiId == null) {
+      return {
+        success: false,
+        type: "kegiatan_inactive",
+        message: "Pilih sesi presensi terlebih dahulu.",
+        kategori,
+        sie,
+        kegiatan,
+        mudamudi,
+      };
+    }
+
+    sesiTerpilih =
+      sesiKegiatan.find((item) => item.id === kegiatanSesiId) ?? null;
+
+    if (!sesiTerpilih) {
+      return {
+        success: false,
+        type: "kegiatan_inactive",
+        message: "Sesi tidak ditemukan pada kegiatan ini.",
+        kategori,
+        sie,
+        kegiatan,
+        mudamudi,
+      };
+    }
+
+    const waktuSekarang = new Date();
+
+    if (!isSesiAktifUntukScan(sesiTerpilih, waktuSekarang)) {
+      return {
+        success: false,
+        type: "kegiatan_inactive",
+        message: getSesiScanFailureMessage(sesiTerpilih, waktuSekarang),
+        kategori,
+        sie,
+        kegiatan,
+        mudamudi,
+      };
+    }
+
+    waktuMulaiPresensi = new Date(sesiTerpilih.mulai_at);
+  } else {
+    if (
+      !isKegiatanAktif(
+        kegiatan.tanggal_mulai,
+        kegiatan.tanggal_selesai,
+        kegiatan.jam_mulai,
+        kegiatan.jam_selesai,
+      )
+    ) {
+      return {
+        success: false,
+        type: "kegiatan_inactive",
+        message: "Kegiatan belum dimulai atau sudah selesai.",
+        kategori,
+        sie,
+        kegiatan,
+        mudamudi,
+      };
+    }
+
+    waktuMulaiPresensi = getKegiatanStartDateTime(kegiatan);
+  }
+
+  if (Number.isNaN(waktuMulaiPresensi.getTime())) {
+    return {
+      success: false,
+      type: "database_error",
+      message: "Jadwal mulai presensi tidak valid.",
+      kategori,
+      sie,
+      kegiatan,
+      mudamudi,
+    };
+  }
 
   let existingQuery = supabase
     .from("presensi")
